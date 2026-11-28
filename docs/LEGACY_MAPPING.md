@@ -17,6 +17,7 @@ Code: `packages/db/src/legacy/` (`transform.ts` holds the rules, `import.ts` run
 LEGACY_DATABASE_URL=postgres://…@localhost:15432/… DATABASE_URL=<target> pnpm --filter @petwealth/db legacy:import
 ```
 
+- **Fast:** rows are mapped in memory and written in batches at the end (`writer.ts`), so the whole import takes about 1.5 minutes against Neon (most of it reading from the old database), instead of one round trip per row.
 - **Dry run by default.** Everything runs in one transaction that's rolled back; the report shows what would be created, reused and skipped (with example ids), plus reconciliation totals (orders, revenue, kits per status). Add `--apply` to save.
 - **Read-only on the old side.** The old database is read in a read-only session, and password hashes and worker tokens are dropped before rows leave it.
 - **Safe to rerun.** Rows are matched on `legacy_id` and updated. Rows the new app created itself (same customer email, Shopify order id, kit code, tracking or RMA number) are reused and never overwritten.
@@ -138,6 +139,13 @@ Timestamps: `shippedAt` from the order, `activatedAt` from `tests.created_at`, `
 - `product_details` is a jsonb array; some lines only say "Fecal Kit", with species and kit type in the line's `metadata`.
 - `order_kits`, `lab_rerun_queue` and the AI text columns on `pet_score` are empty. `animal.photo_source` doesn't exist.
 - The replica can cancel long reads ("conflict with recovery"); the importer retries them.
+
+## Dry run against a copy of production (Neon branch, 2026-11-28)
+- 85 seconds end to end.
+- The 63 orders the new app already had from Shopify were reused, not duplicated. 16 existing customers and 47 Shopify customers were matched by email.
+- Would create 956 customers + 587 from guest orders, 1,352 addresses, 1,112 pets, 1,399 orders, 1,465 order items, 1,317 kits, 1,104 results, 1,019 return shipments, 2,716 history events.
+- Reconciliation: 1,462 of 1,465 old orders and $239,682 of $239,922 map to new orders; the difference is the 3 orders skipped with reasons (2 with no customer or email, 1 stored twice).
+- The branch was deleted afterwards.
 
 ## Report PDFs
 The old app made a PDF per result (`pet_score.pdf_s3_url`, 1,090 results). The new app renders results itself and doesn't link to a PDF, so they aren't copied. They stay in `petwell-prod-data-bucket` (`pdf-report/`). If customers need their original reports, the options are copying them to Vercel Blob and adding a download link, or exporting the folder as an archive before the old AWS account is closed.
