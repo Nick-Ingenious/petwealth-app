@@ -348,6 +348,7 @@ async function main() {
         if (status === "completed" || status === "rerun") {
           await db.insert(s.labResults).values({
             kitId: kit!.id,
+            status: status === "completed" ? "released" : "rerun",
             healthStatus:
               status === "rerun"
                 ? null

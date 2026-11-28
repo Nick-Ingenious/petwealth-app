@@ -9,7 +9,7 @@ import { ALL_PERMISSIONS, DEFAULT_ROLE_PERMISSIONS, KIT_STATUSES } from "@petwea
 import { and, eq, getDb, inArray, isNotNull, schema as s } from "@petwealth/db";
 import type { StaffContext } from "./context";
 import { AppError } from "./errors";
-import { getDashboard, getKit, listKits, listOrders, receiveKit } from "./index";
+import { getDashboard, getKit, getMonthlyReport, listKits, listOrders, receiveKit } from "./index";
 
 const run = process.env.RUN_DB_TESTS === "1";
 
@@ -35,6 +35,20 @@ describe.skipIf(!run)("services (db)", () => {
       const page = await listKits(superAdmin, { status, pageSize: 10 });
       expect(page.total, status).toBe(dash.pipeline[status]);
     }
+  });
+
+  it("monthly report sections add up to the same totals", async () => {
+    const r = await getMonthlyReport(superAdmin, {});
+    const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+    expect(r.journey.steps[0]!.n).toBe(r.kpis.kits.value);
+    expect(sum(r.kitsByTest.map((t) => t.dog + t.cat))).toBe(r.kpis.kits.value);
+    expect(sum(r.weeks.map((w) => w.revenueCents))).toBe(r.kpis.revenueCents.value);
+    expect(sum(r.channels.map((c) => c.revenueCents))).toBe(r.kpis.revenueCents.value);
+    expect(sum(r.outcomes.map((o) => o.n))).toBe(r.lab.released);
+    expect(sum(r.lab.bins.map((b) => b.n))).toBe(r.lab.timed);
+    for (const o of r.outcomes) expect(o.clean + o.needsAttention + o.critical).toBeLessThanOrEqual(o.n);
+    // Each journey step can only hold kits that reached the one before it.
+    for (let i = 1; i < r.journey.steps.length; i++) expect(r.journey.steps[i]!.n).toBeLessThanOrEqual(r.journey.steps[i - 1]!.n);
   });
 
   it("orders filtered by kit status only contain matching kits", async () => {
