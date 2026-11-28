@@ -25,7 +25,7 @@ import { likePattern, offsetOf, toPage } from "../pagination";
 import { getCarrier, CarrierError, type Carrier, type TrackingUpdate } from "@petwealth/integrations/carrier";
 import type { EmailSender } from "@petwealth/integrations/email";
 import { recordEvent, type AuditActor } from "../audit";
-import { labAddress } from "../config";
+import { importedShipmentsActive, labAddress } from "../config";
 import { actorFields, requirePermission, type StaffContext } from "../context";
 import { conflict, invalid, notFound } from "../errors";
 import { changeKitStatus } from "./kits";
@@ -288,6 +288,8 @@ export async function refreshTracking(opts: { carrier?: Carrier; limit?: number;
       and(
         inArray(s.shipments.status, ["label_created", "in_transit"]),
         eq(s.shipments.carrier, carrier.name),
+        // Shipments imported from the old app stay the old app's job until switchover.
+        importedShipmentsActive() ? undefined : isNull(s.shipments.legacyId),
         sql`${s.shipments.trackingNumber} is not null`,
         or(isNull(s.shipments.lastTrackedAt), lt(s.shipments.lastTrackedAt, new Date(now.getTime() - TRACK_EVERY_MS))),
       ),

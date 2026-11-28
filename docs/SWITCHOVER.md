@@ -55,6 +55,7 @@ Pick a quiet time. Each step lists how to undo it.
 
 1. [ ] **Freeze the old app:** stop new kit registrations and its outgoing emails/texts, and turn off the old app's Shopify webhooks so orders aren't processed twice. *(Undo: turn them back on.)*
 2. [ ] **Final data top-up:** migrate anything created in the old app since A3 (idempotent; safe to rerun).
+   - Then set `IMPORTED_SHIPMENTS_ACTIVE=true` on the **petwealth-admin** production environment and redeploy. Until then the FedEx tracking poll and "mail your sample" reminders skip returns imported from the old app, because the old app still tracks them and messages those customers.
 3. [ ] **RMA numbers:** the old app's return numbers run `PWR0100007` and up, and ours start at `PWR0100000`, so they overlap. Move ours past every old number. In the production database (Neon SQL editor):
    ```sql
    -- Check first: the highest old RMA must be below this.

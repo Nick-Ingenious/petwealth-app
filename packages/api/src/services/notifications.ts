@@ -19,6 +19,7 @@ import { EmailError, getEmailSender, type EmailMessage, type EmailSender } from 
 import { kitStatusEmail } from "../emails/kit-status";
 import { mailSampleReminderEmail } from "../emails/mail-sample-reminder";
 import { returnLabelReadyEmail } from "../emails/return-label-ready";
+import { importedShipmentsActive } from "../config";
 import { portalUrl } from "../portal-url";
 import { queueText } from "./texts";
 
@@ -193,6 +194,8 @@ export async function queueMailSampleReminders(opts: { now?: () => number; email
         eq(s.shipments.direction, "return"),
         eq(s.shipments.status, "label_created"),
         isNull(s.customers.deletedAt),
+        // Returns imported from the old app stay the old app's job until switchover.
+        importedShipmentsActive() ? undefined : isNull(s.shipments.legacyId),
         lte(s.shipments.createdAt, new Date(now - MAIL_REMINDER_DAYS[0] * DAY_MS)),
         gte(s.shipments.createdAt, new Date(now - REMINDER_MAX_AGE_MS)),
       ),
