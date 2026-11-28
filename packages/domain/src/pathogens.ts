@@ -1143,8 +1143,10 @@ for (const p of PATHOGENS) BY_NAME.set(baseName(p.labCode), [...(BY_NAME.get(bas
 export function pathogenInfoFor(labCode: string, species?: "dog" | "cat" | null): PathogenInfo | null {
   const exact = pathogenInfo(labCode);
   if (exact) return exact;
-  const matches = BY_NAME.get(baseName(labCode));
-  if (!matches?.length) return null;
+  // Old-app wording: a trailing " gene", or strains listed in brackets ("Influenza A (H1N1, H3N2)").
+  const base = baseName(labCode);
+  const matches = [base, base.replace(/ gene$/, ""), base.replace(/ \([^)]*\)$/, "")].map((k) => BY_NAME.get(k)).find((m) => m?.length);
+  if (!matches) return null;
   const letter = species === "dog" ? "C" : species === "cat" ? "F" : null;
   return (letter && matches.find((m) => /_([A-Z])[A-Z]{2}$/.exec(m.labCode)?.[1] === letter)) || matches[0]!;
 }
