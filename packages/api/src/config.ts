@@ -21,3 +21,13 @@ export function labAddress(env: Record<string, string | undefined> = process.env
   if (a.line1 && a.city && a.postalCode && a.phone) return a;
   return { ...a, phone: "5555550100", line1: "100 Example Lab Way", city: "Austin", region: "TX", postalCode: "78701" };
 }
+
+/**
+ * Shipments imported from the old app (legacy_id set) are history until
+ * switchover: the old app still tracks them and messages those customers.
+ * Set IMPORTED_SHIPMENTS_ACTIVE=true at switchover so the tracking poll and
+ * "mail your sample" reminders take them over (docs/SWITCHOVER.md).
+ */
+export function importedShipmentsActive(env: Record<string, string | undefined> = process.env): boolean {
+  return env.IMPORTED_SHIPMENTS_ACTIVE?.trim().toLowerCase() === "true";
+}

@@ -225,6 +225,33 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
     expect((await db.query.notifications.findFirst({ where: eq(s.notifications.id, row!.id) }))?.error).toBe("The sample is already on its way");
   });
 
+  it("leaves shipments imported from the old app alone until switchover", async () => {
+    const db = getDb();
+    const DAY = 24 * 60 * 60 * 1000;
+    const { customer, cat } = await makeCustomer();
+    let now = Date.now();
+    const carrier = new TestCarrier(() => now);
+    const res = await registerKitsAsStaff(staff, customer.id, { kits: [{ kitCode: await code("cat", "oral"), petId: cat.id }] }, { carrier });
+    await db.update(s.shipments).set({ legacyId: `f:test-${res.shipmentId}`, createdAt: new Date(now) }).where(eq(s.shipments.id, res.shipmentId));
+    const reminders = () => db.select().from(s.notifications).where(and(eq(s.notifications.customerId, customer.id), eq(s.notifications.template, MAIL_SAMPLE_REMINDER)));
+
+    now += 4 * DAY;
+    await queueMailSampleReminders({ now: () => now });
+    expect(await reminders()).toHaveLength(0);
+    await refreshTracking({ carrier, now: new Date(now), limit: 10_000 });
+    expect((await db.query.shipments.findFirst({ where: eq(s.shipments.id, res.shipmentId) }))?.lastTrackedAt).toBeNull();
+
+    process.env.IMPORTED_SHIPMENTS_ACTIVE = "true";
+    try {
+      await queueMailSampleReminders({ now: () => now });
+      expect((await reminders()).length).toBeGreaterThan(0);
+      await refreshTracking({ carrier, now: new Date(now), limit: 10_000 });
+      expect((await db.query.shipments.findFirst({ where: eq(s.shipments.id, res.shipmentId) }))?.lastTrackedAt).not.toBeNull();
+    } finally {
+      delete process.env.IMPORTED_SHIPMENTS_ACTIVE;
+    }
+  });
+
   it("moves kits to In Transit when the mailer is picked up, and handles delivery", async () => {
     const { customer, cat, dog } = await makeCustomer();
     let now = Date.now();
