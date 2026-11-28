@@ -91,15 +91,17 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     const delivered = orders.find((o) => o.legacyOrderNumber === "ORDER-GCS-000100-001")!;
     expect(delivered).toMatchObject({ status: "fulfilled", source: "shopify", totalCents: 20642, taxCents: 1842, discountCents: 1000, subtotalCents: 19800 });
     expect(orders.find((o) => o.legacyOrderNumber === "ORDER-GCS-000102-003")!.status).toBe("cancelled");
+    // The old app left every order "placed"; they're history now.
+    expect(orders.find((o) => o.legacyOrderNumber === "ORDER-GCS-000101-002")!.status).toBe("fulfilled");
 
-    // Kits: real ones by code, three placeholders for the guest's complete kit; SKIN and ownerless kits left out.
+    // Kits: real ones by code, no placeholders for old orders (they're history); SKIN and ownerless kits left out.
     const kits = await db.select().from(s.kits);
     const byCode = new Map(kits.filter((k) => k.code).map((k) => [k.code!, k]));
     expect([...byCode.keys()].sort()).toEqual(["CFEC-001-001", "FORA-001-002", "RES-000-050"]);
     expect(byCode.get("CFEC-001-001")).toMatchObject({ status: "completed", species: "dog", panel: "fecal" });
     expect(byCode.get("FORA-001-002")).toMatchObject({ status: "delivered", species: "cat", panel: "oral" });
     expect(byCode.get("RES-000-050")).toMatchObject({ status: "rerun", species: "cat", panel: "respiratory" });
-    expect(kits.filter((k) => !k.code).map((k) => k.panel).sort()).toEqual(["fecal", "oral", "respiratory"]);
+    expect(kits.filter((k) => !k.code)).toHaveLength(0);
     expect(report.get("kits", "skipped: no owner (decision 2)")).toBe(1);
     expect(report.get("kits", "skipped: not a dog or cat fecal, oral or respiratory kit (decision 3)")).toBe(1);
 

@@ -8,7 +8,7 @@ Source of truth for the old schema: `Petwell-LLC/petwell-backend` (`develop`), `
 - **Timestamps:** most old columns are `timestamp` without a time zone, written as UTC (`config/database.js` parses them with a `Z`). Convert with `AT TIME ZONE 'UTC'`.
 - **Money:** `orders` amounts are dollars (`numeric`); ours are cents: `round(x * 100)::int`. `ecomm_payments.amount` is already cents.
 - **Foreign keys:** most old foreign keys point at `users.auth0_user_id`, not `users.id`. The import keeps an auth0 id → customer lookup in memory only; auth0 ids are never stored.
-- **legacy_id values:** plain old ids for customers (the smallest `users.id` of a merged group), pets and orders. Others are prefixed so they stay stable across runs: kits `kit:<code>` (placeholders `ph:<order>:<line>:<n>`), order items `<order>:<line>`, addresses `u:<user>:ship|bill` or `o:<order>:ship`, guest customers `guest:<email>`, shipments `o:<order>` (outbound), `f:<fedex return id>`, `r:<carrier>:<tracking>` (older returns), results and AI summaries `ps:<pet_score id>`, reruns `rq:<id>`. History events carry `legacyId` in their payload (`tsh:<id>`, `oc:<id>:<n>`).
+- **legacy_id values:** plain old ids for customers (the smallest `users.id` of a merged group), pets and orders. Others are prefixed so they stay stable across runs: kits `kit:<code>`, order items `<order>:<line>`, addresses `u:<user>:ship|bill` or `o:<order>:ship`, guest customers `guest:<email>`, shipments `o:<order>` (outbound), `f:<fedex return id>`, `r:<carrier>:<tracking>` (older returns), results and AI summaries `ps:<pet_score id>`, reruns `rq:<id>`. History events carry `legacyId` in their payload (`tsh:<id>`, `oc:<id>:<n>`).
 
 ## Running the import
 Code: `packages/db/src/legacy/` (`transform.ts` holds the rules, `import.ts` runs them).
@@ -70,7 +70,7 @@ One old table holds both. `COALESCE(role, customer_type)` decides:
 | `id` | `legacyId` | |
 | `user_id`, else match `lower(user_email)` | `customerId` | Shopify guest orders have no `user_id`; create a customer from the email if no match |
 | `order_id` (`ORDER-GCS-…`) | `legacyOrderNumber` (new) | decision 4 |
-| `status` | `status` | pending, placed, confirmed → open; shipped, delivered → fulfilled; cancelled → cancelled |
+| `status` | `status` | cancelled → cancelled; everything else → fulfilled (decision 9) |
 | `shopify_order_id` | `shopifyOrderId`, `source = shopify` | |
 | `order_type` standard/bulk | `source = wholesale` | |
 | Stripe-era (`shopify_webhook_id` like `pi_%`) | `source = legacy` | That column held Stripe payment ids before v130 |
@@ -83,13 +83,12 @@ One old table holds both. `COALESCE(role, customer_type)` decides:
 The old app splits a kit across three tables: `logistic_kits` (printed inventory), `order_kits` (kit allocated to an order) and `tests` (created when the customer activates a kit). One new `kits` row is built per kit code found in any of them.
 
 - **Species and panel:** from the code (`CFEC-…` = dog fecal). Older codes have no species letter (`FEC-…`), so species comes from the pet or the order line.
-- **Links:** order via `order_kits`, customer via `tests.owner_id` (else the order's customer), pet via `tests.animal_id`.
+- **Links:** customer via `tests.owner_id`, pet via `tests.animal_id`, order via `order_kits` when present. In production `order_kits` is empty, so old kits aren't linked to orders.
 - **Careful:** `logistic_kits.status = 'activated'` means *allocated to an order*, not scanned by the customer. Kit status comes from `tests` or, before activation, from the order.
 
 | Old | New `kit_status` |
 |---|---|
-| no `tests` row, order open | `ordered` (`label_created` if the order has a label) |
-| no `tests` row, order shipped / delivered | `shipped` / `delivered` |
+| no `tests` row (only via `order_kits`, empty in production) | from the order's tracking: `ordered`, `label_created`, `shipped` or `delivered` |
 | `activated`, `assigned`, `sample_collected`, `in_transit`, `received_at_lab`, `processing`, `completed` | same |
 | `sample_packed` | `sample_collected` |
 | `awaiting_rerun` | `rerun` |
@@ -108,7 +107,7 @@ Timestamps: `shippedAt` from the order, `activatedAt` from `tests.created_at`, `
 - One row per kit (`test_id` is the kit code) → `lab_results`, `status = released`.
 - `health_status`: Clean → clean, NeedsAttention → needs_attention, Critical → critical.
 - Targets from `detected_pathogens` (detected) and `non_detected_pathogens` (not detected), with Cq values; per-well detail from `lab_run_results` where present.
-- The full old row (minus personal fields) goes into `raw`. AI summary and recommendation text → `ai_reports` (`model = 'legacy'`).
+- The full old row (minus personal fields) goes into `raw`. AI summary and recommendation text → `ai_reports` (`model = 'legacy'`), approved. In production these columns are empty, so no summaries are imported.
 - Report PDFs live in S3 and need copying.
 - Open `lab_rerun_queue` items → `rerun_queue`.
 
@@ -125,3 +124,11 @@ Timestamps: `shippedAt` from the order, `activatedAt` from `tests.created_at`, `
 6. **Spayed/neutered:** imported as stored (most pets are, so the old default of yes is kept).
 7. **Files in S3:** pet photos, return QR labels and report PDFs are copied during the import.
 8. **History:** kit status history and order comments go into `events`. Staff names are kept as text, since old staff aren't migrated.
+9. **Old orders are history (agreed 2026-11-28):** the old app never moved an order past "placed" (shipping ran in Shopify and ShipStation), so old orders import as fulfilled, or cancelled, with no placeholder kits. Orders since 2026-11-22 already reached the new app from Shopify and are reused as they are.
+
+## What the production data looks like (dry run, 2026-11-28)
+- 981 users (8 staff), 1,118 pets, 1,465 orders (all "placed", 1,451 from Shopify, none linked to a user account, 80 with a $0 total), 1,348 activated kits, 1,107 results, 228 FedEx returns, 29,606 printed kits (28,262 never allocated).
+- One Shopify order is stored twice; the first copy is kept.
+- `product_details` is a jsonb array; some lines only say "Fecal Kit", with species and kit type in the line's `metadata`.
+- `order_kits`, `lab_rerun_queue` and the AI text columns on `pet_score` are empty. `animal.photo_source` doesn't exist.
+- The replica can cancel long reads ("conflict with recovery"); the importer retries them.

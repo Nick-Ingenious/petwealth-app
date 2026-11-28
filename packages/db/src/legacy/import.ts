@@ -14,8 +14,8 @@
  */
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { panelsForTestType, type KitStatus, type Panel, type Species, type TestType } from "@petwealth/domain";
-import { eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { type KitStatus, type Panel, type Species, type TestType } from "@petwealth/domain";
+import { eq, isNotNull, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { getDb, type Tx } from "../client";
 import * as s from "../schema";
@@ -103,6 +103,27 @@ const DROP_COLUMNS: Partial<Record<keyof LegacyData, string[]>> = {
   fedex_return_shipments: ["processing_token", "email_claim_token"],
 };
 
+/** Unallocated inventory (most of logistic_kits) is never imported, so it isn't read. */
+const WHERE: Partial<Record<keyof LegacyData, string>> = {
+  logistic_kits: "t.status is distinct from 'generated'",
+};
+
+/**
+ * A read replica cancels queries that clash with changes it's replaying
+ * ("conflict with recovery", SQLSTATE 40001). Those are safe to retry.
+ */
+async function withRetry<T>(fn: () => Promise<T>, attempts = 5): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const code = (e as { code?: string }).code;
+      if (i >= attempts || (code !== "40001" && code !== "40P01")) throw e;
+      await new Promise((r) => setTimeout(r, 1000 * i));
+    }
+  }
+}
+
 /**
  * Whole rows as JSON (to_jsonb), so a column the old schema lacks reads as
  * undefined instead of failing. Missing tables read as empty.
@@ -119,7 +140,8 @@ export async function readLegacy(url: string, log: (m: string) => void = console
         continue;
       }
       const drop = (DROP_COLUMNS[table] ?? []).map((c) => ` - '${c}'`).join("");
-      const rows = await src.unsafe(`select (to_jsonb(t.*)${drop}) as r from public.${table} t`);
+      const where = WHERE[table] ? ` where ${WHERE[table]}` : "";
+      const rows = await withRetry(() => src.unsafe(`select (to_jsonb(t.*)${drop}) as r from public.${table} t${where}`));
       data[table] = rows.map((x) => x.r as Row);
       log(`  read ${table.padEnd(24)} ${rows.length}`);
     }
@@ -400,14 +422,16 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     customerId: string;
     legacy: boolean;
     row: Row;
-    status: "open" | "fulfilled" | "cancelled";
+    status: "fulfilled" | "cancelled";
   }
   const orderByOldId = new Map<string, OrderRef>();
   const itemByKey = new Map<string, { id: string; species: Species; testType: TestType; quantity: number }>();
   const orderKitsByOrder = new Map<string, Row[]>();
   for (const ok of d.order_kits) orderKitsByOrder.set(String(ok.order_id), [...(orderKitsByOrder.get(String(ok.order_id)) ?? []), ok]);
 
-  for (const o of d.orders) {
+  const importedShopify = new Map<string, OrderRef>();
+  const ordersOldestFirst = [...d.orders].sort((a, b) => Number(a.id) - Number(b.id));
+  for (const o of ordersOldestFirst) {
     const oldId = String(o.id);
     const email = t.lowerEmail(o.user_email);
     let customerId = ownerOf(o.user_id) ?? (email ? (customerByEmail.get(email) ?? native.customerByEmail.get(email) ?? null) : null);
@@ -441,10 +465,18 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
 
     const status = t.orderStatus(o.status);
     const shopifyOrderId = t.str(o.shopify_order_id);
+    // The old app sometimes stored the same Shopify order twice: keep the first.
+    const firstCopy = shopifyOrderId ? importedShopify.get(shopifyOrderId) : undefined;
+    if (firstCopy) {
+      report.skip("orders", "same Shopify order stored twice in the old app (kept the first)", oldId);
+      orderByOldId.set(oldId, { ...firstCopy, legacy: false });
+      continue;
+    }
     const nativeId = shopifyOrderId ? native.orderByShopifyId.get(shopifyOrderId) : undefined;
     if (nativeId && !ids.orders.get(oldId)) {
       report.add("orders", "already in new app (reused)");
       orderByOldId.set(oldId, { id: nativeId, customerId, legacy: false, row: o, status });
+      importedShopify.set(shopifyOrderId!, orderByOldId.get(oldId)!);
       continue;
     }
 
@@ -484,6 +516,7 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       report.add("orders", "created");
     }
     orderByOldId.set(oldId, { id, customerId, legacy: true, row: o, status });
+    if (shopifyOrderId) importedShopify.set(shopifyOrderId, orderByOldId.get(oldId)!);
 
     // Lines that don't name the species: take it from the order's kit codes.
     const kitSpecies = (orderKitsByOrder.get(oldId) ?? []).map((k) => t.parseLegacyKitCode(upper(k.kit_number)).species).find((x) => x !== null) ?? null;
@@ -518,7 +551,6 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
   const historyByCode = new Map<string, Row[]>();
   for (const h of d.tests_status_history) historyByCode.set(upper(h.kit_code), [...(historyByCode.get(upper(h.kit_code)) ?? []), h]);
   const kitByCode = new Map<string, string>();
-  const realKitsPerItem = new Map<string, number>();
   // Codes that reached a customer or an order. Unallocated inventory isn't imported.
   const codes = new Set([...testByCode.keys(), ...orderKitByCode.keys()].filter(Boolean));
 
@@ -569,7 +601,6 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       receivedAt: t.utc(test?.received_at_lab_at),
       completedAt: score ? t.utc(score.created_at) : null,
     };
-    if (itemKey && item) realKitsPerItem.set(itemKey, (realKitsPerItem.get(itemKey) ?? 0) + 1);
     const legacyId = `kit:${code}`;
     let id = ids.kits.get(legacyId);
     if (id) {
@@ -607,44 +638,13 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     }
   }
 
-  // Open orders whose kits weren't allocated yet get placeholder kits, as Shopify intake creates.
-  for (const [key, item] of itemByKey) {
-    const oldOrderId = key.slice(0, key.lastIndexOf(":"));
-    const order = orderByOldId.get(oldOrderId)!;
-    const panels = panelsForTestType(item.testType);
-    const needed = order.status === "open" ? Math.max(0, item.quantity * panels.length - (realKitsPerItem.get(key) ?? 0)) : 0;
-    const prefix = `ph:${key}:`;
-    const stale = [...ids.kits.entries()].filter(([lid]) => lid.startsWith(prefix) && Number(lid.slice(prefix.length)) >= needed);
-    if (stale.length) {
-      await tx.delete(s.kits).where(inArray(s.kits.id, stale.map(([, id]) => id)));
-      for (const [lid] of stale) ids.kits.delete(lid);
-      report.add("kits", "placeholders removed (real kits now allocated)", stale.length);
-    }
-    for (let n = 0; n < needed; n++) {
-      const lid = `${prefix}${n}`;
-      if (ids.kits.has(lid)) continue;
-      const [row] = await tx
-        .insert(s.kits)
-        .values({
-          orderId: order.id,
-          orderItemId: item.id,
-          customerId: order.customerId,
-          species: item.species,
-          panel: panels[n % panels.length]!,
-          status: "ordered",
-          legacyId: lid,
-          statusChangedAt: t.utc(order.row.created_at) ?? new Date(),
-        })
-        .returning({ id: s.kits.id });
-      ids.kits.set(lid, row!.id);
-      report.add("kits", "placeholders for kits not yet allocated");
-    }
-  }
-
   // ── Shipments ────────────────────────────────────────────────────────
+  const touchedShipments = new Set<string>();
   const putShipment = async (legacyId: string, naturalKeys: string[], values: Omit<typeof s.shipments.$inferInsert, "legacyId">, kitIds: string[]) => {
     let id = ids.shipments.get(legacyId);
-    if (id) {
+    if (id && touchedShipments.has(legacyId)) {
+      // Several kits returned in one mailer share a shipment: just link this kit.
+    } else if (id) {
       await tx.update(s.shipments).set(values).where(eq(s.shipments.id, id));
       report.add("shipments", "updated");
     } else if ((id = naturalKeys.map((k) => native.shipmentByKey.get(k)).find(Boolean))) {
@@ -657,6 +657,7 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       for (const k of naturalKeys) native.shipmentByKey.set(k, id);
       report.add("shipments", `created (${values.direction})`);
     }
+    touchedShipments.add(legacyId);
     if (kitIds.length) await tx.insert(s.shipmentKits).values(kitIds.map((kitId) => ({ shipmentId: id!, kitId }))).onConflictDoNothing();
     return id;
   };
