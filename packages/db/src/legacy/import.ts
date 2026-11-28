@@ -540,6 +540,9 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
   const historyByCode = new Map<string, Row[]>();
   for (const h of d.tests_status_history) historyByCode.set(upper(h.kit_code), [...(historyByCode.get(upper(h.kit_code)) ?? []), h]);
   const kitByCode = new Map<string, string>();
+  const usersByAuth0 = new Map(d.users.filter((u) => t.str(u.auth0_user_id)).map((u) => [t.str(u.auth0_user_id)!, u]));
+  // Who made each already-imported change, to correct labels from earlier runs.
+  const historyActors: { key: string; actorType: string; actorLabel: string }[] = [];
   // Codes that reached a customer or an order. Unallocated inventory isn't imported.
   const codes = new Set([...testByCode.keys(), ...orderKitByCode.keys()].filter(Boolean));
 
@@ -607,14 +610,16 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     // Kit history → timeline events (decision 8).
     for (const h of history) {
       const key = `tsh:${h.id}`;
-      if (legacyEvents.has(key)) continue;
-      const by = t.str(h.changed_by);
+      const actor = t.actorFor(h.changed_by, usersByAuth0);
+      if (legacyEvents.has(key)) {
+        historyActors.push({ key, ...actor });
+        continue;
+      }
       w.insert(s.events, {
         entityType: "kit",
         entityId: id,
         type: "kit.status_changed",
-        actorType: by ? "staff" : "system",
-        actorLabel: by ?? "Old app",
+        ...actor,
         payload: { to: t.kitStatusFromTest(h.status) ?? t.str(h.status), legacyStatus: t.str(h.status), legacyId: key },
         occurredAt: t.utc(h.changed_at) ?? new Date(),
       });
@@ -854,6 +859,20 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     s.aiReports,
     s.rerunQueue,
   ]);
+  // History imported by earlier runs showed old login ids: correct who made each change.
+  // Only the actor of imported events changes, never what happened or when.
+  if (historyActors.length) {
+    const fixed = await tx.execute<{ n: string }>(sql`
+      with v as (
+        select * from jsonb_to_recordset(${JSON.stringify(historyActors.map((a) => ({ k: a.key, actor_type: a.actorType, label: a.actorLabel })))}::jsonb) as v(k text, actor_type text, label text)
+      ), u as (
+        update events e set actor_type = v.actor_type::actor_type, actor_label = v.label
+        from v where e.payload->>'legacyId' = v.k and (e.actor_label is distinct from v.label or e.actor_type::text <> v.actor_type)
+        returning 1
+      ) select count(*)::text as n from u`);
+    const n = Number(fixed[0]?.n ?? 0);
+    if (n) report.add("history", "who made the change corrected", n);
+  }
   await reconcile(tx, d, report, [...orderByOldId.values()].map((o) => o.id));
 }
 

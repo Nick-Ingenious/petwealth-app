@@ -36,6 +36,19 @@ describe("legacy conversion rules", () => {
     expect(t.groupLegacyId([{ id: 9 }, { id: 5 }])).toBe("5");
   });
 
+  it("names who made an old change, never showing login ids", () => {
+    const users = new Map<string, t.Row>([
+      ["auth0|ops", { auth0_user_id: "auth0|ops", email: "ops@petwealth.com", first_name: "Olive", last_name: "Ops", role: "OPS" }],
+      ["auth0|mgr", { auth0_user_id: "auth0|mgr", email: "Mgr@Petwealth.com", role: "MANAGER" }],
+      ["auth0|pp", { auth0_user_id: "auth0|pp", email: "a@x.com", role: "PET_PARENT" }],
+    ]);
+    expect(t.actorFor("auth0|ops", users)).toEqual({ actorType: "staff", actorLabel: "Olive Ops" });
+    expect(t.actorFor("auth0|mgr", users)).toEqual({ actorType: "staff", actorLabel: "mgr@petwealth.com" });
+    expect(t.actorFor("auth0|pp", users)).toEqual({ actorType: "customer", actorLabel: "Customer" });
+    expect(t.actorFor("google-oauth2|123", users)).toEqual({ actorType: "staff", actorLabel: "Old app staff" });
+    expect(t.actorFor(null, users)).toEqual({ actorType: "system", actorLabel: "Old app" });
+  });
+
   it("normalises the old address shapes", () => {
     expect(t.normalizeAddress({ address1: "1 Main St", city: "Austin", province_code: "TX", zip: "78701", country_code: "US" })).toEqual({
       line1: "1 Main St",
