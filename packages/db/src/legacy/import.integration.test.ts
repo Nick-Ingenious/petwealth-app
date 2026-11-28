@@ -158,6 +158,22 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     }
   });
 
+  it("a rerun picks up changes made in the old app", async () => {
+    const db = getDb();
+    const changed: LegacyData = {
+      ...data,
+      animal: data.animal.map((p) => (p.name === "Biscuit" ? { ...p, name: "Biscuit Jr", weight_pounds: "64.0" } : p)),
+      orders: data.orders.map((o) => (o.order_id === "ORDER-GCS-000102-003" ? { ...o, status: "placed" } : o)),
+    };
+    const { report } = await runImport(changed, { apply: true });
+    expect(report.get("pets", "updated")).toBe(2);
+    const [pet] = await db.select().from(s.pets).where(eq(s.pets.legacyId, "10"));
+    expect(pet).toMatchObject({ name: "Biscuit Jr", weightLbs: 64, microchip: "985112003", spayedNeutered: true });
+    const [order] = await db.select().from(s.orders).where(eq(s.orders.legacyId, "102"));
+    expect(order).toMatchObject({ status: "fulfilled", cancelledAt: null, totalCents: 9900 });
+    await runImport(data, { apply: true }); // back to the original for the next test
+  });
+
   it("never overwrites what the new app created itself", async () => {
     const db = getDb();
     await db.update(s.kits).set({ legacyId: null, status: "processing" }).where(eq(s.kits.code, "FORA-001-002"));

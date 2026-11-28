@@ -20,6 +20,7 @@ import postgres from "postgres";
 import { getDb, type Tx } from "../client";
 import * as s from "../schema";
 import * as t from "./transform";
+import { BatchWriter } from "./writer";
 
 type Row = t.Row;
 
@@ -202,6 +203,8 @@ export async function runImport(data: LegacyData, opts: { apply: boolean }): Pro
 const upper = (v: unknown) => String(v ?? "").trim().toUpperCase();
 
 async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCopy[]) {
+  // Writes are queued and sent in batches at the end (see writer.ts).
+  const w = new BatchWriter();
   const ids = {
     customers: await legacyIds(tx, s.customers),
     addresses: await legacyIds(tx, s.addresses),
@@ -286,16 +289,12 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     };
     let id = ids.customers.get(legacyId) ?? importedByEmail.get(email);
     if (id) {
-      await tx.update(s.customers).set({ ...values, legacyId }).where(eq(s.customers.id, id));
+      w.update(s.customers, id, { ...values, legacyId });
       report.add("customers", "updated");
     } else if ((id = native.customerByEmail.get(email))) {
       report.add("customers", "already in new app (reused)");
     } else {
-      const [row] = await tx
-        .insert(s.customers)
-        .values({ ...values, legacyId, createdAt: t.utc(u.created_at) ?? new Date() })
-        .returning({ id: s.customers.id });
-      id = row!.id;
+      id = w.insert(s.customers, { ...values, legacyId, createdAt: t.utc(u.created_at) ?? new Date() });
       ids.customers.set(legacyId, id);
       report.add("customers", "created");
     }
@@ -328,14 +327,11 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     addressKeys.set(customerId, m);
     const known = ids.addresses.get(legacyId) ?? m.get(t.addressKey(a));
     if (known) return known;
-    const [row] = await tx
-      .insert(s.addresses)
-      .values({ ...a, customerId, legacyId, isDefault: makeDefault && m.size === 0 })
-      .returning({ id: s.addresses.id });
-    ids.addresses.set(legacyId, row!.id);
-    m.set(t.addressKey(a), row!.id);
+    const id = w.insert(s.addresses, { ...a, customerId, legacyId, isDefault: makeDefault && m.size === 0 });
+    ids.addresses.set(legacyId, id);
+    m.set(t.addressKey(a), id);
     report.add("addresses", "created");
-    return row!.id;
+    return id;
   };
   for (const u of d.users) {
     const customerId = customerByUserId.get(String(u.id));
@@ -382,11 +378,10 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     };
     let id = ids.pets.get(oldId);
     if (id) {
-      await tx.update(s.pets).set(values).where(eq(s.pets.id, id));
+      w.update(s.pets, id, values);
       report.add("pets", "updated");
     } else {
-      const [row] = await tx.insert(s.pets).values({ ...values, legacyId: oldId, createdAt: t.utc(p.created_at) ?? new Date() }).returning({ id: s.pets.id });
-      id = row!.id;
+      id = w.insert(s.pets, { ...values, legacyId: oldId, createdAt: t.utc(p.created_at) ?? new Date() });
       ids.pets.set(oldId, id);
       report.add("pets", "created");
     }
@@ -441,18 +436,14 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       const legacyId = `guest:${email}`;
       customerId = ids.customers.get(legacyId) ?? null;
       if (!customerId) {
-        const [row] = await tx
-          .insert(s.customers)
-          .values({
+        customerId = w.insert(s.customers, {
             email,
             firstName: t.str(ship.first_name),
             lastName: t.str(ship.last_name),
             phone: t.str(ship.phone),
             legacyId,
             createdAt: t.utc(o.created_at) ?? new Date(),
-          })
-          .returning({ id: s.customers.id });
-        customerId = row!.id;
+          });
         ids.customers.set(legacyId, customerId);
         report.add("customers", "created from a guest order");
       }
@@ -507,11 +498,10 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     };
     let id = ids.orders.get(oldId);
     if (id) {
-      await tx.update(s.orders).set(values).where(eq(s.orders.id, id));
+      w.update(s.orders, id, values);
       report.add("orders", "updated");
     } else {
-      const [row] = await tx.insert(s.orders).values({ ...values, legacyId: oldId, createdAt: placedAt }).returning({ id: s.orders.id });
-      id = row!.id;
+      id = w.insert(s.orders, { ...values, legacyId: oldId, createdAt: placedAt });
       ids.orders.set(oldId, id);
       report.add("orders", "created");
     }
@@ -531,11 +521,10 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       const itemValues = { orderId: id, productId: product.id, quantity: line.quantity, unitPriceCents: line.unitPriceCents };
       let itemId = ids.orderItems.get(key);
       if (itemId) {
-        await tx.update(s.orderItems).set(itemValues).where(eq(s.orderItems.id, itemId));
+        w.update(s.orderItems, itemId, itemValues);
         report.add("order items", "updated");
       } else {
-        const [row] = await tx.insert(s.orderItems).values({ ...itemValues, legacyId: key }).returning({ id: s.orderItems.id });
-        itemId = row!.id;
+        itemId = w.insert(s.orderItems, { ...itemValues, legacyId: key });
         ids.orderItems.set(key, itemId);
         report.add("order items", "created");
       }
@@ -604,16 +593,12 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     const legacyId = `kit:${code}`;
     let id = ids.kits.get(legacyId);
     if (id) {
-      await tx.update(s.kits).set(values).where(eq(s.kits.id, id));
+      w.update(s.kits, id, values);
       report.add("kits", "updated");
     } else if ((id = native.kitByCode.get(code))) {
       report.add("kits", "already in new app (reused)");
     } else {
-      const [row] = await tx
-        .insert(s.kits)
-        .values({ ...values, legacyId, createdAt: t.utc(test?.created_at) ?? t.utc(ok?.created_at) ?? values.statusChangedAt })
-        .returning({ id: s.kits.id });
-      id = row!.id;
+      id = w.insert(s.kits, { ...values, legacyId, createdAt: t.utc(test?.created_at) ?? t.utc(ok?.created_at) ?? values.statusChangedAt });
       ids.kits.set(legacyId, id);
       report.add("kits", "created");
     }
@@ -624,7 +609,7 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       const key = `tsh:${h.id}`;
       if (legacyEvents.has(key)) continue;
       const by = t.str(h.changed_by);
-      await tx.insert(s.events).values({
+      w.insert(s.events, {
         entityType: "kit",
         entityId: id,
         type: "kit.status_changed",
@@ -645,20 +630,19 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     if (id && touchedShipments.has(legacyId)) {
       // Several kits returned in one mailer share a shipment: just link this kit.
     } else if (id) {
-      await tx.update(s.shipments).set(values).where(eq(s.shipments.id, id));
+      w.update(s.shipments, id, values);
       report.add("shipments", "updated");
     } else if ((id = naturalKeys.map((k) => native.shipmentByKey.get(k)).find(Boolean))) {
       report.add("shipments", "already in new app (reused)");
       return id;
     } else {
-      const [row] = await tx.insert(s.shipments).values({ ...values, legacyId }).returning({ id: s.shipments.id });
-      id = row!.id;
+      id = w.insert(s.shipments, { ...values, legacyId });
       ids.shipments.set(legacyId, id);
       for (const k of naturalKeys) native.shipmentByKey.set(k, id);
       report.add("shipments", `created (${values.direction})`);
     }
     touchedShipments.add(legacyId);
-    if (kitIds.length) await tx.insert(s.shipmentKits).values(kitIds.map((kitId) => ({ shipmentId: id!, kitId }))).onConflictDoNothing();
+    for (const kitId of kitIds) w.link(s.shipmentKits, { shipmentId: id!, kitId });
     return id;
   };
 
@@ -777,11 +761,10 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     };
     let id = ids.labResults.get(legacyId);
     if (id) {
-      await tx.update(s.labResults).set(values).where(eq(s.labResults.id, id));
+      w.update(s.labResults, id, values);
       report.add("lab results", "updated");
     } else {
-      const [row] = await tx.insert(s.labResults).values({ ...values, legacyId, createdAt: reportedAt }).returning({ id: s.labResults.id });
-      id = row!.id;
+      id = w.insert(s.labResults, { ...values, legacyId, createdAt: reportedAt });
       ids.labResults.set(legacyId, id);
       report.add("lab results", "created");
     }
@@ -794,11 +777,10 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       const aiValues = { labResultId: id, version: 1, model: "legacy", content: summary, reviewedAt: reportedAt };
       const aiId = ids.aiReports.get(legacyId);
       if (aiId) {
-        await tx.update(s.aiReports).set(aiValues).where(eq(s.aiReports.id, aiId));
+        w.update(s.aiReports, aiId, aiValues);
         report.add("AI summaries", "updated");
       } else {
-        const [row] = await tx.insert(s.aiReports).values({ ...aiValues, legacyId, createdAt: reportedAt }).returning({ id: s.aiReports.id });
-        ids.aiReports.set(legacyId, row!.id);
+        ids.aiReports.set(legacyId, w.insert(s.aiReports, { ...aiValues, legacyId, createdAt: reportedAt }));
         report.add("AI summaries", "created");
       }
     }
@@ -826,14 +808,10 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     };
     const id = ids.rerunQueue.get(legacyId);
     if (id) {
-      await tx.update(s.rerunQueue).set(values).where(eq(s.rerunQueue.id, id));
+      w.update(s.rerunQueue, id, values);
       report.add("reruns", "updated");
     } else {
-      const [row] = await tx
-        .insert(s.rerunQueue)
-        .values({ ...values, legacyId, createdAt: t.utc(q.created_at) ?? new Date() })
-        .returning({ id: s.rerunQueue.id });
-      ids.rerunQueue.set(legacyId, row!.id);
+      ids.rerunQueue.set(legacyId, w.insert(s.rerunQueue, { ...values, legacyId, createdAt: t.utc(q.created_at) ?? new Date() }));
       report.add("reruns", "created");
     }
   }
@@ -848,7 +826,7 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       const message = t.str(note.message);
       const key = `oc:${c.id}:${i}`;
       if (!message || legacyEvents.has(key)) continue;
-      await tx.insert(s.events).values({
+      w.insert(s.events, {
         entityType: "order",
         entityId: order.id,
         type: "order.note",
@@ -862,20 +840,38 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     }
   }
 
-  await reconcile(tx, d, report);
+  await w.flush(tx, [
+    s.customers,
+    s.addresses,
+    s.pets,
+    s.orders,
+    s.orderItems,
+    s.kits,
+    s.events,
+    s.shipments,
+    s.shipmentKits,
+    s.labResults,
+    s.aiReports,
+    s.rerunQueue,
+  ]);
+  await reconcile(tx, d, report, [...orderByOldId.values()].map((o) => o.id));
 }
 
 /** Totals to compare old against new. */
-async function reconcile(tx: Tx, d: LegacyData, report: Report) {
+async function reconcile(tx: Tx, d: LegacyData, report: Report, orderIds: string[]) {
   const oldOrders = d.orders.filter((o) => t.orderStatus(o.status) !== "cancelled");
   const oldRevenue = oldOrders.reduce((n, o) => n + t.cents(o.total_amount), 0);
-  const [rev] = await tx.execute<{ cents: string | null; n: string }>(
-    sql`select coalesce(sum(total_cents), 0)::text as cents, count(*)::text as n from orders where legacy_id is not null and status <> 'cancelled'`,
-  );
+  // Every new order an old one maps to: imported, or reused because the new app already had it from Shopify.
+  const ids = [...new Set(orderIds)];
+  const [rev] = ids.length
+    ? await tx.execute<{ cents: string | null; n: string }>(
+        sql`select coalesce(sum(total_cents), 0)::text as cents, count(*)::text as n from orders where status <> 'cancelled' and id in (${sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `)})`,
+      )
+    : [{ cents: "0", n: "0" }];
   report.add("reconciliation", "old orders, not cancelled", oldOrders.length);
-  report.add("reconciliation", "imported orders, not cancelled", Number(rev?.n ?? 0));
+  report.add("reconciliation", "new orders they map to (imported or reused), not cancelled", Number(rev?.n ?? 0));
   report.add("reconciliation", "old revenue, not cancelled ($)", Math.round(oldRevenue / 100));
-  report.add("reconciliation", "imported revenue, not cancelled ($)", Math.round(Number(rev?.cents ?? 0) / 100));
+  report.add("reconciliation", "revenue of those new orders ($)", Math.round(Number(rev?.cents ?? 0) / 100));
   const kitCounts = await tx.execute<{ status: string; n: string }>(
     sql`select status::text, count(*)::text as n from kits where legacy_id like 'kit:%' group by status order by status`,
   );
