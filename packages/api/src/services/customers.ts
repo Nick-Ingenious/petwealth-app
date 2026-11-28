@@ -56,6 +56,8 @@ export async function getCustomer(ctx: StaffContext, id: string) {
       addresses: true,
       pets: { orderBy: desc(s.pets.createdAt) },
       orders: { orderBy: desc(s.orders.placedAt), with: { kits: true } },
+      // Every kit, including ones with no order or return mailer (gifts, old-app kits).
+      kits: { orderBy: desc(s.kits.createdAt), with: { pet: { columns: { id: true, name: true } } } },
     },
   });
   if (!customer) throw notFound("Customer");

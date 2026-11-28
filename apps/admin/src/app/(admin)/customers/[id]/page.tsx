@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Users } from "lucide-react";
 import { AppError, can, getCustomer, listCustomerShipments } from "@petwealth/api";
-import { SPECIES_LABEL } from "@petwealth/domain";
+import { SPECIES_LABEL, kitDisplayName } from "@petwealth/domain";
 import { Badge, Card, CardBody, CardHeader, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { requireStaff } from "@/lib/auth";
 import { customerRef, formatCents, formatDate, formatDateTime, fullName, orderRef, petAge } from "@/lib/format";
@@ -50,6 +50,31 @@ export default async function CustomerDetail({ params }: PageProps<"/customers/[
               <CardHeader title="Register kits" description="For phone support: scan the customer's tubes and choose each pet, as they would in the app." />
               <CardBody>
                 <RegisterKits customerId={c.id} pets={c.pets.map((p) => ({ id: p.id, name: p.name, species: p.species }))} />
+              </CardBody>
+            </Card>
+          ) : null}
+          {can(staff, "kits.view") ? (
+            <Card>
+              <CardHeader title="Kits" description={`${c.kits.length} total`} />
+              <CardBody>
+                {c.kits.length === 0 ? <p className="text-sm text-ink-muted">No kits yet.</p> : null}
+                <ul className="divide-y divide-line">
+                  {c.kits.map((k) => (
+                    <li key={k.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                      <div>
+                        {k.code ? (
+                          <Link href={`/kits/${k.code}`} className="font-mono font-medium text-brand-700 hover:underline">{k.code}</Link>
+                        ) : (
+                          <span className="text-sm text-ink-muted">No code yet</span>
+                        )}
+                        <p className="text-xs text-ink-subtle">
+                          {kitDisplayName(k.species, k.panel)} · {k.pet ? k.pet.name : "No pet chosen"} · {formatDate(k.createdAt)}
+                        </p>
+                      </div>
+                      <KitStatusBadge status={k.status} />
+                    </li>
+                  ))}
+                </ul>
               </CardBody>
             </Card>
           ) : null}
