@@ -12,7 +12,7 @@ Mobile-first web app for pet parents, mirroring the existing customer app's flow
 | Dashboard | `/` | Kits in progress with their next step, pets, finished results. |
 
 ## QR deep links
-Kit tubes can encode `https://app.petwealth.com/register?kit=FRES-001-937`. Scanning with the phone camera opens the portal with the kit pre-filled; the code survives sign-up and onboarding (`?next=`). The in-app scan button appears where the browser supports the Barcode Detection API (Chrome/Android); everywhere else, typing the ID printed under the QR works. **Confirm what the existing tubes' QR codes contain** — if they point to the old app's URL, add a redirect from that path.
+Kit tube QR codes encode `https://app.petwealth.com/activate?kit_id=FRES-001-937`. That's what the old app printed on the ~29,600 tubes already out there (checked in its `kitBatchCreator.js`), and kit IDs generated in the new admin use the same format (see [KIT-GENERATION.md](KIT-GENERATION.md)). `/activate` redirects to `/register?kit=FRES-001-937`, so scanning with the phone camera opens the portal with the kit pre-filled; the code survives sign-up and onboarding (`?next=`). `/register?kit=` and `?kits=A,B` also work directly. The in-app scan button appears where the browser supports the Barcode Detection API (Chrome/Android); everywhere else, typing the ID printed under the QR works.
 
 ## Security
 - Every portal service takes the customer from the session and scopes every query to it — a customer can never read or change another customer's pets, kits or labels (covered by DB tests; other customers' kits/labels return 404).

@@ -3,13 +3,14 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Third-party adapters (Shopify, FedEx, Resend email, Claude lab summaries, AI breed pictures, Twilio SMS). Pure parsing + verification; no database access.",
+  "description": "Third-party adapters (Shopify, FedEx, Resend email, Claude lab summaries, AI breed pictures, Twilio SMS, kit label files). Pure parsing + verification; no database access.",
   "exports": {
     "./shopify": "./src/shopify/index.ts",
     "./carrier": "./src/carrier/index.ts",
     "./email": "./src/email/index.ts",
     "./ai": "./src/ai/index.ts",
-    "./sms": "./src/sms/index.ts"
+    "./sms": "./src/sms/index.ts",
+    "./kits": "./src/kits/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -20,6 +21,9 @@
     "@anthropic-ai/sdk": "1.8.0",
     "@petwealth/domain": "workspace:*",
     "ai": "7.0.169",
+    "bwip-js": "4.11.4",
+    "fflate": "0.8.3",
+    "pdf-lib": "1.17.1",
     "qrcode": "^1.5.4",
     "sharp": "0.35.5",
     "zod": "^4.6.7"
@@ -27,6 +31,7 @@
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@types/qrcode": "^1.5.6",
+    "jsqr": "1.4.0",
     "tsx": "^4.23.15",
     "typescript": "6.0.3",
     "vitest": "^5.1.1"

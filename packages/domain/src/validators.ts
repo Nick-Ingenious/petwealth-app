@@ -3,7 +3,7 @@
  * Every external input is parsed with one of these before it reaches a service.
  */
 import { z } from "zod";
-import { SPECIES } from "./catalog";
+import { PANELS, SPECIES } from "./catalog";
 import { KIT_STATUSES } from "./kit-lifecycle";
 import { normalizeKitCode, KIT_CODE_PATTERN } from "./kit-code";
 import { ALL_PERMISSIONS, ROLE_KEYS } from "./rbac";
@@ -65,6 +65,28 @@ export const petUpdateSchema = z.object({
 export type PetUpdate = z.infer<typeof petUpdateSchema>;
 
 export const receiveKitSchema = z.object({ kitCode: kitCodeSchema });
+
+/** Largest batch staff can generate in one go (one manufacturer order is usually a few thousand). */
+export const KIT_BATCH_MAX = 5000;
+
+const emptyToNull = (schema: z.ZodType<string>) =>
+  z.preprocess((v) => (typeof v === "string" && v.trim() === "" ? null : v), schema.nullable().optional());
+
+export const generateKitBatchSchema = z.object({
+  species: z.enum(SPECIES, "Choose a species"),
+  panel: z.enum(PANELS, "Choose a test"),
+  quantity: z.coerce
+    .number("Enter how many kit IDs to generate")
+    .int("Enter a whole number")
+    .min(1, "Generate at least 1 kit ID")
+    .max(KIT_BATCH_MAX, `Generate at most ${KIT_BATCH_MAX.toLocaleString("en-US")} at a time`),
+  lotNumber: emptyToNull(trimmed(40)),
+  mfgDate: emptyToNull(
+    z.iso.date("Enter a valid date").refine((d) => d <= new Date().toISOString().slice(0, 10), "Manufacturing date can't be in the future"),
+  ),
+  notes: emptyToNull(trimmed(500)),
+});
+export type GenerateKitBatchInput = z.infer<typeof generateKitBatchSchema>;
 
 export const kitTransitionSchema = z.object({
   kitCode: kitCodeSchema,

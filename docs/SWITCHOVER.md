@@ -77,7 +77,7 @@ Pick a quiet time. Each step lists how to undo it.
 
 - [ ] `https://admin.petwealth.com` → staff sign-in with Google, dashboard numbers look right, a kit page opens.
 - [ ] `https://app.petwealth.com` → a customer signs up with an email that already has orders in the old app: their pets, kits and results are there.
-- [ ] Scan a kit's QR code → lands on `app.petwealth.com/register?kits=…`, and after sign-in comes back to it.
+- [ ] Scan an **old** kit's QR code (printed by the old app, `app.petwealth.com/activate?kit_id=…`) → lands on `app.petwealth.com/register?kit=…`, and after sign-in comes back to it. Do the same with a tube from a batch generated in the new admin (Kit IDs).
 - [ ] Register a test kit → FedEx QR code shown and emailed; the email's link opens `app.petwealth.com`; the RMA is `PWR05…`.
 - [ ] Place a Shopify test order → appears in the admin within a minute (check Orders).
 - [ ] Text alerts: with a test customer opted in, move a kit to "received at lab" → the text arrives (9am to 8pm their time). Reply STOP → text alerts turn off in My Information.

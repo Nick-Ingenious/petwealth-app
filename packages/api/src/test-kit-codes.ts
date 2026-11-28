@@ -11,9 +11,10 @@ import { getDb, inArray, schema as s } from "@petwealth/db";
 /** `n` kit codes that aren't in the database yet. With `sameLot`, they share one lot (like one box of kits). */
 export async function freshKitCodes(n: number, species: Species, panel: Panel, opts: { sameLot?: boolean } = {}): Promise<string[]> {
   for (let attempt = 0; attempt < 20; attempt++) {
-    const lot = randomInt(100, 1000);
+    // Stay below 500-000: that range belongs to the kit ID generator (kit-batches.ts).
+    const lot = randomInt(100, 500);
     const codes = new Set<string>();
-    while (codes.size < n) codes.add(formatKitCode(species, panel, opts.sameLot ? lot : randomInt(100, 1000), randomInt(1000)));
+    while (codes.size < n) codes.add(formatKitCode(species, panel, opts.sameLot ? lot : randomInt(100, 500), randomInt(1000)));
     const list = [...codes];
     const taken = await getDb().select({ code: s.kits.code }).from(s.kits).where(inArray(s.kits.code, list));
     if (!taken.length) return list;
