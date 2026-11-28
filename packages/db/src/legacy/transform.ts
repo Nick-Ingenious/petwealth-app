@@ -190,11 +190,14 @@ export function petDeleted(p: Row): boolean {
 
 // ── Orders ─────────────────────────────────────────────────────────────
 
-export function orderStatus(v: unknown): "open" | "fulfilled" | "cancelled" {
-  const s = str(v)?.toLowerCase() ?? "pending";
-  if (s === "shipped" || s === "delivered" || s === "completed" || s === "fulfilled") return "fulfilled";
-  if (s === "cancelled" || s === "canceled") return "cancelled";
-  return "open";
+/**
+ * The old app never moved orders past "placed" (shipping happened in Shopify and
+ * ShipStation), so every old order is history: fulfilled unless cancelled.
+ * Orders still in progress reach the new app directly from Shopify.
+ */
+export function orderStatus(v: unknown): "fulfilled" | "cancelled" {
+  const s = str(v)?.toLowerCase();
+  return s === "cancelled" || s === "canceled" ? "cancelled" : "fulfilled";
 }
 
 export function orderSource(o: Row): "shopify" | "wholesale" | "legacy" {
@@ -220,13 +223,14 @@ export function orderLines(o: Row): OrderLine[] {
   if (!Array.isArray(raw)) return [];
   return raw.map((item, index) => {
     const p = json<Row>(item) ?? {};
-    const text = [p.kit_type, p.name, p.sku].map((x) => str(x) ?? "").join(" ");
+    const meta = json<Row>(p.metadata) ?? {};
+    const text = [p.kit_type, p.kitType, p.name, p.product_name, p.sku].map((x) => str(x) ?? "").join(" ");
     return {
       index,
-      name: str(p.name),
+      name: str(p.name) ?? str(p.product_name),
       sku: str(p.sku),
-      species: speciesFromText(str(p.species) ?? text) ?? speciesFromText(text),
-      testType: testTypeFromText(str(p.kit_type) ?? text) ?? testTypeFromText(text),
+      species: speciesFromText(str(p.species) ?? str(meta.species) ?? text) ?? speciesFromText(text),
+      testType: testTypeFromText(str(p.kit_type) ?? str(p.kitType) ?? str(meta.kitType) ?? str(meta.kit_type) ?? text) ?? testTypeFromText(text),
       quantity: Math.max(1, Math.round(Number(p.quantity) || 1)),
       unitPriceCents: cents(p.unit_price ?? p.price),
     };

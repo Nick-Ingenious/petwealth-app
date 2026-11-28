@@ -59,7 +59,7 @@ describe("legacy conversion rules", () => {
   });
 
   it("maps order status, source and lines", () => {
-    expect(t.orderStatus("placed")).toBe("open");
+    expect(t.orderStatus("placed")).toBe("fulfilled");
     expect(t.orderStatus("delivered")).toBe("fulfilled");
     expect(t.orderStatus("cancelled")).toBe("cancelled");
     expect(t.orderSource({ shopify_order_id: "123" })).toBe("shopify");
@@ -73,6 +73,9 @@ describe("legacy conversion rules", () => {
     });
     expect(lines[0]).toMatchObject({ species: "dog", testType: "fecal", quantity: 2, unitPriceCents: 9900 });
     expect(lines[1]).toMatchObject({ species: "cat", testType: "complete", unitPriceCents: 27900 });
+    // Some lines only say "Fecal Kit"; the species is in the line's metadata.
+    const [bare] = t.orderLines({ product_details: [{ name: "Fecal Kit", quantity: 1, unit_price: "139.00", metadata: { species: "feline", kitType: "Fecal Kit" } }] });
+    expect(bare).toMatchObject({ species: "cat", testType: "fecal" });
   });
 
   it("reads kit codes, old and new", () => {
