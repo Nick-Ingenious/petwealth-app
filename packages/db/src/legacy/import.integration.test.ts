@@ -14,7 +14,9 @@ import postgres from "postgres";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { getDb } from "../client";
 import * as s from "../schema";
-import { readLegacy, runImport, type LegacyData } from "./import";
+import sharp from "sharp";
+import { copyFiles, type ObjectReader } from "./copy-files";
+import { readLegacy, runImport, type FileToCopy, type LegacyData } from "./import";
 
 const ADMIN_URL = process.env.LEGACY_IT_ADMIN_URL;
 const SRC = "petwealth_legacy_it_src";
@@ -27,6 +29,7 @@ const urlFor = (db: string) => {
 
 describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
   let data: LegacyData;
+  let manifest: FileToCopy[] = [];
 
   beforeAll(async () => {
     const admin = postgres(ADMIN_URL!, { max: 1, onnotice: () => {} });
@@ -62,6 +65,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
 
   it("imports the old data", async () => {
     const { report, files } = await runImport(data, { apply: true });
+    manifest = files;
     const db = getDb();
 
     // Customers: Alex's two accounts merged, the vet, and the guest from a Shopify order. Staff and placeholders left out.
@@ -162,5 +166,34 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     const [kit] = await db.select().from(s.kits).where(eq(s.kits.code, "FORA-001-002"));
     expect(kit!.status).toBe("processing");
     expect((await db.select().from(s.kits).where(isNotNull(s.kits.code))).length).toBe(3);
+  });
+
+  it("copies pet photos and return labels from S3", async () => {
+    const db = getDb();
+    const bigPhoto = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: "#c8a27a" } }).jpeg().toBuffer();
+    const qr = await sharp({ create: { width: 300, height: 300, channels: 3, background: "#ffffff" } }).png().toBuffer();
+    const store: Record<string, Buffer> = { "pets/biscuit.jpg": bigPhoto, "returns/PWR0100007.png": qr };
+    const read: ObjectReader = async (key, { bodyNeeded }) => (store[key] ? (bodyNeeded ? store[key]! : "exists") : null);
+
+    const dry = await copyFiles(manifest, read, { apply: false });
+    expect(dry.get("pet photos", "would copy")).toBe(1);
+    expect(await db.select().from(s.petPhotos)).toHaveLength(0);
+
+    const report = await copyFiles(manifest, read, { apply: true });
+    expect(report.get("pet photos", "copied")).toBe(1);
+    expect(report.get("return labels", "copied")).toBe(1);
+    expect(report.get("report PDFs", "not copied (stay in the old S3 bucket)")).toBe(1);
+    const [photo] = await db.select().from(s.petPhotos);
+    const meta = await sharp(Buffer.from(photo!.contentBase64, "base64")).metadata();
+    expect([meta.width, meta.height, photo!.mimeType]).toEqual([600, 450, "image/jpeg"]);
+    const [pet] = await db.select().from(s.pets).where(eq(s.pets.id, photo!.petId));
+    expect(pet!.photoUrl).toMatch(new RegExp(`^/api/pets/${pet!.id}/photo\\?v=`));
+    const [label] = await db.select().from(s.shipmentLabels);
+    expect(label!.mimeType).toBe("image/png");
+
+    // Rerun: nothing copied twice; a missing file is reported, not fatal.
+    const again = await copyFiles([...manifest, { kind: "pet_photo", targetId: pet!.id, legacyId: "x", source: "pets/gone.jpg" }], read, { apply: true });
+    expect(again.get("pet photos", "copied")).toBe(0);
+    expect(again.get("pet photos", "already has one (left alone)")).toBe(2);
   });
 });
