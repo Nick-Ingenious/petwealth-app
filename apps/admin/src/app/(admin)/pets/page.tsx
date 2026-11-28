@@ -34,7 +34,7 @@ export default async function PetsPage({ searchParams }: PageProps<"/pets">) {
                     <Link href={`/pets/${p.id}`} className="font-medium text-ink after:absolute after:inset-0">{p.name}</Link>
                     <p className="text-xs text-ink-subtle">{petRef(p.number)} · {SPECIES_LABEL[p.species].noun}</p>
                   </TD>
-                  <TD>{p.breed ?? "—"}</TD>
+                  <TD>{p.breed ?? "–"}</TD>
                   <TD className="whitespace-nowrap">
                     {petAge(p.dateOfBirth)}
                     <p className="text-xs text-ink-subtle">{p.dateOfBirth ?? ""}</p>

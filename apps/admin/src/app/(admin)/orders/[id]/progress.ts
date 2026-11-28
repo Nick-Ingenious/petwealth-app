@@ -39,7 +39,7 @@ function rank(status: KitStatus): number {
 
 export interface StepState extends StepDef {
   done: boolean;
-  /** The furthest step reached — highlighted in the stepper. */
+  /** The furthest step reached, highlighted in the stepper. */
   current: boolean;
   at: Date | null;
 }

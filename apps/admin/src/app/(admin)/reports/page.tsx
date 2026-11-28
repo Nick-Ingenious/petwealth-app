@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { Plus_Jakarta_Sans } from "next/font/google";
 import { getMonthlyReport, type AttentionTone, type MonthlyReport } from "@petwealth/api";
 import { PANEL_LABEL, formatCents, type Panel } from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
@@ -8,9 +7,6 @@ import { requireStaff } from "@/lib/auth";
 import { ExportButton, MonthPicker } from "./report-controls";
 
 export const metadata = { title: "Monthly report" };
-
-/** Brand body face for the report (the rest of the admin still uses Inter). */
-const jakarta = Plus_Jakarta_Sans({ subsets: ["latin"], weight: ["400", "500", "600", "700"], display: "swap" });
 
 // ── Formatting ─────────────────────────────────────────────────────────
 const num = (v: number) => v.toLocaleString("en-US");
@@ -46,7 +42,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const when = r.period.isPartial ? "this month." : `in ${r.period.monthLabel.split(" ")[0]}.`;
 
   return (
-    <div className={cn(jakarta.className, "rounded-[20px] border border-pw-line bg-pw-stone text-pw-slate tabular-nums print:rounded-none print:border-0")}>
+    <div className={cn("rounded-[20px] border border-pw-line bg-pw-stone text-pw-slate tabular-nums print:rounded-none print:border-0")}>
       <ReportHeader r={r} />
 
       <div className="flex flex-col gap-[46px] px-5 pt-10 pb-14 sm:px-10">

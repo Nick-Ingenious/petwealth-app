@@ -17,6 +17,12 @@
   --color-brand-800: #441ea8;
   --color-brand-900: #3a1c87;
 
+  /* Lilac accent (brand #CAB3FF), used sparingly: highlight pills and "in progress" states. */
+  --color-accent-50: #f4efff;
+  --color-accent-200: #ddd0ff;
+  --color-accent-300: #cab3ff;
+  --color-accent-700: #5b3fa8;
+
   --color-surface: #ffffff;
   --color-canvas: #f7f7fb;
   --color-line: #e7e7ef;

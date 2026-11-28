@@ -12,7 +12,7 @@ export default async function AccessDenied({ searchParams }: PageProps<"/access-
     <main className="grid min-h-dvh place-items-center bg-canvas p-6">
       <div className="max-w-md rounded-card border border-line bg-surface p-8 text-center shadow-xs">
         <ShieldAlert className="mx-auto size-10 text-amber-500" aria-hidden />
-        <h1 className="mt-4 text-xl font-semibold text-ink">You don&apos;t have access</h1>
+        <h1 className="mt-4 font-display text-[28px] leading-tight font-normal tracking-[-0.03em] text-ink">You don&apos;t have access</h1>
         <p className="mt-2 text-sm text-ink-muted">
           {perm
             ? `Your role doesn't include “${perm.label}”. Ask a Super Admin to grant it on the Permissions page.`

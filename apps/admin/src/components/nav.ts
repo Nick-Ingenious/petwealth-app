@@ -5,7 +5,7 @@ export interface NavItem {
   label: string;
   icon: string;
   permission: Permission;
-  /** Not built yet — shown disabled with a "Soon" tag. */
+  /** Not built yet: shown disabled with a "Soon" tag. */
   soon?: boolean;
 }
 

@@ -11,7 +11,7 @@ export type ActionResult<T = undefined> =
 /**
  * Wrap a server action body: authenticates the caller, then maps validation
  * and domain errors into a serialisable result the form can render.
- * (Services re-check permissions themselves — this is defence in depth.)
+ * (Services re-check permissions themselves; this is defence in depth.)
  */
 export async function runAction<T>(fn: (staff: StaffContext) => Promise<T>, opts?: { permission?: Permission }): Promise<ActionResult<T>> {
   const staff = await getStaff();

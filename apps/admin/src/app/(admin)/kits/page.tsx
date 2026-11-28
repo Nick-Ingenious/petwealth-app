@@ -44,7 +44,7 @@ export default async function KitsPage({ searchParams }: PageProps<"/kits">) {
                     <p>{fullName(k.customer)}</p>
                     <p className="text-xs text-ink-subtle">{k.customer?.email}</p>
                   </TD>
-                  <TD>{k.pet ? k.pet.name : <span className="text-ink-subtle">—</span>}</TD>
+                  <TD>{k.pet ? k.pet.name : <span className="text-ink-subtle">–</span>}</TD>
                   <TD className="whitespace-nowrap text-ink-muted">{formatDate(k.createdAt)}</TD>
                   <TD className="whitespace-nowrap text-ink-muted">{formatDate(k.statusChangedAt)}</TD>
                   <TD><KitStatusBadge status={k.status} /></TD>

@@ -5,20 +5,20 @@ export { formatCents, kitDisplayName };
 const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
 const dateTimeFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
 
-export const formatDate = (d: Date | string | null | undefined) => (d ? dateFmt.format(new Date(d)) : "—");
-export const formatDateTime = (d: Date | string | null | undefined) => (d ? dateTimeFmt.format(new Date(d)) : "—");
+export const formatDate = (d: Date | string | null | undefined) => (d ? dateFmt.format(new Date(d)) : "–");
+export const formatDateTime = (d: Date | string | null | undefined) => (d ? dateTimeFmt.format(new Date(d)) : "–");
 const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
 export const formatTime = (d: Date | string | null | undefined) => (d ? timeFmt.format(new Date(d)) : "");
 
 export function fullName(p: { firstName?: string | null; lastName?: string | null } | null | undefined): string {
-  return [p?.firstName, p?.lastName].filter(Boolean).join(" ") || "—";
+  return [p?.firstName, p?.lastName].filter(Boolean).join(" ") || "–";
 }
 
 export const kitName = (k: { species: Species; panel: Panel }) => kitDisplayName(k.species, k.panel);
 
 /** "4 yrs 8 mo" style age from a YYYY-MM-DD birth date. */
 export function petAge(dob: string | null): string {
-  if (!dob) return "—";
+  if (!dob) return "–";
   const b = new Date(dob);
   const now = new Date();
   let months = (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth();
@@ -30,6 +30,6 @@ export function petAge(dob: string | null): string {
   return `${y} yr${y === 1 ? "" : "s"}${m ? ` ${m} mo` : ""}`;
 }
 
-export const customerRef = (n: number | null) => (n ? `CUS-${n}` : "—");
-export const petRef = (n: number | null) => (n ? `PET-${n}` : "—");
-export const orderRef = (n: number | null) => (n ? `PW-${n}` : "—");
+export const customerRef = (n: number | null) => (n ? `CUS-${n}` : "–");
+export const petRef = (n: number | null) => (n ? `PET-${n}` : "–");
+export const orderRef = (n: number | null) => (n ? `PW-${n}` : "–");

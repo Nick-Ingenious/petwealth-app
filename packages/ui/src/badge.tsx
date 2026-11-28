@@ -5,13 +5,15 @@ import { cn } from "./cn";
 export type Tone = "neutral" | "info" | "progress" | "success" | "warning" | "danger" | "brand";
 
 const TONES: Record<Tone, string> = {
-  neutral: "bg-zinc-100 text-zinc-700 ring-zinc-200",
-  info: "bg-sky-50 text-sky-700 ring-sky-200",
-  progress: "bg-violet-50 text-violet-700 ring-violet-200",
+  neutral: "bg-canvas text-ink-muted ring-line",
+  info: "bg-brand-50 text-brand-700 ring-brand-200",
+  progress: "bg-accent-50 text-accent-700 ring-accent-200",
+  // Traffic-light colours are for states only (petwealth-design skill).
   success: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   warning: "bg-amber-50 text-amber-800 ring-amber-200",
   danger: "bg-red-50 text-red-700 ring-red-200",
-  brand: "bg-brand-50 text-brand-700 ring-brand-200",
+  // The lilac pill: a highlight, used sparingly.
+  brand: "bg-accent-300 text-ink ring-accent-300",
 };
 
 export function Badge({ tone = "neutral", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {

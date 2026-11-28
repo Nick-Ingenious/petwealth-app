@@ -57,7 +57,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
                       {orderRef(o.number)}
                     </Link>
                     <p className="text-xs text-ink-subtle">
-                      Shopify {o.shopifyOrderName ?? "—"}
+                      Shopify {o.shopifyOrderName ?? "–"}
                       {o.source === "wholesale" ? <Badge tone="brand" className="ml-2">Wholesale</Badge> : null}
                     </p>
                   </TD>
