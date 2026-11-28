@@ -227,4 +227,49 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     expect(again.get("pet photos", "copied")).toBe(0);
     expect(again.get("pet photos", "already has one (left alone)")).toBe(2);
   });
+
+  it("orders Shopify hasn't fulfilled stay open, with kits waiting to ship", async () => {
+    const db = getDb();
+    const guestOrder = async () => (await db.select().from(s.orders).where(eq(s.orders.legacyId, "101")))[0]!;
+    const kitsOf = async (orderId: string) => db.select().from(s.kits).where(eq(s.kits.orderId, orderId));
+
+    // The guest's Complete kit hasn't shipped: open, one waiting kit per panel, no codes yet.
+    const open = new Map([["5550002", "open" as const]]);
+    let { report } = await runImport(data, { apply: true, shopify: open });
+    expect(report.get("kits", "waiting to ship (open Shopify order)")).toBe(3);
+    let order = await guestOrder();
+    expect(order.status).toBe("open");
+    let kits = await kitsOf(order.id);
+    expect(kits.map((k) => `${k.panel}:${k.status}:${k.code}`).sort()).toEqual(["fecal:ordered:null", "oral:ordered:null", "respiratory:ordered:null"]);
+    expect((await runImport(data, { apply: true, shopify: open })).report.get("kits", "waiting to ship (open Shopify order)")).toBe(0);
+
+    // The guest then registers the fecal tube in the old app: it takes the waiting kit's place.
+    const registered: LegacyData = {
+      ...data,
+      users: [...data.users, { id: 7, auth0_user_id: "auth0|guest", email: "guest@shopper.example", first_name: "Gus", role: "PET_PARENT", created_at: "2026-02-11 00:00:00" }],
+      animal: [...data.animal, { id: 15, pet_id: "p15", owner_user_id: "auth0|guest", name: "Rover", species: "Dog", status: "active", spayed: true, updated_at: "2026-02-20 00:00:00" }],
+      tests: [...data.tests, { id: 205, kit_code: "CFEC-005-005", animal_id: 15, owner_id: "auth0|guest", kit_type: "Canine Fecal Kit", status: "activated", created_at: "2026-02-20 10:00:00", updated_at: "2026-02-20 10:00:00" }],
+    };
+    ({ report } = await runImport(registered, { apply: true, shopify: open }));
+    expect(report.get("kits", "waiting kit matched to the kit the customer registered (merged)")).toBe(1);
+    kits = await kitsOf(order.id);
+    expect(kits.map((k) => `${k.panel}:${k.code}`).sort()).toEqual(["fecal:CFEC-005-005", "oral:null", "respiratory:null"]);
+    const fecal = kits.find((k) => k.code)!;
+    expect(fecal).toMatchObject({ status: "activated", legacyId: "kit:CFEC-005-005" });
+    expect(await db.select().from(s.events).where(eq(s.events.entityId, fecal.id))).not.toHaveLength(0);
+    // Rerun: nothing new, the registered kit keeps its order.
+    ({ report } = await runImport(registered, { apply: true, shopify: open }));
+    expect([report.get("kits", "waiting to ship (open Shopify order)"), report.get("kits", "waiting kit matched to the kit the customer registered (merged)")]).toEqual([0, 0]);
+    expect((await kitsOf(order.id)).length).toBe(3);
+
+    // Fulfilled in Shopify but its fulfilment not synced yet: stays open until the kits ship.
+    await runImport(registered, { apply: true, shopify: new Map([["5550002", "fulfilled"]]) });
+    expect((await guestOrder()).status).toBe("open");
+
+    // Cancelled in Shopify: the order and its waiting kits are cancelled.
+    ({ report } = await runImport(registered, { apply: true, shopify: new Map([["5550002", "cancelled"]]) }));
+    order = await guestOrder();
+    expect(order.status).toBe("cancelled");
+    expect(report.get("kits", "waiting kits cancelled with their order")).toBe(2);
+  });
 });
