@@ -12,6 +12,20 @@
       "port": 3001
     },
     {
+      "name": "admin-alt-port",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@petwealth/admin",
+        "exec",
+        "next",
+        "dev",
+        "--port",
+        "3011"
+      ],
+      "port": 3011
+    },
+    {
       "name": "portal",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

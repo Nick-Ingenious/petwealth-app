@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { binTurnarounds, median, recentMonths, resolvePeriod, weekBuckets, weekIndex } from "./services/report-periods";
+
+const at = (iso: string) => new Date(iso);
+
+describe("report periods", () => {
+  const now = at("2026-11-28T08:00:00Z");
+
+  it("defaults to this month so far, compared with the same days last month", () => {
+    const p = resolvePeriod(undefined, now);
+    expect(p).toMatchObject({ month: "2026-11", monthLabel: "November 2026", isPartial: true, label: "Nov 1-28, 2026", prevLabel: "Oct 1-28", prevMonthLabel: "October" });
+    expect(p.from.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    expect(p.to).toEqual(now);
+    expect(p.prevTo.toISOString()).toBe("2026-10-28T08:00:00.000Z");
+  });
+
+  it("uses the whole month, and the whole month before, once it is over", () => {
+    const p = resolvePeriod("2026-10", now);
+    expect(p).toMatchObject({ isPartial: false, label: "Oct 1-31, 2026", prevLabel: "Sep 1-30" });
+    expect(p.to.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    expect(p.prevTo.toISOString()).toBe("2026-10-01T00:00:00.000Z");
+  });
+
+  it("never compares past the end of a shorter month", () => {
+    const p = resolvePeriod("2026-03", now);
+    expect(p.prevLabel).toBe("Feb 1-28");
+    expect(p.prevTo.toISOString()).toBe("2026-03-01T00:00:00.000Z");
+  });
+
+  it("falls back to this month for future or malformed months", () => {
+    expect(resolvePeriod("2027-01", now).month).toBe("2026-11");
+    expect(resolvePeriod("2026-13", now).month).toBe("2026-11");
+    expect(resolvePeriod("nope", now).month).toBe("2026-11");
+  });
+
+  it("splits a month into weeks from the 1st, with a short last week", () => {
+    const p = resolvePeriod("2026-11", at("2026-12-05T00:00:00Z"));
+    expect(weekBuckets(p.from, p.to).map((w) => w.label)).toEqual(["Nov 1-7", "Nov 8-14", "Nov 15-21", "Nov 22-28", "Nov 29-30"]);
+    expect(weekIndex(at("2026-11-08T00:00:00Z"), p.from)).toBe(1);
+    expect(weekIndex(at("2026-11-07T23:59:59Z"), p.from)).toBe(0);
+  });
+
+  it("lists the last twelve months, newest first", () => {
+    const months = recentMonths(now);
+    expect(months).toHaveLength(12);
+    expect(months[0]).toEqual({ value: "2026-11", label: "November 2026" });
+    expect(months[11]).toEqual({ value: "2025-12", label: "December 2025" });
+  });
+});
+
+describe("report maths", () => {
+  it("takes the median of odd and even lists", () => {
+    expect(median([])).toBeNull();
+    expect(median([5, 1, 3])).toBe(3);
+    expect(median([4, 1, 3, 2])).toBe(2.5);
+  });
+
+  it("bins turnaround hours with 48 hours inside the promise", () => {
+    const bins = binTurnarounds([2, 12, 12.5, 30, 48, 48.1, 100]);
+    expect(bins.map((b) => b.n)).toEqual([2, 1, 1, 1, 1, 1]);
+    expect(bins.filter((b) => b.onTime).reduce((s, b) => s + b.n, 0)).toBe(5);
+  });
+});

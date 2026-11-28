@@ -14,6 +14,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
     section: "Operations",
     items: [
       { href: "/", label: "Dashboard", icon: "dashboard", permission: "dashboard.view" },
+      { href: "/reports", label: "Reports", icon: "reports", permission: "dashboard.view" },
       { href: "/orders", label: "Orders", icon: "orders", permission: "orders.view" },
       { href: "/kits", label: "Tests", icon: "kits", permission: "kits.view" },
       { href: "/customers", label: "Customers", icon: "customers", permission: "customers.view" },

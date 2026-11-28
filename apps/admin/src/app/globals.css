@@ -3,3 +3,38 @@
 
 /* Scan shared packages for class names. */
 @source "../../../../packages/ui/src";
+
+/* Creolia: Petwealth display serif (from the brand files). Headlines and big numbers only. */
+@font-face {
+  font-family: "Creolia";
+  src: url("/fonts/Creolia.otf") format("opentype");
+  font-display: swap;
+}
+
+/* Brand report palette (petwealth-design skill, dashboards-and-data.md). */
+@theme {
+  --font-display: "Creolia", Georgia, serif;
+  --color-pw-slate: #19242b;
+  --color-pw-teal: #0e4655;
+  --color-pw-lilac: #cab3ff;
+  --color-pw-lilac-ink: #5b3fa8;
+  --color-pw-stone: #fbf7f0;
+  --color-pw-stone-2: #f4ecdd;
+  --color-pw-card-2: #faf6ee;
+  --color-pw-ink-2: #5b5346;
+  --color-pw-ink-3: #6f6453;
+  --color-pw-line: #e7ddcd;
+  --color-pw-line-2: #efe6d6;
+  --color-pw-blue: #5b84d6;
+  --color-pw-good: #2f7a5e;
+  --color-pw-warn: #c9a24b;
+  --color-pw-attn: #e9c977;
+  --color-pw-bad: #a63e61;
+}
+
+@utility bg-pw-grad {
+  background-image: linear-gradient(100deg, #0e4655, #5b84d6 48%, #9c7be6);
+}
+@utility bg-pw-grad-up {
+  background-image: linear-gradient(180deg, #5b84d6, #0e4655);
+}
