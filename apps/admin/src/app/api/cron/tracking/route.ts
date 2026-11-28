@@ -27,7 +27,7 @@ export async function GET(req: NextRequest) {
     carrier = getCarrier();
   } catch (e) {
     // e.g. FedEx not configured yet in production: nothing to track, not an outage.
-    console.warn(`[cron:tracking] skipped — ${e instanceof Error ? e.message : String(e)}`);
+    console.warn(`[cron:tracking] skipped: ${e instanceof Error ? e.message : String(e)}`);
     return NextResponse.json({ ok: true, skipped: "carrier_not_configured" });
   }
   try {

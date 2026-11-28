@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
         smsConsentMode: process.env.SHOPIFY_SMS_CONSENT_MODE === "checkout_phone" ? "checkout_phone" : "marketing_consent",
       },
     );
-    // Log ids and outcome only — never customer details.
+    // Log ids and outcome only, never customer details.
     console.info(`[shopify] ${topic} ${webhookId} → ${out.outcome}${out.result ? ` (${out.result.status})` : ""}`);
     return NextResponse.json({ ok: true, outcome: out.outcome });
   } catch (e) {

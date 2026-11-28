@@ -88,7 +88,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
                       <li key={r.panel} className="grid grid-cols-[6.5rem_minmax(4rem,1fr)_2.5rem] items-center gap-3 text-sm">
                         <span className="text-ink-muted">{PANEL_LABEL[r.panel]}</span>
                         <span className="h-2 overflow-hidden rounded-full bg-canvas">
-                          <span className="block h-full rounded-full bg-brand-500" style={{ width: `${(r.n / max) * 100}%` }} />
+                          <span className="block h-full rounded-full bg-pw-grad" style={{ width: `${(r.n / max) * 100}%` }} />
                         </span>
                         <span className="text-right tabular-nums text-ink">{r.n}</span>
                       </li>

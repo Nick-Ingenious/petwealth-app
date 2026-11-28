@@ -7,7 +7,7 @@ export function PageHeader({ icon, title, description, actions }: { icon?: React
       <div className="flex items-center gap-4">
         {icon ? <div className="grid size-12 place-items-center rounded-xl bg-brand-50 text-brand-600">{icon}</div> : null}
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{title}</h1>
+          <h1 className="font-display text-[30px] leading-tight font-normal tracking-[-0.03em] text-ink">{title}</h1>
           {description ? <p className="mt-0.5 text-sm text-ink-muted">{description}</p> : null}
         </div>
       </div>
@@ -51,7 +51,7 @@ export function DefinitionList({ items }: { items: { label: string; value: React
       {items.map((i) => (
         <div key={i.label}>
           <dt className="text-xs font-medium uppercase tracking-wide text-ink-subtle">{i.label}</dt>
-          <dd className="mt-1 text-sm text-ink">{i.value ?? <span className="text-ink-subtle">—</span>}</dd>
+          <dd className="mt-1 text-sm text-ink">{i.value ?? <span className="text-ink-subtle">–</span>}</dd>
         </div>
       ))}
     </dl>

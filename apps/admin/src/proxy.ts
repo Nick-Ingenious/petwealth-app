@@ -22,7 +22,7 @@ const clerk = clerkMiddleware(async (_auth, req) => withReturnUrl(req));
 
 export default function proxy(req: NextRequest, event: NextFetchEvent) {
   // Webhooks (provider signatures) and crons (CRON_SECRET) authenticate in their
-  // own routes, not with staff sessions — so they never touch Clerk and keep
+  // own routes, not with staff sessions, so they never touch Clerk and keep
   // working even if Clerk is misconfigured or unavailable.
   // The staff MCP endpoint checks its own OAuth bearer token (Clerk), and the
   // OAuth discovery documents must be readable before sign-in.

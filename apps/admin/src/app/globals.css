@@ -11,7 +11,37 @@
   font-display: swap;
 }
 
-/* Brand report palette (petwealth-design skill, dashboards-and-data.md). */
+/*
+ * Admin look (petwealth-design skill): warm Stone canvas, Slate ink, Teal as the
+ * brand colour, Plus Jakarta Sans for UI and Creolia for page titles. These
+ * override the shared @petwealth/ui tokens for the admin only.
+ */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+
+  /* Teal scale: 600 is brand Teal #0E4655, 900 is Slate. */
+  --color-brand-50: #edf4f5;
+  --color-brand-100: #d6e7ea;
+  --color-brand-200: #aecfd6;
+  --color-brand-300: #7dafbb;
+  --color-brand-400: #4b8b9c;
+  --color-brand-500: #23687a;
+  --color-brand-600: #0e4655;
+  --color-brand-700: #0b3946;
+  --color-brand-800: #092e38;
+  --color-brand-900: #19242b;
+
+  --color-surface: #ffffff;
+  --color-canvas: #f8f2ea;
+  --color-line: #e7ddcd;
+  --color-ink: #19242b;
+  --color-ink-muted: #5b5346;
+  --color-ink-subtle: #6f6453;
+
+  --radius-card: 14px;
+}
+
+/* Brand report palette (dashboards-and-data.md). */
 @theme {
   --font-display: "Creolia", Georgia, serif;
   --color-pw-slate: #19242b;

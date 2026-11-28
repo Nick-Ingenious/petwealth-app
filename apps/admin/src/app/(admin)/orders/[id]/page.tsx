@@ -116,7 +116,7 @@ export default async function OrderDetail({ params }: PageProps<"/orders/[id]">)
       {/* ── Summary ─────────────────────────────────────────────── */}
       <Card className="p-6">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight text-ink">{orderRef(order.number)}</h1>
+          <h1 className="font-display text-[30px] leading-tight font-normal tracking-[-0.03em] text-ink">{orderRef(order.number)}</h1>
           <Badge tone={headerBadge.tone}>{headerBadge.label}</Badge>
         </div>
         <p className="mt-1 text-sm text-ink-muted">
@@ -395,7 +395,7 @@ function SummaryItem({ label, children }: { label: string; children: ReactNode }
   return (
     <div>
       <dt className="text-sm text-ink-subtle">{label}</dt>
-      <dd className="mt-1 text-sm font-medium text-ink">{children ?? <span className="text-ink-subtle">—</span>}</dd>
+      <dd className="mt-1 text-sm font-medium text-ink">{children ?? <span className="text-ink-subtle">–</span>}</dd>
     </div>
   );
 }
@@ -442,7 +442,7 @@ function StepList({ steps }: { steps: StepState[] }) {
             )}
             <span className={s.done ? "text-ink" : "text-ink-subtle"}>{s.label}</span>
           </div>
-          <span className="text-sm tabular-nums text-ink-subtle">{s.at ? formatDateTime(s.at) : s.done ? "Done" : "—"}</span>
+          <span className="text-sm tabular-nums text-ink-subtle">{s.at ? formatDateTime(s.at) : s.done ? "Done" : "–"}</span>
         </li>
       ))}
     </ol>
