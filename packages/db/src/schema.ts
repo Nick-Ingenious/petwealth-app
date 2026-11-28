@@ -18,6 +18,7 @@ import {
   integer,
   jsonb,
   pgEnum,
+  pgSequence,
   pgTable,
   primaryKey,
   real,
@@ -280,6 +281,68 @@ export const kits = pgTable(
     index("kits_customer_idx").on(t.customerId),
     index("kits_pet_idx").on(t.petId),
   ],
+);
+
+/**
+ * Kit ID generation. Staff generate a batch of printed codes for one species
+ * and test; the files go to the manufacturer. Codes live here until a customer
+ * registers the tube, which creates or fills the `kits` row (see returns.ts).
+ *
+ * Serials come from one sequence per species+test, starting at 500000 so they
+ * never meet the old app's sequences (about 30,000 printed in total).
+ */
+export const KIT_SERIAL_START = 500_000;
+const kitSerialSequence = (name: string) =>
+  pgSequence(name, { startWith: KIT_SERIAL_START, minValue: KIT_SERIAL_START, maxValue: 999_999, increment: 1, cache: 1 });
+// drizzle-kit only sees top-level exports, so each sequence is exported on its own.
+export const kitSerialCfec = kitSerialSequence("kit_serial_cfec");
+export const kitSerialCora = kitSerialSequence("kit_serial_cora");
+export const kitSerialCres = kitSerialSequence("kit_serial_cres");
+export const kitSerialFfec = kitSerialSequence("kit_serial_ffec");
+export const kitSerialFora = kitSerialSequence("kit_serial_fora");
+export const kitSerialFres = kitSerialSequence("kit_serial_fres");
+/** Sequence name per species and test, e.g. `dog:fecal` → `kit_serial_cfec`. */
+export const KIT_SERIAL_SEQUENCES = {
+  "dog:fecal": "kit_serial_cfec",
+  "dog:oral": "kit_serial_cora",
+  "dog:respiratory": "kit_serial_cres",
+  "cat:fecal": "kit_serial_ffec",
+  "cat:oral": "kit_serial_fora",
+  "cat:respiratory": "kit_serial_fres",
+} as const;
+
+export const kitBatches = pgTable(
+  "kit_batches",
+  {
+    id: id(),
+    number: integer().generatedAlwaysAsIdentity({ startWith: 1 }).unique(),
+    species: speciesEnum().notNull(),
+    panel: panelEnum().notNull(),
+    quantity: integer().notNull(),
+    firstCode: text().notNull(),
+    lastCode: text().notNull(),
+    lotNumber: text(),
+    mfgDate: date(),
+    notes: text(),
+    createdById: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+    createdByLabel: text(),
+    ...timestamps,
+  },
+  (t) => [index("kit_batches_created_idx").on(t.createdAt)],
+);
+
+export const kitCodes = pgTable(
+  "kit_codes",
+  {
+    code: text().primaryKey(),
+    batchId: uuid()
+      .notNull()
+      .references(() => kitBatches.id, { onDelete: "cascade" }),
+    /** Marked unusable by staff (misprint, lost box). Still accepted at registration for now. */
+    voidedAt: timestamp({ withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("kit_codes_batch_idx").on(t.batchId, t.code)],
 );
 
 /**
@@ -565,6 +628,13 @@ export const kitsRelations = relations(kits, ({ one, many }) => ({
   pet: one(pets, { fields: [kits.petId], references: [pets.id] }),
   shipmentLinks: many(shipmentKits),
   labResults: many(labResults),
+}));
+export const kitBatchesRelations = relations(kitBatches, ({ one, many }) => ({
+  codes: many(kitCodes),
+  createdBy: one(staffUsers, { fields: [kitBatches.createdById], references: [staffUsers.id] }),
+}));
+export const kitCodesRelations = relations(kitCodes, ({ one }) => ({
+  batch: one(kitBatches, { fields: [kitCodes.batchId], references: [kitBatches.id] }),
 }));
 export const shipmentsRelations = relations(shipments, ({ one, many }) => ({
   kits: many(shipmentKits),

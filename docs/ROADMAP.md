@@ -9,6 +9,7 @@ Monorepo, schema + seed, kit lifecycle, RBAC, admin: Dashboard, Orders, Tests, C
 - ✅ Outbound shipping: ShipStation / Defender fulfilments read back from Shopify (`fulfillments/create` / `update` webhooks + Admin API backfill) mark kits Shipped and Delivered — see [SHOPIFY.md](SHOPIFY.md).
 - ~~Twilio SMS worker~~ Built (see [SMS.md](SMS.md)); needs toll-free verification (in review) and `TWILIO_FROM_NUMBER` to go live. Was: Twilio SMS worker for `notifications` rows (`queued` → `sent` → `delivered`), STOP handling. Verification takes days to weeks, so it was started early. The old app never sent SMS; see [OLD-APP-MESSAGING.md](OLD-APP-MESSAGING.md) for what it did send.
 - ✅ Lab Upload (WellResult CSV) → cleanup + AI review → review → release; customer results report + PDF. See [LAB-UPLOADS.md](LAB-UPLOADS.md). Next: Rerun Queue page, Kit Tracking.
+- ✅ Kit ID generation: staff generate batches of kit IDs (from 500-000 per kit type) with a CSV, QR label PDF and QR image ZIP for the manufacturer; old and new tube QR codes redirect into registration. See [KIT-GENERATION.md](KIT-GENERATION.md).
 - ✅ `apps/portal` (first pass): onboarding, add pet, kit activation with QR deep links + in-app scan, FedEx code screen, kit journey — see [PORTAL.md](PORTAL.md). Next: Vercel project + customer Clerk app, results view (with 2d), pet photos, profile editing.
 
 ## Milestone 3 — AI

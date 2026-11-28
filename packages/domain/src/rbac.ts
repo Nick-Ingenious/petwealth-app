@@ -14,6 +14,7 @@ export const PERMISSIONS = {
   "kits.view": { module: "Tests", label: "View tests & kits", kind: "page" },
   "kits.manage": { module: "Tests", label: "Change kit status", kind: "action" },
   "kits.receive": { module: "Receive Kits", label: "Receive kits at lab", kind: "action" },
+  "kits.generate": { module: "Tests", label: "Generate kit IDs for printing", kind: "action" },
   "customers.view": { module: "Customers", label: "View customers", kind: "page" },
   "customers.manage": { module: "Customers", label: "Edit customers", kind: "action" },
   "pets.view": { module: "Pets", label: "View pets", kind: "page" },
