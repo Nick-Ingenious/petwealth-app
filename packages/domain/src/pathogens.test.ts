@@ -16,6 +16,12 @@ describe("pathogenInfoFor", () => {
     expect(pathogenInfoFor("PORPHYROMONAS_GINGIVALIS", "dog")?.labCode).toBe("Porphyromonas gingivalis_VDP");
   });
 
+  it("matches old-app wording with a trailing gene or bracketed strains", () => {
+    expect(pathogenInfoFor("Clostridium perfringens (CPE) gene", "cat")?.labCode).toBe("Clostridium perfringens (CPE)_FGI");
+    expect(pathogenInfoFor("Clostridium perfringens alpha toxin (CPA) gene", "cat")?.labCode).toBe("Clostridium perfringens alpha toxin (CPA)_FGI");
+    expect(pathogenInfoFor("Influenza A (H1N1, H3N2, H3N8, H7N2)", "cat")?.labCode).toBe("Influenza A_FRP");
+  });
+
   it("returns null for targets not in the catalog", () => {
     expect(pathogenInfoFor("Something unknown", "dog")).toBeNull();
   });
