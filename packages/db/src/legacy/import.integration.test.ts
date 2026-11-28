@@ -59,7 +59,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
 
   it("saves nothing on a dry run", async () => {
     const { report } = await runImport(data, { apply: false });
-    expect(report.get("customers", "created")).toBe(2);
+    expect(report.get("customers", "created")).toBe(3);
     expect(await getDb().select().from(s.customers)).toHaveLength(0);
   });
 
@@ -68,17 +68,21 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     manifest = files;
     const db = getDb();
 
-    // Customers: Alex's two accounts merged, the vet, and the guest from a Shopify order. Staff and placeholders left out.
+    // Customers: Alex's two accounts merged, the vet, the guest from a Shopify order, and the staff member
+    // who is also a pet parent. Other staff and placeholders left out.
     const customers = await db.select().from(s.customers);
-    expect(customers.map((c) => c.email).sort()).toEqual(["alex@example.com", "guest@shopper.example", "vet@clinic.example"]);
+    expect(customers.map((c) => c.email).sort()).toEqual(["alex@example.com", "guest@shopper.example", "pat@petwealth.com", "vet@clinic.example"]);
     const alex = customers.find((c) => c.email === "alex@example.com")!;
     expect(alex).toMatchObject({ firstName: "Alexandra", lastName: "Rivers", phone: "5125550100", smsOptIn: true, customerType: "pet_parent", legacyId: "1" });
     expect(customers.find((c) => c.email === "vet@clinic.example")!.customerType).toBe("pet_professional");
     expect(report.get("customers", "skipped: staff (added by hand)")).toBe(1);
+    expect(report.get("customers", "staff who are also pet parents (imported as customers)")).toBe(1);
+    const pat = customers.find((c) => c.email === "pat@petwealth.com")!;
 
     // Pets: dog with the new fields, cat with a birth date from its age; bird and deleted pet left out.
     const pets = await db.select().from(s.pets);
-    expect(pets.map((p) => p.name).sort()).toEqual(["Biscuit", "Mochi"]);
+    expect(pets.map((p) => p.name).sort()).toEqual(["Biscuit", "Mochi", "Suki"]);
+    expect(pets.find((p) => p.name === "Suki")!.customerId).toBe(pat.id);
     expect(pets.find((p) => p.name === "Biscuit")).toMatchObject({
       breed: "Labrador Retriever",
       microchip: "985112003",
@@ -101,7 +105,8 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     // Kits: real ones by code, no placeholders for old orders (they're history); SKIN and ownerless kits left out.
     const kits = await db.select().from(s.kits);
     const byCode = new Map(kits.filter((k) => k.code).map((k) => [k.code!, k]));
-    expect([...byCode.keys()].sort()).toEqual(["CFEC-001-001", "FORA-001-002", "RES-000-050"]);
+    expect([...byCode.keys()].sort()).toEqual(["CFEC-001-001", "CORA-003-003", "FORA-001-002", "RES-000-050"]);
+    expect(byCode.get("CORA-003-003")!.customerId).toBe(pat.id);
     expect(byCode.get("CFEC-001-001")).toMatchObject({ status: "completed", species: "dog", panel: "fecal" });
     expect(byCode.get("FORA-001-002")).toMatchObject({ status: "delivered", species: "cat", panel: "oral" });
     expect(byCode.get("RES-000-050")).toMatchObject({ status: "rerun", species: "cat", panel: "respiratory" });
@@ -168,7 +173,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
       orders: data.orders.map((o) => (o.order_id === "ORDER-GCS-000102-003" ? { ...o, status: "placed" } : o)),
     };
     const { report } = await runImport(changed, { apply: true });
-    expect(report.get("pets", "updated")).toBe(2);
+    expect(report.get("pets", "updated")).toBe(3);
     const [pet] = await db.select().from(s.pets).where(eq(s.pets.legacyId, "10"));
     expect(pet).toMatchObject({ name: "Biscuit Jr", weightLbs: 64, microchip: "985112003", spayedNeutered: true });
     const [order] = await db.select().from(s.orders).where(eq(s.orders.legacyId, "102"));
@@ -191,7 +196,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     expect(report.get("kits", "already in new app (reused)")).toBe(1);
     const [kit] = await db.select().from(s.kits).where(eq(s.kits.code, "FORA-001-002"));
     expect(kit!.status).toBe("processing");
-    expect((await db.select().from(s.kits).where(isNotNull(s.kits.code))).length).toBe(3);
+    expect((await db.select().from(s.kits).where(isNotNull(s.kits.code))).length).toBe(4);
   });
 
   it("copies pet photos and return labels from S3", async () => {

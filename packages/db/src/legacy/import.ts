@@ -260,9 +260,23 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
   const customerByUserId = new Map<string, string>();
   const customerByEmail = new Map<string, string>();
   const groups = new Map<string, Row[]>();
+  // Staff are added by hand, but a staff member who is also a pet parent in
+  // the old app (their own pets or kits) still comes in as a customer.
+  const owners = new Set(
+    [
+      ...d.animal.map((p) => p.owner_user_id),
+      ...d.tests.map((x) => x.owner_id),
+      ...d.orders.map((o) => o.user_id),
+      ...d.fedex_return_shipments.map((r) => r.owner_user_id),
+    ]
+      .map(t.str)
+      .filter(Boolean),
+  );
   for (const u of d.users) {
     const kind = t.userKind(u);
-    if (kind === "staff") {
+    if (kind === "staff" && t.lowerEmail(u.email) && (owners.has(String(u.id)) || owners.has(t.str(u.auth0_user_id) ?? ""))) {
+      report.add("customers", "staff who are also pet parents (imported as customers)");
+    } else if (kind === "staff") {
       report.add("customers", "skipped: staff (added by hand)");
       continue;
     }
