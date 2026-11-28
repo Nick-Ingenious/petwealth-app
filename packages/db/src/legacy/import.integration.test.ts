@@ -272,4 +272,24 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     expect(order.status).toBe("cancelled");
     expect(report.get("kits", "waiting kits cancelled with their order")).toBe(2);
   });
+
+  it("without Shopify access, recent Shopify orders open and later follow their kits", async () => {
+    const db = getDb();
+    const order = async (legacyId: string) => (await db.select().from(s.orders).where(eq(s.orders.legacyId, legacyId)))[0]!;
+    // Order 100 already has its kits (shipped long ago), so it stays fulfilled; nothing else is recent.
+    await runImport(data, { apply: true, openSince: new Date("2026-01-01") });
+    expect((await order("100")).status).toBe("fulfilled");
+    // A recent Shopify order with no kits yet opens with kits waiting to ship.
+    const recent: LegacyData = { ...data, orders: data.orders.map((o) => (o.id === 101 ? { ...o, shopify_order_id: "5550099" } : o)) };
+    await db.update(s.orders).set({ shopifyOrderId: "5550099" }).where(eq(s.orders.legacyId, "101"));
+    await db.delete(s.kits).where(eq(s.kits.orderId, (await order("101")).id));
+    const { report } = await runImport(recent, { apply: true, openSince: new Date("2026-02-01") });
+    expect((await order("101")).status).toBe("open");
+    expect(report.get("kits", "waiting to ship (open Shopify order)")).toBe(3);
+    // Once Sync shipping has shipped its kits, a rerun keeps it fulfilled.
+    await db.update(s.kits).set({ status: "shipped" }).where(eq(s.kits.orderId, (await order("101")).id));
+    await db.update(s.orders).set({ status: "fulfilled" }).where(eq(s.orders.legacyId, "101"));
+    await runImport(recent, { apply: true, openSince: new Date("2026-02-01") });
+    expect((await order("101")).status).toBe("fulfilled");
+  });
 });
