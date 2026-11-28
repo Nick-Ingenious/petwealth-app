@@ -21,7 +21,13 @@ LEGACY_DATABASE_URL=postgres://…@localhost:15432/… DATABASE_URL=<target> pnp
 - **Read-only on the old side.** The old database is read in a read-only session, and password hashes and worker tokens are dropped before rows leave it.
 - **Safe to rerun.** Rows are matched on `legacy_id` and updated. Rows the new app created itself (same customer email, Shopify order id, kit code, tracking or RMA number) are reused and never overwritten.
 - **The old app is the source of truth until switchover.** A rerun overwrites imported rows with the old app's values, so don't work imported kits or orders in the new admin before the final top-up.
-- **Files:** S3 files to copy (pet photos, return QR labels, report PDFs) are written to `legacy-files.json` (`--manifest <file>` to change). Copying them is a separate step that needs S3 access.
+- **Files:** S3 files to copy (pet photos, return QR labels, report PDFs) are written to `legacy-files.json` (`--manifest <file>` to change). After an `--apply` import, copy them with:
+
+  ```bash
+  AWS_PROFILE=petwealth LEGACY_S3_BUCKET=petwell-prod-data-bucket DATABASE_URL=<target> pnpm --filter @petwealth/db legacy:files [--apply]
+  ```
+
+  Dry run by default (checks each file exists in S3). Pet photos are resized like portal uploads (600px JPEG) into `pet_photos`; return QR labels go into `shipment_labels`. A pet or shipment that already has a photo or label is left alone, so it's safe to rerun. Report PDFs are not copied (see "Report PDFs" below). Tested on real data: 991 of 992 photos and all 218 labels copied in about 20 seconds; one photo is in a format the image library can't read, so that pet shows its breed picture.
 - **Test:** `LEGACY_IT_ADMIN_URL=postgres://petwealth:petwealth@localhost:54329/postgres pnpm --filter @petwealth/db test` runs the whole import against a made-up old database (`fixtures/legacy-sample.sql`), twice, and checks nothing duplicates.
 
 ## Customers and staff (`users`)
@@ -122,7 +128,7 @@ Timestamps: `shippedAt` from the order, `activatedAt` from `tests.created_at`, `
 4. **Old order numbers** (`ORDER-GCS-…`): new `orders.legacy_order_number` column, searchable by staff.
 5. **Pet fields:** new `pets` columns for microchip, vet notes and notes (old `additional_notes`). Where only age in months is known, an approximate birth date is set from it.
 6. **Spayed/neutered:** imported as stored (most pets are, so the old default of yes is kept).
-7. **Files in S3:** pet photos, return QR labels and report PDFs are copied during the import.
+7. **Files in S3:** pet photos and return QR labels are copied into the database. Report PDFs (over 2,000 files, more than 440 MB) are too large for the database and nothing in the new app shows them; they stay in the old S3 bucket for now (see "Report PDFs").
 8. **History:** kit status history and order comments go into `events`. Staff names are kept as text, since old staff aren't migrated.
 9. **Old orders are history (agreed 2026-11-28):** the old app never moved an order past "placed" (shipping ran in Shopify and ShipStation), so old orders import as fulfilled, or cancelled, with no placeholder kits. Orders since 2026-11-22 already reached the new app from Shopify and are reused as they are.
 
@@ -132,3 +138,6 @@ Timestamps: `shippedAt` from the order, `activatedAt` from `tests.created_at`, `
 - `product_details` is a jsonb array; some lines only say "Fecal Kit", with species and kit type in the line's `metadata`.
 - `order_kits`, `lab_rerun_queue` and the AI text columns on `pet_score` are empty. `animal.photo_source` doesn't exist.
 - The replica can cancel long reads ("conflict with recovery"); the importer retries them.
+
+## Report PDFs
+The old app made a PDF per result (`pet_score.pdf_s3_url`, 1,090 results). The new app renders results itself and doesn't link to a PDF, so they aren't copied. They stay in `petwell-prod-data-bucket` (`pdf-report/`). If customers need their original reports, the options are copying them to Vercel Blob and adding a download link, or exporting the folder as an archive before the old AWS account is closed.
