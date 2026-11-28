@@ -58,12 +58,14 @@ CREATE TABLE fedex_return_shipments (
 );
 CREATE TABLE lab_rerun_queue (id SERIAL PRIMARY KEY, kit_code varchar NOT NULL, target_key varchar NOT NULL, reason_code varchar, reason_note text, status varchar NOT NULL DEFAULT 'pending', attempt_count int NOT NULL DEFAULT 1, created_at timestamp DEFAULT now());
 
--- People: one customer with two accounts (Auth0 + mobile), a B2B customer, staff, the deleted-user placeholder.
+-- People: one customer with two accounts (Auth0 + mobile), a B2B customer, staff, a staff member who is also
+-- a pet parent (comes in as a customer), the deleted-user placeholder.
 INSERT INTO users (id, auth0_user_id, email, first_name, last_name, phone, role, contact_preference, shipping_address, password_hash, last_login, created_at) VALUES
   (1, 'auth0|aaa', 'Alex@Example.com', 'Alex', 'Rivers', NULL, 'PET_PARENT', '{"sms":true}', '{"line1":"1 Main St","city":"Austin","state":"TX","postal_code":"78701","country":"US"}', NULL, '2025-05-01T00:00:00Z', '2024-01-10 10:00:00'),
   (2, 'local|bbb', 'alex@example.com', 'Alexandra', NULL, '5125550100', 'PET_PARENT', '{"sms":false}', NULL, '$2b$12$notarealhash', '2026-02-01T00:00:00Z', '2025-03-01 10:00:00'),
   (3, 'auth0|ccc', 'vet@clinic.example', 'Sam', 'Vet', NULL, 'B2B_ADMIN', NULL, '{"address1":"9 Clinic Rd","city":"Denver","province_code":"CO","zip":"80202","country_code":"US"}', NULL, NULL, '2024-06-01 09:00:00'),
   (4, 'auth0|staff', 'ops@petwealth.com', 'Olive', 'Ops', NULL, 'OPS', NULL, NULL, NULL, NULL, '2024-01-01 00:00:00'),
+  (6, 'auth0|petstaff', 'Pat@Petwealth.com', 'Pat', 'Parent', NULL, 'SUPER_ADMIN', NULL, NULL, NULL, NULL, '2024-02-01 00:00:00'),
   (5, 'deleted-user', 'deleted-user@petwealth.invalid', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '2024-01-01 00:00:00');
 
 INSERT INTO breeds (id, name) VALUES (1, 'Labrador Retriever');
@@ -73,7 +75,8 @@ INSERT INTO animal (id, pet_id, owner_user_id, name, species, type, breed_id, ge
   (10, 'p10', 'auth0|aaa', 'Biscuit', 'Dog', 'canine', 1, 'Male', '2020-04-01', NULL, 62.5, true, '985112003', 'Allergic to chicken', 'Loves fetch', 'pets/biscuit.jpg', 'custom', 'active', '2026-01-01 00:00:00'),
   (11, 'p11', 'local|bbb', 'Mochi', 'cat', 'feline', NULL, 'Female', NULL, 36, NULL, true, NULL, NULL, NULL, 'pets/mochi-ai.png', 'ai', 'active', '2026-06-15 00:00:00'),
   (12, 'p12', 'auth0|aaa', 'Tweety', 'Bird', 'avian', NULL, NULL, NULL, NULL, NULL, false, NULL, NULL, NULL, NULL, NULL, 'active', now()),
-  (13, 'p13', 'auth0|aaa', 'Old Rex', 'dog', 'canine', NULL, NULL, NULL, NULL, NULL, true, NULL, NULL, NULL, NULL, NULL, 'deleted', now());
+  (13, 'p13', 'auth0|aaa', 'Old Rex', 'dog', 'canine', NULL, NULL, NULL, NULL, NULL, true, NULL, NULL, NULL, NULL, NULL, 'deleted', now()),
+  (14, 'p14', 'auth0|petstaff', 'Suki', 'Dog', 'canine', NULL, NULL, NULL, NULL, NULL, true, NULL, NULL, NULL, NULL, NULL, 'active', '2026-06-23 00:00:00');
 
 -- Orders: a delivered Shopify order, a guest order still open (no kits allocated yet), a cancelled order, an order with no owner at all.
 INSERT INTO orders (id, order_id, user_id, user_email, status, total_amount, shipping_cost, discount_amount, tax_amount, product_details, shipping_address, shopify_order_id, tracking_number, carrier, tracking_status, shipped_at, delivered_at, created_at, updated_at) VALUES
@@ -103,7 +106,8 @@ INSERT INTO tests (id, kit_code, animal_id, owner_id, kit_type, status, received
   (200, 'CFEC-001-001', 10, 'auth0|aaa', 'Canine Fecal Kit', 'completed', '2026-01-12 10:00:00', 300, '2026-01-08 10:00:00', '2026-01-14 10:00:00'),
   (201, 'RES-000-050', 11, 'local|bbb', 'Feline Respiratory Kit', 'awaiting_rerun', '2026-01-20 10:00:00', NULL, '2026-01-15 10:00:00', '2026-01-21 10:00:00'),
   (202, 'FFEC-002-002', NULL, NULL, 'Feline Fecal Kit', 'in_transit', NULL, NULL, '2026-01-15 10:00:00', '2026-01-16 10:00:00'),
-  (203, 'SKN-001-001', 10, 'auth0|aaa', 'Canine Skin Kit', 'activated', NULL, NULL, '2026-01-15 10:00:00', '2026-01-16 10:00:00');
+  (203, 'SKN-001-001', 10, 'auth0|aaa', 'Canine Skin Kit', 'activated', NULL, NULL, '2026-01-15 10:00:00', '2026-01-16 10:00:00'),
+  (204, 'CORA-003-003', 14, 'auth0|petstaff', 'Canine Oral Kit', 'activated', NULL, NULL, '2026-06-23 10:00:00', '2026-06-23 10:00:00');
 UPDATE tests SET tracking_number = '7700001', carrier = 'FedEx', tracking_status = 'IT', shipped_at = '2026-01-18 10:00:00' WHERE id = 201;
 
 INSERT INTO tests_status_history (kit_code, status, changed_at, changed_by) VALUES

@@ -14,12 +14,13 @@
  */
 import { writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { type KitStatus, type Panel, type Species, type TestType } from "@petwealth/domain";
+import { panelsForTestType, type KitStatus, type Panel, type Species, type TestType } from "@petwealth/domain";
 import { eq, isNotNull, sql } from "drizzle-orm";
 import postgres from "postgres";
 import { getDb, type Tx } from "../client";
 import * as s from "../schema";
 import * as t from "./transform";
+import { fetchShopifyOrderStates, type ShopifyOrderState } from "./shopify-status";
 import { BatchWriter } from "./writer";
 
 type Row = t.Row;
@@ -186,12 +187,27 @@ async function legacyIds(tx: Tx, table: LegacyTable): Promise<Map<string, string
   return new Map(rows.map((r) => [r.legacyId!, r.id]));
 }
 
-export async function runImport(data: LegacyData, opts: { apply: boolean }): Promise<ImportResult> {
+export interface ImportOptions {
+  apply: boolean;
+  /**
+   * Where each Shopify order stands in Shopify (by Shopify order id). The old app
+   * never recorded shipping, so without this every old order imports as fulfilled.
+   */
+  shopify?: Map<string, ShopifyOrderState>;
+  /**
+   * Without Shopify access: Shopify orders placed since this date (and not yet tracked
+   * here) import as open with kits waiting to ship. The admin's Sync shipping then asks
+   * Shopify about each one and closes those that shipped.
+   */
+  openSince?: Date;
+}
+
+export async function runImport(data: LegacyData, opts: ImportOptions): Promise<ImportResult> {
   const report = new Report();
   const files: FileToCopy[] = [];
   try {
     await getDb().transaction(async (tx) => {
-      await importAll(tx, data, report, files);
+      await importAll(tx, data, report, files, opts.shopify ?? new Map(), opts.openSince);
       if (!opts.apply) throw new Rollback();
     });
   } catch (e) {
@@ -202,7 +218,7 @@ export async function runImport(data: LegacyData, opts: { apply: boolean }): Pro
 
 const upper = (v: unknown) => String(v ?? "").trim().toUpperCase();
 
-async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCopy[]) {
+async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCopy[], shopify: Map<string, ShopifyOrderState>, openSince?: Date) {
   // Writes are queued and sent in batches at the end (see writer.ts).
   const w = new BatchWriter();
   const ids = {
@@ -251,6 +267,18 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
         .flatMap((x) => [...(x.tn ? [[`${x.carrier}|${x.tn}`, x.id] as const] : []), ...(x.rma ? [[`rma|${x.rma}`, x.id] as const] : [])]),
     ),
   };
+  // Kits already on each order line (by line and panel), and orders with kits still waiting to ship.
+  const kitsOnLine = new Map<string, number>();
+  const waitingToShip = new Set<string>();
+  const ordersWithKits = new Set<string>();
+  for (const k of await tx
+    .select({ orderId: s.kits.orderId, orderItemId: s.kits.orderItemId, panel: s.kits.panel, status: s.kits.status, code: s.kits.code })
+    .from(s.kits)
+    .where(isNotNull(s.kits.orderId))) {
+    ordersWithKits.add(k.orderId!);
+    if (k.orderItemId) kitsOnLine.set(`${k.orderItemId}:${k.panel}`, (kitsOnLine.get(`${k.orderItemId}:${k.panel}`) ?? 0) + 1);
+    if (!k.code && (k.status === "ordered" || k.status === "label_created")) waitingToShip.add(k.orderId!);
+  }
   const legacyEvents = new Set(
     (await tx.execute<{ k: string }>(sql`select payload->>'legacyId' as k from events where payload ? 'legacyId'`)).map((r) => r.k),
   );
@@ -260,9 +288,23 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
   const customerByUserId = new Map<string, string>();
   const customerByEmail = new Map<string, string>();
   const groups = new Map<string, Row[]>();
+  // Staff are added by hand, but a staff member who is also a pet parent in
+  // the old app (their own pets or kits) still comes in as a customer.
+  const owners = new Set(
+    [
+      ...d.animal.map((p) => p.owner_user_id),
+      ...d.tests.map((x) => x.owner_id),
+      ...d.orders.map((o) => o.user_id),
+      ...d.fedex_return_shipments.map((r) => r.owner_user_id),
+    ]
+      .map(t.str)
+      .filter(Boolean),
+  );
   for (const u of d.users) {
     const kind = t.userKind(u);
-    if (kind === "staff") {
+    if (kind === "staff" && t.lowerEmail(u.email) && (owners.has(String(u.id)) || owners.has(t.str(u.auth0_user_id) ?? ""))) {
+      report.add("customers", "staff who are also pet parents (imported as customers)");
+    } else if (kind === "staff") {
       report.add("customers", "skipped: staff (added by hand)");
       continue;
     }
@@ -417,8 +459,9 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     customerId: string;
     legacy: boolean;
     row: Row;
-    status: "fulfilled" | "cancelled";
+    status: "open" | "fulfilled" | "cancelled";
   }
+  const cancelledOrders: string[] = [];
   const orderByOldId = new Map<string, OrderRef>();
   const itemByKey = new Map<string, { id: string; species: Species; testType: TestType; quantity: number }>();
   const orderKitsByOrder = new Map<string, Row[]>();
@@ -434,7 +477,8 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       // Guest Shopify order: create the customer from the order.
       const ship = t.json<Row>(o.shipping_address) ?? {};
       const legacyId = `guest:${email}`;
-      customerId = ids.customers.get(legacyId) ?? null;
+      // Also by email: a guest who later made an account was imported under that account.
+      customerId = ids.customers.get(legacyId) ?? importedByEmail.get(email) ?? null;
       if (!customerId) {
         customerId = w.insert(s.customers, {
             email,
@@ -454,8 +498,17 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       continue;
     }
 
-    const status = t.orderStatus(o.status);
     const shopifyOrderId = t.str(o.shopify_order_id);
+    // The old app never recorded shipping, so Shopify says which orders still have kits to ship.
+    // An order with kits still waiting stays open until a Shopify fulfilment ships them.
+    let status: OrderRef["status"] = t.orderStatus(o.status);
+    const inShopify = shopifyOrderId ? shopify.get(shopifyOrderId) : undefined;
+    const existingId = ids.orders.get(oldId);
+    const placed = t.utc(o.created_at);
+    if (status !== "cancelled" && inShopify) status = inShopify;
+    else if (status !== "cancelled" && existingId && ordersWithKits.has(existingId)) status = waitingToShip.has(existingId) ? "open" : "fulfilled";
+    else if (status !== "cancelled" && shopifyOrderId && openSince && placed && placed >= openSince) status = "open";
+    if (status === "fulfilled" && existingId && waitingToShip.has(existingId)) status = "open";
     // The old app sometimes stored the same Shopify order twice: keep the first.
     const firstCopy = shopifyOrderId ? importedShopify.get(shopifyOrderId) : undefined;
     if (firstCopy) {
@@ -496,7 +549,7 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
       shopifyOrderId,
       legacyOrderNumber: t.str(o.order_id),
     };
-    let id = ids.orders.get(oldId);
+    let id = existingId;
     if (id) {
       w.update(s.orders, id, values);
       report.add("orders", "updated");
@@ -507,6 +560,7 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     }
     orderByOldId.set(oldId, { id, customerId, legacy: true, row: o, status });
     if (shopifyOrderId) importedShopify.set(shopifyOrderId, orderByOldId.get(oldId)!);
+    if (status === "cancelled") cancelledOrders.push(id);
 
     // Lines that don't name the species: take it from the order's kit codes.
     const kitSpecies = (orderKitsByOrder.get(oldId) ?? []).map((k) => t.parseLegacyKitCode(upper(k.kit_number)).species).find((x) => x !== null) ?? null;
@@ -529,6 +583,27 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
         report.add("order items", "created");
       }
       itemByKey.set(key, { id: itemId, species, testType: line.testType, quantity: line.quantity });
+
+      // Open order: one kit per panel per unit waiting to ship, as the new app creates for a Shopify
+      // order. A Shopify fulfilment then ships them, and the customer's registration fills in the code.
+      if (status !== "open") continue;
+      for (const panel of panelsForTestType(line.testType)) {
+        for (let n = kitsOnLine.get(`${itemId}:${panel}`) ?? 0; n < line.quantity; n++) {
+          const legacyId = `ph:${key}:${panel}:${n}`;
+          const kitId = w.insert(s.kits, { orderId: id, orderItemId: itemId, customerId, species, panel, status: "ordered", statusChangedAt: placedAt, legacyId, createdAt: placedAt });
+          w.insert(s.events, {
+            entityType: "kit",
+            entityId: kitId,
+            type: "kit.created",
+            actorType: "system",
+            actorLabel: "Old app",
+            payload: { source: "Shopify order from the old app, not shipped yet", legacyId },
+            occurredAt: placedAt,
+          });
+          kitsOnLine.set(`${itemId}:${panel}`, n + 1);
+          report.add("kits", "waiting to ship (open Shopify order)");
+        }
+      }
     }
   }
 
@@ -596,7 +671,9 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     const legacyId = `kit:${code}`;
     let id = ids.kits.get(legacyId);
     if (id) {
-      w.update(s.kits, id, values);
+      // Don't clear an order link or ship date found earlier (a matched Shopify kit, below).
+      const { orderId, orderItemId, shippedAt, ...rest } = values;
+      w.update(s.kits, id, { ...rest, ...(orderId ? { orderId, orderItemId } : {}), ...(shippedAt ? { shippedAt } : {}) });
       report.add("kits", "updated");
     } else if ((id = native.kitByCode.get(code))) {
       report.add("kits", "already in new app (reused)");
@@ -873,7 +950,60 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     const n = Number(fixed[0]?.n ?? 0);
     if (n) report.add("history", "who made the change corrected", n);
   }
+  await matchWaitingKits(tx, report);
+  if (cancelledOrders.length) {
+    const cancelled = await tx.execute(sql`
+      update kits set status = 'cancelled', status_changed_at = now()
+      where code is null and status in ('ordered', 'label_created') and order_id in (${sql.join(cancelledOrders.map((id) => sql`${id}::uuid`), sql`, `)})
+      returning id`);
+    if (cancelled.length) report.add("kits", "waiting kits cancelled with their order", cancelled.length);
+  }
   await reconcile(tx, d, report, [...orderByOldId.values()].map((o) => o.id));
+}
+
+/**
+ * A Shopify order's kits start without a code; the customer's registration adds it.
+ * In the old app the registration made a separate kit, so pair each waiting kit with
+ * the kit the same customer registered later (same species and panel, oldest first),
+ * as the portal's registration does, and keep one kit: the registered one, now linked
+ * to the order, its shipment, notifications and timeline. Covers orders the new app
+ * took from Shopify itself too. Safe to rerun: matched kits no longer qualify.
+ */
+async function matchWaitingKits(tx: Tx, report: Report) {
+  const waiting = await tx.execute<{ id: string; customer_id: string; species: string; panel: string; placed_at: string }>(sql`
+    select k.id, k.customer_id, k.species::text, k.panel::text, o.placed_at::text
+    from kits k join orders o on o.id = k.order_id
+    where k.code is null and k.pet_id is null and k.customer_id is not null and o.status <> 'cancelled'
+      and k.status in ('ordered', 'label_created', 'shipped', 'delivered')
+    order by o.placed_at, k.created_at, k.id`);
+  const registered = await tx.execute<{ id: string; customer_id: string; species: string; panel: string; at: string }>(sql`
+    select id, customer_id, species::text, panel::text, coalesce(activated_at, created_at)::text as at
+    from kits where code is not null and legacy_id like 'kit:%' and order_id is null and customer_id is not null
+    order by 5, id`);
+  const used = new Set<string>();
+  const pairs: { w: string; r: string }[] = [];
+  for (const k of waiting) {
+    // Registered after the order was placed (a kit can't be registered before it's bought).
+    const match = registered.find(
+      (r) => !used.has(r.id) && r.customer_id === k.customer_id && r.species === k.species && r.panel === k.panel && new Date(r.at) >= new Date(k.placed_at),
+    );
+    if (!match) continue;
+    used.add(match.id);
+    pairs.push({ w: k.id, r: match.id });
+  }
+  if (!pairs.length) return;
+  const v = sql`(select * from jsonb_to_recordset(${JSON.stringify(pairs)}::jsonb) as v(w uuid, r uuid))`;
+  await tx.execute(sql`
+    update kits r set order_id = w.order_id, order_item_id = w.order_item_id, shipped_at = coalesce(r.shipped_at, w.shipped_at)
+    from ${v} v join kits w on w.id = v.w where r.id = v.r`);
+  await tx.execute(sql`
+    delete from shipment_kits sk using ${v} v
+    where sk.kit_id = v.w and exists (select 1 from shipment_kits x where x.shipment_id = sk.shipment_id and x.kit_id = v.r)`);
+  await tx.execute(sql`update shipment_kits sk set kit_id = v.r from ${v} v where sk.kit_id = v.w`);
+  await tx.execute(sql`update notifications n set kit_id = v.r from ${v} v where n.kit_id = v.w`);
+  await tx.execute(sql`update events e set entity_id = v.r from ${v} v where e.entity_type = 'kit' and e.entity_id = v.w`);
+  await tx.execute(sql`delete from kits k using ${v} v where k.id = v.w`);
+  report.add("kits", "waiting kit matched to the kit the customer registered (merged)", pairs.length);
 }
 
 /** Totals to compare old against new. */
@@ -905,6 +1035,31 @@ function sameDatabase(a: string, b: string): boolean {
   return x.hostname === y.hostname && x.port === y.port && x.pathname === y.pathname;
 }
 
+/**
+ * Which recent Shopify orders are still unfulfilled, when Shopify Admin API access is set
+ * (SHOPIFY_SHOP_DOMAIN plus SHOPIFY_CLIENT_ID/SECRET or SHOPIFY_ADMIN_ACCESS_TOKEN, as the admin app uses).
+ * LEGACY_SHOPIFY_DAYS sets how far back to look (default 120).
+ */
+async function shopifyStates(): Promise<Map<string, ShopifyOrderState>> {
+  const shopDomain = process.env.SHOPIFY_SHOP_DOMAIN?.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const clientId = process.env.SHOPIFY_CLIENT_ID;
+  const clientSecret = process.env.SHOPIFY_CLIENT_SECRET;
+  const accessToken = process.env.SHOPIFY_ADMIN_ACCESS_TOKEN;
+  if (!shopDomain || (!(clientId && clientSecret) && !accessToken)) {
+    console.log("Shopify Admin API access not set here.");
+    return new Map();
+  }
+  const days = Number(process.env.LEGACY_SHOPIFY_DAYS ?? 120);
+  console.log(`Asking Shopify which orders from the last ${days} days are fulfilled…`);
+  const states = await fetchShopifyOrderStates(
+    { shopDomain, clientId, clientSecret, accessToken, apiVersion: process.env.SHOPIFY_API_VERSION || undefined },
+    new Date(Date.now() - days * 86_400_000),
+  );
+  const count = (x: ShopifyOrderState) => [...states.values()].filter((v) => v === x).length;
+  console.log(`  ${states.size} Shopify orders: ${count("open")} not fulfilled yet, ${count("fulfilled")} fulfilled, ${count("cancelled")} cancelled`);
+  return states;
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const apply = args.includes("--apply");
@@ -919,7 +1074,12 @@ async function main() {
   console.log("Reading the old database (read-only)…");
   const data = await readLegacy(source);
   console.log(`\nImporting into ${new URL(target).hostname}${new URL(target).pathname}${apply ? "" : " (dry run: nothing is saved)"}…`);
-  const { report, files } = await runImport(data, { apply });
+  const shopify = await shopifyStates();
+  // Without Shopify access, recent Shopify orders open; the admin's Sync shipping settles them.
+  const openDays = Number(process.env.LEGACY_OPEN_DAYS ?? 30);
+  const openSince = shopify.size ? undefined : new Date(Date.now() - openDays * 86_400_000);
+  if (openSince) console.log(`Shopify orders from the last ${openDays} days import as open; run Sync shipping on the admin Orders page afterwards.`);
+  const { report, files } = await runImport(data, { apply, shopify, openSince });
   report.print(apply ? "Imported:" : "Dry run, would import:");
   writeFileSync(manifestAt, JSON.stringify(files, null, 2));
   console.log(`\n${files.length} files to copy from S3 listed in ${manifestAt}`);

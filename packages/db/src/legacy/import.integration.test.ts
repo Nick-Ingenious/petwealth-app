@@ -59,7 +59,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
 
   it("saves nothing on a dry run", async () => {
     const { report } = await runImport(data, { apply: false });
-    expect(report.get("customers", "created")).toBe(2);
+    expect(report.get("customers", "created")).toBe(3);
     expect(await getDb().select().from(s.customers)).toHaveLength(0);
   });
 
@@ -68,17 +68,21 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     manifest = files;
     const db = getDb();
 
-    // Customers: Alex's two accounts merged, the vet, and the guest from a Shopify order. Staff and placeholders left out.
+    // Customers: Alex's two accounts merged, the vet, the guest from a Shopify order, and the staff member
+    // who is also a pet parent. Other staff and placeholders left out.
     const customers = await db.select().from(s.customers);
-    expect(customers.map((c) => c.email).sort()).toEqual(["alex@example.com", "guest@shopper.example", "vet@clinic.example"]);
+    expect(customers.map((c) => c.email).sort()).toEqual(["alex@example.com", "guest@shopper.example", "pat@petwealth.com", "vet@clinic.example"]);
     const alex = customers.find((c) => c.email === "alex@example.com")!;
     expect(alex).toMatchObject({ firstName: "Alexandra", lastName: "Rivers", phone: "5125550100", smsOptIn: true, customerType: "pet_parent", legacyId: "1" });
     expect(customers.find((c) => c.email === "vet@clinic.example")!.customerType).toBe("pet_professional");
     expect(report.get("customers", "skipped: staff (added by hand)")).toBe(1);
+    expect(report.get("customers", "staff who are also pet parents (imported as customers)")).toBe(1);
+    const pat = customers.find((c) => c.email === "pat@petwealth.com")!;
 
     // Pets: dog with the new fields, cat with a birth date from its age; bird and deleted pet left out.
     const pets = await db.select().from(s.pets);
-    expect(pets.map((p) => p.name).sort()).toEqual(["Biscuit", "Mochi"]);
+    expect(pets.map((p) => p.name).sort()).toEqual(["Biscuit", "Mochi", "Suki"]);
+    expect(pets.find((p) => p.name === "Suki")!.customerId).toBe(pat.id);
     expect(pets.find((p) => p.name === "Biscuit")).toMatchObject({
       breed: "Labrador Retriever",
       microchip: "985112003",
@@ -101,7 +105,8 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     // Kits: real ones by code, no placeholders for old orders (they're history); SKIN and ownerless kits left out.
     const kits = await db.select().from(s.kits);
     const byCode = new Map(kits.filter((k) => k.code).map((k) => [k.code!, k]));
-    expect([...byCode.keys()].sort()).toEqual(["CFEC-001-001", "FORA-001-002", "RES-000-050"]);
+    expect([...byCode.keys()].sort()).toEqual(["CFEC-001-001", "CORA-003-003", "FORA-001-002", "RES-000-050"]);
+    expect(byCode.get("CORA-003-003")!.customerId).toBe(pat.id);
     expect(byCode.get("CFEC-001-001")).toMatchObject({ status: "completed", species: "dog", panel: "fecal" });
     expect(byCode.get("FORA-001-002")).toMatchObject({ status: "delivered", species: "cat", panel: "oral" });
     expect(byCode.get("RES-000-050")).toMatchObject({ status: "rerun", species: "cat", panel: "respiratory" });
@@ -168,7 +173,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
       orders: data.orders.map((o) => (o.order_id === "ORDER-GCS-000102-003" ? { ...o, status: "placed" } : o)),
     };
     const { report } = await runImport(changed, { apply: true });
-    expect(report.get("pets", "updated")).toBe(2);
+    expect(report.get("pets", "updated")).toBe(3);
     const [pet] = await db.select().from(s.pets).where(eq(s.pets.legacyId, "10"));
     expect(pet).toMatchObject({ name: "Biscuit Jr", weightLbs: 64, microchip: "985112003", spayedNeutered: true });
     const [order] = await db.select().from(s.orders).where(eq(s.orders.legacyId, "102"));
@@ -191,7 +196,7 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     expect(report.get("kits", "already in new app (reused)")).toBe(1);
     const [kit] = await db.select().from(s.kits).where(eq(s.kits.code, "FORA-001-002"));
     expect(kit!.status).toBe("processing");
-    expect((await db.select().from(s.kits).where(isNotNull(s.kits.code))).length).toBe(3);
+    expect((await db.select().from(s.kits).where(isNotNull(s.kits.code))).length).toBe(4);
   });
 
   it("copies pet photos and return labels from S3", async () => {
@@ -221,5 +226,70 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     const again = await copyFiles([...manifest, { kind: "pet_photo", targetId: pet!.id, legacyId: "x", source: "pets/gone.jpg" }], read, { apply: true });
     expect(again.get("pet photos", "copied")).toBe(0);
     expect(again.get("pet photos", "already has one (left alone)")).toBe(2);
+  });
+
+  it("orders Shopify hasn't fulfilled stay open, with kits waiting to ship", async () => {
+    const db = getDb();
+    const guestOrder = async () => (await db.select().from(s.orders).where(eq(s.orders.legacyId, "101")))[0]!;
+    const kitsOf = async (orderId: string) => db.select().from(s.kits).where(eq(s.kits.orderId, orderId));
+
+    // The guest's Complete kit hasn't shipped: open, one waiting kit per panel, no codes yet.
+    const open = new Map([["5550002", "open" as const]]);
+    let { report } = await runImport(data, { apply: true, shopify: open });
+    expect(report.get("kits", "waiting to ship (open Shopify order)")).toBe(3);
+    let order = await guestOrder();
+    expect(order.status).toBe("open");
+    let kits = await kitsOf(order.id);
+    expect(kits.map((k) => `${k.panel}:${k.status}:${k.code}`).sort()).toEqual(["fecal:ordered:null", "oral:ordered:null", "respiratory:ordered:null"]);
+    expect((await runImport(data, { apply: true, shopify: open })).report.get("kits", "waiting to ship (open Shopify order)")).toBe(0);
+
+    // The guest then registers the fecal tube in the old app: it takes the waiting kit's place.
+    const registered: LegacyData = {
+      ...data,
+      users: [...data.users, { id: 7, auth0_user_id: "auth0|guest", email: "guest@shopper.example", first_name: "Gus", role: "PET_PARENT", created_at: "2026-02-11 00:00:00" }],
+      animal: [...data.animal, { id: 15, pet_id: "p15", owner_user_id: "auth0|guest", name: "Rover", species: "Dog", status: "active", spayed: true, updated_at: "2026-02-20 00:00:00" }],
+      tests: [...data.tests, { id: 205, kit_code: "CFEC-005-005", animal_id: 15, owner_id: "auth0|guest", kit_type: "Canine Fecal Kit", status: "activated", created_at: "2026-02-20 10:00:00", updated_at: "2026-02-20 10:00:00" }],
+    };
+    ({ report } = await runImport(registered, { apply: true, shopify: open }));
+    expect(report.get("kits", "waiting kit matched to the kit the customer registered (merged)")).toBe(1);
+    kits = await kitsOf(order.id);
+    expect(kits.map((k) => `${k.panel}:${k.code}`).sort()).toEqual(["fecal:CFEC-005-005", "oral:null", "respiratory:null"]);
+    const fecal = kits.find((k) => k.code)!;
+    expect(fecal).toMatchObject({ status: "activated", legacyId: "kit:CFEC-005-005" });
+    expect(await db.select().from(s.events).where(eq(s.events.entityId, fecal.id))).not.toHaveLength(0);
+    // Rerun: nothing new, the registered kit keeps its order.
+    ({ report } = await runImport(registered, { apply: true, shopify: open }));
+    expect([report.get("kits", "waiting to ship (open Shopify order)"), report.get("kits", "waiting kit matched to the kit the customer registered (merged)")]).toEqual([0, 0]);
+    expect((await kitsOf(order.id)).length).toBe(3);
+
+    // Fulfilled in Shopify but its fulfilment not synced yet: stays open until the kits ship.
+    await runImport(registered, { apply: true, shopify: new Map([["5550002", "fulfilled"]]) });
+    expect((await guestOrder()).status).toBe("open");
+
+    // Cancelled in Shopify: the order and its waiting kits are cancelled.
+    ({ report } = await runImport(registered, { apply: true, shopify: new Map([["5550002", "cancelled"]]) }));
+    order = await guestOrder();
+    expect(order.status).toBe("cancelled");
+    expect(report.get("kits", "waiting kits cancelled with their order")).toBe(2);
+  });
+
+  it("without Shopify access, recent Shopify orders open and later follow their kits", async () => {
+    const db = getDb();
+    const order = async (legacyId: string) => (await db.select().from(s.orders).where(eq(s.orders.legacyId, legacyId)))[0]!;
+    // Order 100 already has its kits (shipped long ago), so it stays fulfilled; nothing else is recent.
+    await runImport(data, { apply: true, openSince: new Date("2026-01-01") });
+    expect((await order("100")).status).toBe("fulfilled");
+    // A recent Shopify order with no kits yet opens with kits waiting to ship.
+    const recent: LegacyData = { ...data, orders: data.orders.map((o) => (o.id === 101 ? { ...o, shopify_order_id: "5550099" } : o)) };
+    await db.update(s.orders).set({ shopifyOrderId: "5550099" }).where(eq(s.orders.legacyId, "101"));
+    await db.delete(s.kits).where(eq(s.kits.orderId, (await order("101")).id));
+    const { report } = await runImport(recent, { apply: true, openSince: new Date("2026-02-01") });
+    expect((await order("101")).status).toBe("open");
+    expect(report.get("kits", "waiting to ship (open Shopify order)")).toBe(3);
+    // Once Sync shipping has shipped its kits, a rerun keeps it fulfilled.
+    await db.update(s.kits).set({ status: "shipped" }).where(eq(s.kits.orderId, (await order("101")).id));
+    await db.update(s.orders).set({ status: "fulfilled" }).where(eq(s.orders.legacyId, "101"));
+    await runImport(recent, { apply: true, openSince: new Date("2026-02-01") });
+    expect((await order("101")).status).toBe("fulfilled");
   });
 });
