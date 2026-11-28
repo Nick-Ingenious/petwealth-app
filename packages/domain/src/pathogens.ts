@@ -1128,3 +1128,23 @@ const BY_CODE = new Map(PATHOGENS.map((p) => [p.labCode.toLowerCase(), p]));
 export function pathogenInfo(labCode: string): PathogenInfo | null {
   return BY_CODE.get(labCode.trim().toLowerCase()) ?? null;
 }
+
+/** "Giardia spp._FGI" → "giardia spp."; "PORPHYROMONAS_GINGIVALIS" → "porphyromonas gingivalis". */
+const baseName = (v: string) => v.trim().replace(/_[A-Z]{3}$/, "").replace(/_/g, " ").replace(/\s+/g, " ").toLowerCase();
+const BY_NAME = new Map<string, PathogenInfo[]>();
+for (const p of PATHOGENS) BY_NAME.set(baseName(p.labCode), [...(BY_NAME.get(baseName(p.labCode)) ?? []), p]);
+
+/**
+ * Catalog entry for a result's target, for showing it: the exact lab code, or else the
+ * pathogen's name without the panel suffix (results imported from the old app store
+ * "Giardia spp." rather than "Giardia spp._CGI"), preferring the dog or cat entry.
+ * Upload parsing keeps using the exact pathogenInfo.
+ */
+export function pathogenInfoFor(labCode: string, species?: "dog" | "cat" | null): PathogenInfo | null {
+  const exact = pathogenInfo(labCode);
+  if (exact) return exact;
+  const matches = BY_NAME.get(baseName(labCode));
+  if (!matches?.length) return null;
+  const letter = species === "dog" ? "C" : species === "cat" ? "F" : null;
+  return (letter && matches.find((m) => /_([A-Z])[A-Z]{2}$/.exec(m.labCode)?.[1] === letter)) || matches[0]!;
+}

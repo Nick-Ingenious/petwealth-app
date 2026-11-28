@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { AppError, can, getKit } from "@petwealth/api";
-import { allowedNextStatuses, parseKitCode } from "@petwealth/domain";
+import { allowedNextStatuses, parseKitCode, pathogenInfoFor } from "@petwealth/domain";
 import { Badge, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { Timeline } from "@/components/timeline";
@@ -17,6 +17,9 @@ const RESULT_STATUS = {
   rerun: ["danger", "Rerun"],
   discarded: ["neutral", "Replaced"],
 } as const;
+/** "PORPHYROMONAS_GINGIVALIS" → "Porphyromonas gingivalis" for targets not in the catalog. */
+const readableTarget = (name: string) => (/^[A-Z0-9_]+$/.test(name) ? (name.charAt(0) + name.slice(1).toLowerCase()).replace(/_/g, " ") : name);
+const fmtCq = (cq: number | null) => (cq === null ? "Undetermined" : cq.toFixed(2));
 const HEALTH = { clean: ["success", "Clean"], needs_attention: ["warning", "Needs attention"], critical: ["danger", "Critical"] } as const;
 
 export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
@@ -51,6 +54,69 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                   { label: "Last update", value: formatDateTime(kit.statusChangedAt) },
                 ]}
               />
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Lab results" description="Each target the lab tested for, newest result first." />
+            <CardBody className="space-y-6 text-sm">
+              {kit.labResults.length === 0 ? <p className="text-ink-muted">No results yet.</p> : null}
+              {kit.labResults.map((r) => {
+                const targets = [...r.targets].sort((a, b) => Number(b.call === "detected") - Number(a.call === "detected"));
+                const detected = targets.filter((t) => t.call === "detected").length;
+                return (
+                  <div key={r.id} className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-medium">
+                          {!targets.length ? "No targets recorded" : detected ? `${detected} of ${targets.length} detected` : `None of ${targets.length} detected`}
+                        </p>
+                        <p className="text-xs text-ink-subtle">
+                          Reported {formatDateTime(r.reportedAt)}
+                          {r.releasedAt ? ` · released ${formatDateTime(r.releasedAt)}` : ""}
+                          {r.batchId ? (
+                            <>
+                              {" · "}
+                              <Link href={`/lab-results/${r.batchId}`} className="text-brand-700 hover:underline">Lab run</Link>
+                            </>
+                          ) : r.legacyId ? " · from the old app" : ""}
+                        </p>
+                      </div>
+                      <span className="flex gap-1">
+                        {r.status !== "released" ? <Badge tone={RESULT_STATUS[r.status][0]}>{RESULT_STATUS[r.status][1]}</Badge> : null}
+                        {r.healthStatus ? <Badge tone={HEALTH[r.healthStatus][0]}>{HEALTH[r.healthStatus][1]}</Badge> : null}
+                      </span>
+                    </div>
+                    {targets.length ? (
+                      <table className="w-full">
+                        <thead>
+                          <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-muted">
+                            <th className="py-1.5 pr-3 font-semibold">Target</th>
+                            <th className="py-1.5 pr-3 text-right font-semibold">Cq</th>
+                            <th className="py-1.5 text-right font-semibold">Result</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {targets.map((t) => {
+                            const info = pathogenInfoFor(t.labCode, kit.species);
+                            return (
+                              <tr key={t.labCode} className="border-b border-line/60 last:border-0">
+                                <td className="py-1.5 pr-3">
+                                  {info?.name ?? readableTarget(t.name)}
+                                  {info?.commonName && info.commonName !== info.name ? <span className="text-xs text-ink-muted"> · {info.commonName}</span> : null}
+                                </td>
+                                <td className="py-1.5 pr-3 text-right tabular-nums text-ink-muted">{fmtCq(t.cq)}</td>
+                                <td className="py-1.5 text-right">
+                                  {t.call === "detected" ? <Badge tone="warning">Detected</Badge> : <span className="text-xs text-ink-muted">Not detected</span>}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    ) : null}
+                  </div>
+                );
+              })}
             </CardBody>
           </Card>
           <Card>
@@ -96,25 +162,6 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                     ) : null}
                   </div>
                   <ShipmentStatusBadge status={s.status} />
-                </div>
-              ))}
-            </CardBody>
-          </Card>
-          <Card>
-            <CardHeader title="Lab results" />
-            <CardBody className="space-y-2 text-sm">
-              {kit.labResults.length === 0 ? <p className="text-ink-muted">No results yet.</p> : null}
-              {kit.labResults.map((r) => (
-                <div key={r.id} className="flex items-center justify-between gap-2">
-                  {r.batchId ? (
-                    <Link href={`/lab-results/${r.batchId}`} className="text-brand-700 hover:underline">{formatDateTime(r.reportedAt)}</Link>
-                  ) : (
-                    <span className="text-ink-muted">{formatDateTime(r.reportedAt)}</span>
-                  )}
-                  <span className="flex gap-1">
-                    {r.status !== "released" ? <Badge tone={RESULT_STATUS[r.status][0]}>{RESULT_STATUS[r.status][1]}</Badge> : null}
-                    {r.healthStatus ? <Badge tone={HEALTH[r.healthStatus][0]}>{HEALTH[r.healthStatus][1]}</Badge> : null}
-                  </span>
                 </div>
               ))}
             </CardBody>

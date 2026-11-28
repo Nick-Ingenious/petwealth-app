@@ -11,7 +11,7 @@ import {
   labPanelCodeFor,
   parseKitCode,
   parseLabRun,
-  pathogenInfo,
+  pathogenInfoFor,
   type KitStatus,
   type SampleGroup,
 } from "@petwealth/domain";
@@ -446,7 +446,7 @@ export async function getMyLabReport(ctx: CustomerContext, rawCode: string): Pro
   const at = (status: string) => history.find((h) => h.to === status)?.at ?? null;
 
   const items = row.result.targets.map((t): CustomerPathogenResult => {
-    const info = pathogenInfo(t.labCode);
+    const info = pathogenInfoFor(t.labCode, row.kit.species);
     return {
       name: info?.name ?? t.name,
       commonName: info?.commonName && info.commonName !== info.name ? info.commonName : null,
