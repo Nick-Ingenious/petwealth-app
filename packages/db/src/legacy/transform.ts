@@ -117,6 +117,21 @@ export function groupLegacyId(group: Row[]): string {
   return String(Math.min(...group.map((u) => Number(u.id))));
 }
 
+/**
+ * Who made an old change, for timelines: the person's name (or email) when the
+ * old id is a known user, "Customer" for a customer, else "Old app".
+ * Old login ids (auth0|…) are never shown.
+ */
+export function actorFor(changedBy: unknown, usersByAuth0: Map<string, Row>): { actorType: "staff" | "customer" | "system"; actorLabel: string } {
+  const id = str(changedBy);
+  if (!id) return { actorType: "system", actorLabel: "Old app" };
+  const u = usersByAuth0.get(id);
+  if (!u) return /^[a-z0-9-]+\|/i.test(id) ? { actorType: "staff", actorLabel: "Old app staff" } : { actorType: "staff", actorLabel: id };
+  if (userKind(u) === "customer") return { actorType: "customer", actorLabel: "Customer" };
+  const name = [str(u.first_name), str(u.last_name)].filter(Boolean).join(" ");
+  return { actorType: "staff", actorLabel: name || lowerEmail(u.email) || "Old app staff" };
+}
+
 // ── Addresses ──────────────────────────────────────────────────────────
 
 export interface Address {

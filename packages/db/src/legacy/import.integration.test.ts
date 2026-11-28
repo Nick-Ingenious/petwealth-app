@@ -130,7 +130,9 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     });
     expect(summary!.reviewedAt).not.toBeNull();
     expect(await db.select().from(s.rerunQueue)).toHaveLength(1);
-    expect(await db.select().from(s.events).where(eq(s.events.type, "kit.status_changed"))).toHaveLength(3);
+    const history = await db.select().from(s.events).where(eq(s.events.type, "kit.status_changed")).orderBy(s.events.occurredAt);
+    // Who made each change: nobody (system), a staff member by name, an unknown old login (never shown raw).
+    expect(history.map((e) => `${e.actorType}:${e.actorLabel}`)).toEqual(["system:Old app", "staff:Olive Ops", "staff:Old app staff"]);
     expect(await db.select().from(s.events).where(eq(s.events.type, "order.note"))).toHaveLength(1);
 
     // Files to copy: the custom pet photo (not the AI one), the return QR, the report PDF.
@@ -172,6 +174,14 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     const [order] = await db.select().from(s.orders).where(eq(s.orders.legacyId, "102"));
     expect(order).toMatchObject({ status: "fulfilled", cancelledAt: null, totalCents: 9900 });
     await runImport(data, { apply: true }); // back to the original for the next test
+  });
+
+  it("corrects who made a change in history imported by an earlier run", async () => {
+    const db = getDb();
+    await db.update(s.events).set({ actorLabel: "auth0|staff" }).where(eq(s.events.actorLabel, "Olive Ops"));
+    const { report } = await runImport(data, { apply: true });
+    expect(report.get("history", "who made the change corrected")).toBe(1);
+    expect(await db.select().from(s.events).where(eq(s.events.actorLabel, "Olive Ops"))).toHaveLength(1);
   });
 
   it("never overwrites what the new app created itself", async () => {

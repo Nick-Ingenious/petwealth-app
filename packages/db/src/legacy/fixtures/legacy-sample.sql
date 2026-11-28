@@ -108,8 +108,8 @@ UPDATE tests SET tracking_number = '7700001', carrier = 'FedEx', tracking_status
 
 INSERT INTO tests_status_history (kit_code, status, changed_at, changed_by) VALUES
   ('CFEC-001-001', 'activated', '2026-01-08 10:00:00', NULL),
-  ('CFEC-001-001', 'received_at_lab', '2026-01-12 10:00:00', 'Lab Tech'),
-  ('CFEC-001-001', 'completed', '2026-01-14 10:00:00', 'Lab Tech');
+  ('CFEC-001-001', 'received_at_lab', '2026-01-12 10:00:00', 'auth0|staff'),
+  ('CFEC-001-001', 'completed', '2026-01-14 10:00:00', 'auth0|someone-gone');
 
 INSERT INTO pet_score (test_id, pet_id, customer_email, kit_type, health_status, detected_pathogens, non_detected_pathogens, ai_summary_text, ai_recommendations, pdf_s3_url, created_at) VALUES
   ('CFEC-001-001', 10, 'alex@example.com', 'FECAL', 'NeedsAttention', '[{"name":"Giardia spp.","normalized_key":"giardia","cq":28.1}]', '[{"name":"Salmonella spp.","normalized_key":"salmonella","cq":null}]',
