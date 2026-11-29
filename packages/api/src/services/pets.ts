@@ -73,3 +73,11 @@ export async function updatePet(ctx: StaffContext, id: string, input: PetUpdate 
     return updated!;
   });
 }
+
+/** A pet's photo for staff (the customer report shows it). */
+export async function getPetPhoto(ctx: StaffContext, petId: string) {
+  requirePermission(ctx, "kits.view");
+  const [photo] = await getDb().select().from(s.petPhotos).where(eq(s.petPhotos.petId, petId));
+  if (!photo) throw notFound("Photo");
+  return { mimeType: photo.mimeType, content: Buffer.from(photo.contentBase64, "base64") };
+}

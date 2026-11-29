@@ -15,7 +15,7 @@ const securityHeaders = [
 ];
 
 const config: NextConfig = {
-  transpilePackages: ["@petwealth/api", "@petwealth/db", "@petwealth/domain", "@petwealth/integrations", "@petwealth/ui"],
+  transpilePackages: ["@petwealth/api", "@petwealth/db", "@petwealth/domain", "@petwealth/integrations", "@petwealth/lab-report", "@petwealth/ui"],
   poweredByHeader: false,
   typedRoutes: true,
   // Lab exports are sent to a server action as text (about 110 KB per plate).

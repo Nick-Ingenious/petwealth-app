@@ -1,0 +1,22 @@
+{
+  "name": "@petwealth/lab-report",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The customer's lab report (screen and PDF), shared so the admin shows support exactly what the customer sees.",
+  "exports": {
+    "./view": "./src/report-view.tsx",
+    "./pdf": "./src/report-pdf.tsx"
+  },
+  "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": {
+    "@petwealth/api": "workspace:*",
+    "@petwealth/domain": "workspace:*",
+    "@petwealth/ui": "workspace:*",
+    "@react-pdf/renderer": "4.9.0",
+    "lucide-react": "^1.77.0",
+    "server-only": "^0.0.1"
+  },
+  "peerDependencies": { "next": "^16.4.6", "react": "^19.0.0" },
+  "devDependencies": { "@types/react": "^19.1.0", "next": "^16.4.6", "react": "^19.3.1", "typescript": "6.0.3" }
+}

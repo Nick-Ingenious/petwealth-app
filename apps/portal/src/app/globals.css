@@ -2,6 +2,7 @@
 @import "@petwealth/ui/styles.css";
 
 @source "../../../../packages/ui/src";
+@source "../../../../packages/lab-report/src";
 
 /* Portal look: warm paper background, ink-navy actions, lavender highlights. */
 /* Creolia: Petwealth display serif (from the brand files). Headlines and big numbers only. */

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { AppError, can, getKit } from "@petwealth/api";
 import { allowedNextStatuses, parseKitCode, pathogenInfoFor } from "@petwealth/domain";
-import { Badge, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
+import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { Timeline } from "@/components/timeline";
 import { requireStaff } from "@/lib/auth";
@@ -57,7 +57,15 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Lab results" description="Each target the lab tested for, newest result first." />
+            <CardHeader
+              title="Lab results"
+              description="Each target the lab tested for, newest result first."
+              actions={
+                kit.labResults.some((r) => r.status === "released") ? (
+                  <Link href={`/kits/${kit.code}/results`} className={buttonClasses("secondary", "sm")}>Customer view</Link>
+                ) : null
+              }
+            />
             <CardBody className="space-y-6 text-sm">
               {kit.labResults.length === 0 ? <p className="text-ink-muted">No results yet.</p> : null}
               {kit.labResults.map((r) => {

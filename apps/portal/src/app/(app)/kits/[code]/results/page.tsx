@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getMyLabReport } from "@petwealth/api";
 import { requireCustomer } from "@/lib/auth";
-import { ReportView } from "./report-view";
+import { ReportView } from "@petwealth/lab-report/view";
 
 export const metadata = { title: "Results" };
 
