@@ -110,17 +110,22 @@ export function RegisterForm({ pets, initialCodes, newPetId }: { pets: Pet[]; in
                 onChange={(e) => update(i, { code: e.target.value.toUpperCase(), state: "empty", message: undefined })}
                 onBlur={(e) => check(i, e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), check(i, (e.target as HTMLInputElement).value))}
-                placeholder="e.g. FRES-001-937"
+                placeholder="FRES-001-937"
                 autoCapitalize="characters"
                 autoComplete="off"
                 spellCheck={false}
                 aria-invalid={row.state === "error"}
-                className={cn("h-16 w-full rounded-2xl border bg-white pl-5 pr-24 font-mono text-xl tracking-wide focus:outline-none focus:ring-4 focus:ring-lilac-100", row.state === "error" ? "border-red-400" : "border-zinc-200")}
+                className={cn("h-16 w-full rounded-2xl border bg-white pl-5 pr-28 font-mono text-xl tracking-wide focus:outline-none focus:ring-4 focus:ring-lilac-100", row.state === "error" ? "border-red-400" : "border-zinc-200")}
               />
               <span className="absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1">
-                {scannable ? (
-                  <button type="button" onClick={() => setScanFor(i)} className="rounded-full p-2 text-zinc-500" aria-label="Scan QR code">
-                    <ScanLine className="size-6" />
+                {scannable && row.state !== "ok" && row.state !== "checking" ? (
+                  <button
+                    type="button"
+                    onClick={() => setScanFor(i)}
+                    className="flex h-10 items-center gap-1.5 rounded-full bg-lilac-100 px-3.5 text-base font-semibold text-ink"
+                    aria-label="Scan the QR code on the tube"
+                  >
+                    <ScanLine className="size-5" aria-hidden /> Scan
                   </button>
                 ) : null}
                 {row.state === "checking" ? <Loader2 className="size-6 animate-spin text-zinc-400" /> : null}

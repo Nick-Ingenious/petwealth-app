@@ -120,6 +120,9 @@ importers:
       '@petwealth/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       lucide-react:
         specifier: ^1.77.0
         version: 1.77.0(@types/react@19.3.0)(react@19.3.1)
