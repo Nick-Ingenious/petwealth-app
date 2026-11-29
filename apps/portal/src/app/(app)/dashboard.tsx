@@ -92,6 +92,29 @@ function PawpSlide() {
   );
 }
 
+/** Who the vet card talks about: the one pet with results, or "your pets". */
+function vetHeadline(rows: TestRow[]): string {
+  const withResults = rows.filter((r) => r.hasResults);
+  const names = [...new Set((withResults.length ? withResults : rows).map((r) => r.petName).filter((n): n is string => Boolean(n)))];
+  const who = names.length === 1 ? (names[0]!.length > 14 ? names[0]!.slice(0, 13) + "…" : names[0]!) : null;
+  if (withResults.length) return `Looking for personalized guidance with ${who ? `${who}’s` : "your pets’"} results?`;
+  return `Looking for personalized guidance for ${who ?? "your pets"}?`;
+}
+
+/** The Pawp tele-vet card, matching the one on the results page, so the dashboard offers the same way in. */
+function AskAVetCard({ rows }: { rows: TestRow[] }) {
+  return (
+    <section className="overflow-hidden rounded-[25px] p-5 text-center" style={{ background: "linear-gradient(180deg, #EAC8F4 0%, #EAC8F4 64.9%, #DEDCFC 99%)" }}>
+      <Image src="/report/pawp-phone.png" alt="" width={599} height={399} className="mx-auto h-auto w-full max-w-72" />
+      <h3 className="mt-3 font-display text-2xl leading-tight tracking-[-0.03em] text-[#351C6F]">{vetHeadline(rows)}</h3>
+      <p className="mt-2 text-sm text-[#4B5563]">Schedule a call with our licensed 24/7 tele-vet via Pawp.</p>
+      <a href={PAWP_URL} target="_blank" rel="noopener noreferrer" className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full bg-white text-sm font-semibold text-[#19242B]">
+        Ask a Vet Anything <ArrowRight className="size-4" aria-hidden />
+      </a>
+    </section>
+  );
+}
+
 function ExploreSlide() {
   return (
     <div className="flex h-full w-full shrink-0 snap-start flex-col items-center justify-center bg-[#F3ECE3] px-6 pb-20 pt-14 text-center">
@@ -344,13 +367,7 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
             {/* Recommendations (phones; desktop shows them in the sidebar) */}
             <section className="space-y-3 pt-4 lg:hidden">
               <h2 className="text-[14.5px] font-bold text-[#19242B]">Recommendations</h2>
-              <a href={PAWP_URL} target="_blank" rel="noopener noreferrer" className="block rounded-2xl bg-white p-4 shadow-[0_6px_14px_rgba(15,23,41,0.04)]">
-                <p className="text-[11px] font-bold uppercase tracking-[0.1em] text-[#8A847B]">Need help?</p>
-                <p className="mt-1 font-display text-[19px] leading-[25px] text-[#101828]">24/7 Vet Support is Available</p>
-                <p className="mt-1 inline-flex items-center gap-1 text-sm font-bold text-[#5B3FA8]">
-                  Ask a Vet Anything <ArrowRight className="size-4" aria-hidden />
-                </p>
-              </a>
+              <AskAVetCard rows={rows} />
               <a href={STORE_URL} target="_blank" rel="noopener noreferrer" className="flex h-16 items-center gap-3 rounded-2xl bg-[#F6F1EA] px-4">
                 <Image src="/home/shortcut-tube.png" alt="" width={192} height={192} className="size-10 object-contain" />
                 <span className="flex-1 text-[14.5px] font-semibold text-[#101828]">Purchase a health panel</span>
