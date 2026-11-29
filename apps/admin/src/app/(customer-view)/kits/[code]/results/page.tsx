@@ -9,7 +9,7 @@ import { fullName } from "@/lib/format";
 export const metadata = { title: "Customer view" };
 
 /** The portal's own sans stack (from @petwealth/ui), in place of the admin's Plus Jakarta Sans. */
-const PORTAL_FONT = '"Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+const PORTAL_FONT = '"Sofia Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
 
 /** The kit's lab report exactly as the customer sees it in the portal (same component and data). */
 /** ?embed=1: shown inside the kit page, so without the support bar. */

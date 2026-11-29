@@ -17,6 +17,43 @@
  * brand colour, Plus Jakarta Sans for UI and Creolia for page titles. These
  * override the shared @petwealth/ui tokens for the admin only.
  */
+/* Sofia Pro, as in the customer portal, so "What the customer sees" matches it (same weight mapping). */
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-400.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-500.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-600.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-700.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-800.otf") format("opentype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
   --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
 
