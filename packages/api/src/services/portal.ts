@@ -434,5 +434,13 @@ export async function getMyMailerLabel(ctx: CustomerContext, shipmentId: string)
     with: { label: true },
   });
   if (!shipment?.label) throw notFound("Label");
-  return { mimeType: shipment.label.mimeType, content: Buffer.from(shipment.label.contentBase64, "base64"), rmaNumber: shipment.rmaNumber };
+  // The customer's kits in this mailer, so a saved label says what it's for.
+  const kits = await db
+    .select({ code: s.kits.code, panel: s.kits.panel, petName: s.pets.name })
+    .from(s.shipmentKits)
+    .innerJoin(s.kits, eq(s.kits.id, s.shipmentKits.kitId))
+    .leftJoin(s.pets, eq(s.pets.id, s.kits.petId))
+    .where(and(eq(s.shipmentKits.shipmentId, shipment.id), eq(s.kits.customerId, ctx.customerId)))
+    .orderBy(s.kits.code);
+  return { mimeType: shipment.label.mimeType, content: Buffer.from(shipment.label.contentBase64, "base64"), rmaNumber: shipment.rmaNumber, kits };
 }

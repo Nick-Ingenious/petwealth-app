@@ -17,6 +17,10 @@ const config: NextConfig = {
   transpilePackages: ["@petwealth/api", "@petwealth/db", "@petwealth/domain", "@petwealth/integrations", "@petwealth/lab-report", "@petwealth/ui"],
   poweredByHeader: false,
   typedRoutes: true,
+  // The saved FedEx card reads its fonts and logo from disk at runtime; bundle them with that route.
+  outputFileTracingIncludes: {
+    "/api/mailers/[id]/label": ["./assets/fonts/*.woff", "./public/fonts/Creolia.otf", "./public/brand/logo-dark.svg"],
+  },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },
