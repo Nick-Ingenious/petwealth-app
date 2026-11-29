@@ -84,3 +84,42 @@ export function kitCodePrefix(species: Species, panel: Panel): string {
 export function kitQrUrl(code: string, portalBaseUrl: string): string {
   return `${portalBaseUrl.replace(/\/+$/, "")}/activate?kit_id=${encodeURIComponent(code)}`;
 }
+
+/** Query parameters a kit QR may carry the ID in, most specific first. `kit_id` is what every printed tube uses. */
+const QR_KIT_PARAMS = ["kit_id", "kit", "code"];
+
+/**
+ * The kit ID inside whatever a scanned QR code contains: the tube link
+ * (`…/activate?kit_id=CFEC-500-000`, see `kitQrUrl`), a portal register link
+ * (`/register?kit=…`) or a bare ID. Prefers a value shaped like a kit ID, so a
+ * link never yields a path word such as "activate". Falls back to the raw
+ * text so the form can say it isn't a kit ID.
+ */
+export function kitCodeFromQr(raw: string): string {
+  const text = raw.trim();
+  // Only links get unpacked; anything else is taken as typed. Parsed by hand
+  // because this package stays free of DOM and Node globals like URL.
+  const link = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*([^?#]*)(?:\?([^#]*))?/i.exec(text);
+  if (!link) return text;
+  const decode = (v: string) => {
+    try {
+      return decodeURIComponent(v.replace(/\+/g, " "));
+    } catch {
+      return v;
+    }
+  };
+  const params = (link[2] ?? "")
+    .split("&")
+    .filter(Boolean)
+    .map((pair): [string, string] => {
+      const i = pair.indexOf("=");
+      return i < 0 ? [decode(pair), ""] : [decode(pair.slice(0, i)), decode(pair.slice(i + 1))];
+    });
+  const param = (k: string) => params.find(([key]) => key === k)?.[1] || null;
+  const candidates = [
+    ...QR_KIT_PARAMS.map(param),
+    ...params.map(([, v]) => v),
+    ...(link[1] ?? "").split("/").map(decode),
+  ].filter((v): v is string => Boolean(v));
+  return candidates.find((v) => parseKitCode(v)) ?? QR_KIT_PARAMS.map(param).find(Boolean) ?? text;
+}
