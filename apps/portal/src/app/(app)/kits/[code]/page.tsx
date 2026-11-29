@@ -1,13 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, Check, Lightbulb, Lock, TestTube2 } from "lucide-react";
+import { ArrowRight, BookOpen, Lightbulb, TestTube2 } from "lucide-react";
 import { AppError, getMyKit, getMyLabReport, type JourneyStep } from "@petwealth/api";
 import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
-import { cn } from "@petwealth/ui";
 import { Header, KitImage, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
 import { CollectedButton, ScrollToHere } from "./collected-button";
+import { PackGate } from "./pack-gate";
+import { Locked, Step, type StepState } from "./steps";
 import { SaveLabelButton } from "./save-label-button";
 import { COLLECT, PACK, type InstructionRow } from "./instructions";
 
@@ -46,37 +47,6 @@ function Rows({ rows }: { rows: InstructionRow[] }) {
 }
 
 
-/** A later step that can't start yet, so its controls (like the FedEx code) don't pull attention ahead of the current one. */
-function Locked({ children }: { children: React.ReactNode }) {
-  return (
-    <p className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-base text-zinc-500">
-      <Lock className="size-4" aria-hidden /> {children}
-    </p>
-  );
-}
-
-function Step({ n, title, state, children }: { n?: number; title: string; state: "done" | "current" | "todo"; children: React.ReactNode }) {
-  return (
-    <li className="relative scroll-mt-6 pb-10 pl-12 last:pb-0">
-      <span className={cn("absolute left-[15px] top-8 h-full w-1 rounded", state === "done" ? "bg-lime-600/70" : state === "current" ? "bg-amber-500" : "bg-zinc-200")} aria-hidden />
-      <span
-        className={cn(
-          "absolute left-0 top-0 grid size-9 place-items-center rounded-full border-4",
-          state === "done" ? "border-lime-600 bg-lime-600 text-white" : state === "current" ? "border-amber-500 bg-white" : "border-zinc-200 bg-white",
-        )}
-        aria-hidden
-      >
-        {state === "done" ? <Check className="size-4" /> : null}
-      </span>
-      <h2 className={cn("text-lg font-semibold uppercase tracking-wide", state === "done" ? "text-lime-700" : state === "current" ? "text-amber-600" : "text-zinc-400")}>
-        {n ? `Step ${n}: ` : ""}
-        {title}
-      </h2>
-      <div className="mt-2">{children}</div>
-    </li>
-  );
-}
-
 export default async function KitPage({ params, searchParams }: PageProps<"/kits/[code]">) {
   const { code } = await params;
   const ctx = await requireCustomer({ next: `/kits/${encodeURIComponent(code)}` });
@@ -88,11 +58,51 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
   const petName = kit.pet?.name ?? "your pet";
   const hasReport = kit.status === "completed" && (await getMyLabReport(ctx, kit.code)) !== null;
   const guide = COLLECT[kit.panel];
-  const state = (s: JourneyStep): "done" | "current" | "todo" => (kit.journey.done.includes(s) ? "done" : kit.journey.step === s ? "current" : "todo");
+  const state = (s: JourneyStep): StepState => (kit.journey.done.includes(s) ? "done" : kit.journey.step === s ? "current" : "todo");
   // Packing and shipping happen together once the sample is collected.
   const shipState = state("ship");
   const mailer = kit.mailer;
   const labelUrl = mailer ? `/api/mailers/${mailer.id}/label` : null;
+
+  // Step 4 once it can start: the FedEx code (or why it isn't ready yet).
+  const shipDetails =
+    !mailer || mailer.status === "pending" || mailer.status === "failed" ? (
+                <p className="text-lg text-zinc-600">We&apos;re preparing your FedEx code. It will appear here shortly.</p>
+              ) : state("ship") === "done" ? (
+                <p className="text-lg text-zinc-500">On its way to the lab with FedEx · {mailer.rmaNumber}</p>
+              ) : (
+                <div className="space-y-4">
+                  <h3 className="text-2xl font-semibold">Your shipping label is ready</h3>
+                  <p className="text-lg text-zinc-600">
+                    {mailer.labelFormat === "pdf"
+                      ? "Print this label and attach it to your sealed mailer, then drop it at any FedEx location."
+                      : "Take your sealed mailer to any FedEx counter. Show them this code and they'll print the label and stick it on for you, so you don't need a printer."}
+                  </p>
+                  {mailer.labelFormat === "qr_png" ? (
+                    <div className="rounded-3xl border-2 border-dashed border-lilac-300 bg-white p-6 text-center">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={labelUrl!} alt={`FedEx return QR code ${mailer.rmaNumber}`} className="mx-auto aspect-square w-full max-w-64" />
+                      <p className="mt-2 text-sm text-zinc-600">RMA Number: {mailer.rmaNumber}</p>
+                    </div>
+                  ) : null}
+                  <a href={labelUrl!} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center rounded-full bg-lilac-300 text-lg font-semibold">
+                    {mailer.labelFormat === "pdf" ? "Open label to print" : "Show code at the counter"}
+                  </a>
+                  {mailer.labelFormat === "pdf" ? (
+                    <a href={`${labelUrl}?download=1`} className="flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold">
+                      Download
+                    </a>
+                  ) : (
+                    <SaveLabelButton href={labelUrl!} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
+                  )}
+                  <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
+                    <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
+                    <p>
+                      Drop it off within {DROP_OFF_WITHIN_DAYS} days of collecting. Drop boxes can&apos;t print labels, so hand it over at the counter.
+                    </p>
+                  </div>
+                </div>
+              );
 
   return (
     <Screen size="wide">
@@ -143,66 +153,33 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
               )}
             </Step>
 
-            <Step n={3} title="Pack the mailer" state={shipState}>
-              {kit.journey.step === "ship" ? (
-                <div className="space-y-4">
-                  <ScrollToHere code={kit.code} />
-                  <BookletRef pages="p.16-18" />
-                  <Rows rows={PACK} />
-                  {kit.mailerKits.length ? (
-                    <p className="text-lg text-zinc-700">
-                      Include your other tubes in the same mailer: {kit.mailerKits.map((k) => `${k.code}${k.petName ? ` (${k.petName})` : ""}`).join(", ")}.
-                    </p>
-                  ) : null}
-                </div>
-              ) : shipState === "done" ? (
-                <p className="text-lg text-zinc-500">Packed</p>
-              ) : (
-                <Locked>Opens after you collect</Locked>
-              )}
-            </Step>
-
-            <Step n={4} title="Ship to the lab" state={shipState}>
-              {shipState === "todo" ? (
-                <Locked>Your FedEx code appears here</Locked>
-              ) : !mailer || mailer.status === "pending" || mailer.status === "failed" ? (
-                <p className="text-lg text-zinc-600">We&apos;re preparing your FedEx code. It will appear here shortly.</p>
-              ) : state("ship") === "done" ? (
-                <p className="text-lg text-zinc-500">On its way to the lab with FedEx · {mailer.rmaNumber}</p>
-              ) : (
-                <div className="space-y-4">
-                  <h3 className="text-2xl font-semibold">Your shipping label is ready</h3>
-                  <p className="text-lg text-zinc-600">
-                    {mailer.labelFormat === "pdf"
-                      ? "Print this label and attach it to your sealed mailer, then drop it at any FedEx location."
-                      : "Take your sealed mailer to any FedEx counter. Show them this code and they'll print the label and stick it on for you, so you don't need a printer."}
-                  </p>
-                  {mailer.labelFormat === "qr_png" ? (
-                    <div className="rounded-3xl border-2 border-dashed border-lilac-300 bg-white p-6 text-center">
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={labelUrl!} alt={`FedEx return QR code ${mailer.rmaNumber}`} className="mx-auto aspect-square w-full max-w-64" />
-                      <p className="mt-2 text-sm text-zinc-600">RMA Number: {mailer.rmaNumber}</p>
-                    </div>
-                  ) : null}
-                  <a href={labelUrl!} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center rounded-full bg-lilac-300 text-lg font-semibold">
-                    {mailer.labelFormat === "pdf" ? "Open label to print" : "Show code at the counter"}
-                  </a>
-                  {mailer.labelFormat === "pdf" ? (
-                    <a href={`${labelUrl}?download=1`} className="flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold">
-                      Download
-                    </a>
-                  ) : (
-                    <SaveLabelButton href={labelUrl!} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
-                  )}
-                  <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
-                    <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
-                    <p>
-                      Drop it off within {DROP_OFF_WITHIN_DAYS} days of collecting. Drop boxes can&apos;t print labels, so hand it over at the counter.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </Step>
+            {kit.journey.step === "ship" ? (
+              <PackGate
+                code={kit.code}
+                pack={
+                  <>
+                    <ScrollToHere code={kit.code} />
+                    <BookletRef pages="p.16-18" />
+                    <Rows rows={PACK} />
+                    {kit.mailerKits.length ? (
+                      <p className="text-lg text-zinc-700">
+                        Include your other tubes in the same mailer: {kit.mailerKits.map((k) => `${k.code}${k.petName ? ` (${k.petName})` : ""}`).join(", ")}.
+                      </p>
+                    ) : null}
+                  </>
+                }
+                ship={shipDetails}
+              />
+            ) : (
+              <>
+                <Step n={3} title="Pack the mailer" state={shipState}>
+                  {shipState === "done" ? <p className="text-lg text-zinc-500">Packed</p> : <Locked>Opens after you collect</Locked>}
+                </Step>
+                <Step n={4} title="Ship to the lab" state={shipState}>
+                  {shipState === "todo" ? <Locked>Your FedEx code appears here</Locked> : shipDetails}
+                </Step>
+              </>
+            )}
 
             <Step title="Sample mailed" state={kit.journey.done.includes("results") ? "done" : kit.journey.step === "results" ? "current" : "todo"}>
               <h3 className="text-2xl font-semibold">{kit.status === "completed" ? `${petName}'s results are ready` : `Awaiting ${petName}'s test results`}</h3>
