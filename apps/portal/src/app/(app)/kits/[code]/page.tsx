@@ -1,13 +1,14 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, Check, Lightbulb, TestTube2 } from "lucide-react";
+import { ArrowRight, BookOpen, Check, Lightbulb, Lock, TestTube2 } from "lucide-react";
 import { AppError, getMyKit, getMyLabReport, type JourneyStep } from "@petwealth/api";
 import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
 import { Header, KitImage, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
-import { CollectedButton } from "./collected-button";
+import { CollectedButton, ScrollToHere } from "./collected-button";
+import { SaveLabelButton } from "./save-label-button";
 import { COLLECT, PACK, type InstructionRow } from "./instructions";
 
 export const metadata = { title: "Your kit" };
@@ -45,9 +46,18 @@ function Rows({ rows }: { rows: InstructionRow[] }) {
 }
 
 
+/** A later step that can't start yet, so its controls (like the FedEx code) don't pull attention ahead of the current one. */
+function Locked({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="inline-flex items-center gap-2 rounded-full border border-zinc-200 bg-white px-3.5 py-1.5 text-base text-zinc-500">
+      <Lock className="size-4" aria-hidden /> {children}
+    </p>
+  );
+}
+
 function Step({ n, title, state, children }: { n?: number; title: string; state: "done" | "current" | "todo"; children: React.ReactNode }) {
   return (
-    <li className="relative pb-10 pl-12 last:pb-0">
+    <li className="relative scroll-mt-6 pb-10 pl-12 last:pb-0">
       <span className={cn("absolute left-[15px] top-8 h-full w-1 rounded", state === "done" ? "bg-lime-600/70" : state === "current" ? "bg-amber-500" : "bg-zinc-200")} aria-hidden />
       <span
         className={cn(
@@ -136,6 +146,7 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
             <Step n={3} title="Pack the mailer" state={shipState}>
               {kit.journey.step === "ship" ? (
                 <div className="space-y-4">
+                  <ScrollToHere code={kit.code} />
                   <BookletRef pages="p.16-18" />
                   <Rows rows={PACK} />
                   {kit.mailerKits.length ? (
@@ -144,13 +155,17 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                     </p>
                   ) : null}
                 </div>
+              ) : shipState === "done" ? (
+                <p className="text-lg text-zinc-500">Packed</p>
               ) : (
-                <p className="text-lg text-zinc-500">{shipState === "done" ? "Packed" : "Ready when you are"}</p>
+                <Locked>Opens after you collect</Locked>
               )}
             </Step>
 
             <Step n={4} title="Ship to the lab" state={shipState}>
-              {!mailer || mailer.status === "pending" || mailer.status === "failed" ? (
+              {shipState === "todo" ? (
+                <Locked>Your FedEx code appears here</Locked>
+              ) : !mailer || mailer.status === "pending" || mailer.status === "failed" ? (
                 <p className="text-lg text-zinc-600">We&apos;re preparing your FedEx code. It will appear here shortly.</p>
               ) : state("ship") === "done" ? (
                 <p className="text-lg text-zinc-500">On its way to the lab with FedEx · {mailer.rmaNumber}</p>
@@ -172,9 +187,13 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                   <a href={labelUrl!} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center rounded-full bg-lilac-300 text-lg font-semibold">
                     {mailer.labelFormat === "pdf" ? "Open label to print" : "Show code at the counter"}
                   </a>
-                  <a href={`${labelUrl}?download=1`} className="flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold">
-                    {mailer.labelFormat === "pdf" ? "Download" : "Save to Photos"}
-                  </a>
+                  {mailer.labelFormat === "pdf" ? (
+                    <a href={`${labelUrl}?download=1`} className="flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold">
+                      Download
+                    </a>
+                  ) : (
+                    <SaveLabelButton href={labelUrl!} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
+                  )}
                   <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
                     <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
                     <p>
