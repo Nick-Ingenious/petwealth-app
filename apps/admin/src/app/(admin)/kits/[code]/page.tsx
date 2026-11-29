@@ -6,6 +6,7 @@ import { allowedNextStatuses, parseKitCode, pathogenInfoFor } from "@petwealth/d
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { Timeline } from "@/components/timeline";
+import { CustomerReportFrame } from "@/components/customer-report-frame";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, fullName, kitName, orderRef } from "@/lib/format";
 import { StatusForm } from "./status-form";
@@ -32,6 +33,7 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   });
   // Receiving is done from the scanner page; everything else needs kits.manage.
   const next = can(staff, "kits.manage") ? allowedNextStatuses(kit.status) : [];
+  const released = kit.labResults.some((r) => r.status === "released");
 
   return (
     <>
@@ -59,16 +61,33 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
           <Card>
             <CardHeader
               title="Lab results"
-              description="Each target the lab tested for, newest result first."
-              actions={
-                kit.labResults.some((r) => r.status === "released") ? (
-                  <Link href={`/kits/${kit.code}/results`} className={buttonClasses("secondary", "sm")}>Customer view</Link>
-                ) : null
+              description={
+                released
+                  ? "The customer's report is shown below, exactly as they see it. Results not yet released show here in full."
+                  : "Each target the lab tested for, newest result first."
               }
+              actions={released ? <Link href={`/kits/${kit.code}/results`} className={buttonClasses("secondary", "sm")}>Open full screen</Link> : null}
             />
             <CardBody className="space-y-6 text-sm">
               {kit.labResults.length === 0 ? <p className="text-ink-muted">No results yet.</p> : null}
               {kit.labResults.map((r) => {
+                // Released results are in the customer's report below; list them in one line here.
+                if (released && r.status === "released") {
+                  return (
+                    <div key={r.id} className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs text-ink-subtle">
+                        Released {formatDateTime(r.releasedAt)}
+                        {r.batchId ? (
+                          <>
+                            {" · "}
+                            <Link href={`/lab-results/${r.batchId}`} className="text-brand-700 hover:underline">Lab run</Link>
+                          </>
+                        ) : r.legacyId ? " · from the old app" : ""}
+                      </p>
+                      {r.healthStatus ? <Badge tone={HEALTH[r.healthStatus][0]}>{HEALTH[r.healthStatus][1]}</Badge> : null}
+                    </div>
+                  );
+                }
                 const targets = [...r.targets].sort((a, b) => Number(b.call === "detected") - Number(a.call === "detected"));
                 const detected = targets.filter((t) => t.call === "detected").length;
                 return (
@@ -127,10 +146,6 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
               })}
             </CardBody>
           </Card>
-          <Card>
-            <CardHeader title="Timeline" description="Every status change, who made it, and when." />
-            <CardBody><Timeline events={kit.timeline} /></CardBody>
-          </Card>
         </div>
         <div className="space-y-6">
           {next.length ? (
@@ -176,6 +191,18 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
           </Card>
         </div>
       </div>
+      {released ? (
+        <section className="mt-6">
+          <h2 className="mb-3 text-base font-semibold text-ink">What the customer sees</h2>
+          <div className="overflow-hidden rounded-card border border-line">
+            <CustomerReportFrame src={`/kits/${kit.code}/results?embed=1`} title={`Lab report for ${kit.code}, as the customer sees it`} />
+          </div>
+        </section>
+      ) : null}
+      <Card className="mt-6">
+        <CardHeader title="Timeline" description="Every status change, who made it, and when." />
+        <CardBody><Timeline events={kit.timeline} /></CardBody>
+      </Card>
     </>
   );
 }

@@ -21,7 +21,17 @@ const config: NextConfig = {
   // Lab exports are sent to a server action as text (about 110 KB per plate).
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The kit page embeds the customer's report view; only this admin may frame it.
+      {
+        source: "/kits/:code/results",
+        headers: [
+          { key: "X-Frame-Options", value: "SAMEORIGIN" },
+          { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+        ],
+      },
+    ];
   },
 };
 
