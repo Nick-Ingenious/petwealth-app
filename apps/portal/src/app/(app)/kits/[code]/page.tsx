@@ -93,7 +93,7 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                       Download
                     </a>
                   ) : (
-                    <SaveLabelButton href={labelUrl!} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
+                    <SaveLabelButton href={`${labelUrl}?card=1`} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
                   )}
                   <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
                     <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
