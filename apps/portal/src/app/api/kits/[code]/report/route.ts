@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getMyLabReport } from "@petwealth/api";
 import { getCustomer } from "@/lib/auth";
-import { renderReportPdf } from "@/lib/report-pdf";
+import { renderReportPdf } from "@petwealth/lab-report/pdf";
 
 /** The signed-in customer's released results for one kit, as a downloadable PDF. */
 export async function GET(req: NextRequest, { params }: { params: Promise<{ code: string }> }) {

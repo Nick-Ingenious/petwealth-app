@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Petwealth customer portal (app.petwealth.com) — mobile-first web app.",
+  "description": "Petwealth customer portal (app.petwealth.com) \u2014 mobile-first web app.",
   "scripts": {
     "dev": "next dev --port 3002",
     "build": "next build",
@@ -16,8 +16,8 @@
     "@petwealth/db": "workspace:*",
     "@petwealth/domain": "workspace:*",
     "@petwealth/integrations": "workspace:*",
+    "@petwealth/lab-report": "workspace:*",
     "@petwealth/ui": "workspace:*",
-    "@react-pdf/renderer": "4.9.0",
     "lucide-react": "^1.77.0",
     "next": "^16.4.6",
     "react": "^19.3.1",

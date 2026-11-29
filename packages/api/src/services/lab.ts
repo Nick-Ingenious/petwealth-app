@@ -424,6 +424,19 @@ export interface CustomerLabReport {
 
 /** The newest released result for one of the customer's kits, or null when none is released yet. */
 export async function getMyLabReport(ctx: CustomerContext, rawCode: string): Promise<CustomerLabReport | null> {
+  return buildLabReport(rawCode, ctx.customerId);
+}
+
+/**
+ * The report exactly as the kit's customer sees it in the portal, for support.
+ * Same builder as getMyLabReport, without the customer check.
+ */
+export async function getKitLabReport(ctx: StaffContext, rawCode: string): Promise<CustomerLabReport | null> {
+  requirePermission(ctx, "kits.view");
+  return buildLabReport(rawCode, null);
+}
+
+async function buildLabReport(rawCode: string, customerId: string | null): Promise<CustomerLabReport | null> {
   const code = parseKitCode(rawCode)?.code;
   if (!code) return null;
   const db = getDb();
@@ -432,7 +445,7 @@ export async function getMyLabReport(ctx: CustomerContext, rawCode: string): Pro
     .from(s.labResults)
     .innerJoin(s.kits, eq(s.labResults.kitId, s.kits.id))
     .leftJoin(s.pets, eq(s.kits.petId, s.pets.id))
-    .where(and(eq(s.kits.code, code), eq(s.kits.customerId, ctx.customerId), eq(s.labResults.status, "released")))
+    .where(and(eq(s.kits.code, code), customerId ? eq(s.kits.customerId, customerId) : undefined, eq(s.labResults.status, "released")))
     .orderBy(desc(s.labResults.releasedAt))
     .limit(1);
   if (!row) return null;

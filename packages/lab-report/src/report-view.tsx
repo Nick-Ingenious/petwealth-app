@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
+import NextLink from "next/link";
 import { useState } from "react";
 import {
   ArrowRight,
@@ -44,6 +44,16 @@ import {
   truncName,
   whyWeRan,
 } from "./report-copy";
+
+/** The portal and admin have different route sets, so hrefs are plain strings here. */
+function Link({ href, ...rest }: Omit<React.ComponentProps<typeof NextLink>, "href"> & { href: string }) {
+  return <NextLink href={href as React.ComponentProps<typeof NextLink>["href"]} {...rest} />;
+}
+
+/** Where the report's own links go. The admin points "Activate another kit" at the customer's page. */
+export interface ReportLinks {
+  register: string;
+}
 
 const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
 const fmt = (d: Date | null) => (d ? shortDate.format(new Date(d)) : null);
@@ -275,7 +285,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
     );
   }
 
-  function KitLinks({ report }: { report: CustomerLabReport }) {
+  function KitLinks({ report, links }: { report: CustomerLabReport; links: ReportLinks }) {
     const img = `/kits/${report.species}-${report.panel}.webp`;
     const row = "flex min-h-20 items-center gap-3 rounded-[18px] bg-[#F3ECE3] px-4 py-3";
     return (
@@ -285,7 +295,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
           <span className="flex-1 text-base font-semibold text-[#19242B]">Purchase another kit</span>
           <ChevronRight className="size-5 text-[#8A847B]" aria-hidden />
         </a>
-        <Link href="/register" className={row}>
+        <Link href={links.register} className={row}>
           <Image src={img} alt="" width={1200} height={656} className="h-12 w-auto" />
           <span className="flex-1 text-base font-semibold text-[#19242B]">Activate another kit</span>
           <ChevronRight className="size-5 text-[#8A847B]" aria-hidden />
@@ -373,7 +383,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
 
   // ── Screen ───────────────────────────────────────────────────────────────
 
-  export function ReportView({ report }: { report: CustomerLabReport }) {
+  export function ReportView({ report, links = { register: "/register" } }: { report: CustomerLabReport; links?: ReportLinks }) {
     const [tab, setTab] = useState<"overview" | "care">("overview");
     const pet = report.pet;
     const clean = report.status === "clean";
@@ -543,7 +553,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
                   <div className="space-y-4 lg:hidden">
                     <EmergencySigns panel={report.panel} />
                     <KitJourney report={report} />
-                    <KitLinks report={report} />
+                    <KitLinks report={report} links={links} />
                   </div>
                 </div>
 
@@ -553,7 +563,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
                   <NextTestCard base={report.journey.collectedAt ?? report.releasedAt} />
                   <KitJourney report={report} />
                   <EmergencySigns panel={report.panel} />
-                  <KitLinks report={report} />
+                  <KitLinks report={report} links={links} />
                 </aside>
               </div>
             ) : (

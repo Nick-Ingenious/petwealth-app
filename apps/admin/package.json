@@ -19,6 +19,7 @@
     "@petwealth/db": "workspace:*",
     "@petwealth/domain": "workspace:*",
     "@petwealth/integrations": "workspace:*",
+    "@petwealth/lab-report": "workspace:*",
     "@petwealth/ui": "workspace:*",
     "@scalar/nextjs-api-reference": "^0.12.21",
     "lucide-react": "^1.77.0",
