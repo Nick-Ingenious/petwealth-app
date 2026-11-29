@@ -97,16 +97,29 @@ const QR_KIT_PARAMS = ["kit_id", "kit", "code"];
  */
 export function kitCodeFromQr(raw: string): string {
   const text = raw.trim();
-  let url: URL;
-  try {
-    url = new URL(text);
-  } catch {
-    return text;
-  }
+  // Only links get unpacked; anything else is taken as typed. Parsed by hand
+  // because this package stays free of DOM and Node globals like URL.
+  const link = /^[a-z][a-z0-9+.-]*:\/\/[^/?#]*([^?#]*)(?:\?([^#]*))?/i.exec(text);
+  if (!link) return text;
+  const decode = (v: string) => {
+    try {
+      return decodeURIComponent(v.replace(/\+/g, " "));
+    } catch {
+      return v;
+    }
+  };
+  const params = (link[2] ?? "")
+    .split("&")
+    .filter(Boolean)
+    .map((pair): [string, string] => {
+      const i = pair.indexOf("=");
+      return i < 0 ? [decode(pair), ""] : [decode(pair.slice(0, i)), decode(pair.slice(i + 1))];
+    });
+  const param = (k: string) => params.find(([key]) => key === k)?.[1] || null;
   const candidates = [
-    ...QR_KIT_PARAMS.map((k) => url.searchParams.get(k)),
-    ...[...url.searchParams.values()],
-    ...url.pathname.split("/").map((s) => decodeURIComponent(s)),
+    ...QR_KIT_PARAMS.map(param),
+    ...params.map(([, v]) => v),
+    ...(link[1] ?? "").split("/").map(decode),
   ].filter((v): v is string => Boolean(v));
-  return candidates.find((v) => parseKitCode(v)) ?? QR_KIT_PARAMS.map((k) => url.searchParams.get(k)).find(Boolean) ?? text;
+  return candidates.find((v) => parseKitCode(v)) ?? QR_KIT_PARAMS.map(param).find(Boolean) ?? text;
 }
