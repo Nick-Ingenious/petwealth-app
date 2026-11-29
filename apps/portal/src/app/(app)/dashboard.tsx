@@ -53,7 +53,7 @@ function TestsSlide({ greeting, counts }: { greeting: string; counts: Record<Tes
         <div className="mt-8 rounded-[20px] border border-white/20 px-6 py-5 backdrop-blur-[4px]">
           <p className="mb-6 flex items-center gap-1">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/home/wordmark-plain-white.svg" alt="petwealth" width={82} height={16} className="h-4 w-auto" />
+            <img src="/home/wordmark-plain-white.svg" alt="petwealth" width={118} height={23} className="h-[23px] w-auto" />
             <span className="font-display text-2xl italic tracking-[-0.02em] text-white">tests</span>
           </p>
           <div className="mb-6 space-y-3 text-white">
