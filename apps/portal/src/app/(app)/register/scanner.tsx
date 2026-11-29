@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 
-/** Minimal typing for the Barcode Detection API (Chrome/Android; not yet Safari). */
+/** Minimal typing for the Barcode Detection API (Chrome/Android; not Safari, which falls back to jsQR). */
 interface Detector {
   detect(source: CanvasImageSource): Promise<{ rawValue: string }[]>;
 }
@@ -13,7 +13,31 @@ declare global {
   }
 }
 
-export const canScanInApp = () => typeof window !== "undefined" && "BarcodeDetector" in window && Boolean(navigator.mediaDevices?.getUserMedia);
+/** Any browser with a camera can scan: BarcodeDetector where it exists, jsQR (loaded on demand) everywhere else. */
+export const canScanInApp = () => typeof window !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+
+type Decode = (v: HTMLVideoElement) => Promise<string | null>;
+
+/** Reads one video frame. Prefers the browser's own detector; otherwise draws the frame and decodes it with jsQR. */
+async function makeDecoder(): Promise<Decode> {
+  if (window.BarcodeDetector) {
+    const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
+    return async (v) => (await detector.detect(v).catch(() => []))[0]?.rawValue ?? null;
+  }
+  const { default: jsQR } = await import("jsqr");
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+  return async (v) => {
+    if (!v.videoWidth) return null;
+    // Scale down: phone cameras run at 1080p+, and a ~640px frame decodes far faster and reads a tube label just as well.
+    const scale = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+    canvas.width = Math.round(v.videoWidth * scale);
+    canvas.height = Math.round(v.videoHeight * scale);
+    ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    return jsQR(img.data, img.width, img.height, { inversionAttempts: "dontInvert" })?.data || null;
+  };
+}
 
 /** Pull a kit ID out of whatever the QR contains: a portal URL (?kit=…) or the bare ID. */
 export function kitIdFromQr(raw: string): string {
@@ -29,6 +53,11 @@ export function kitIdFromQr(raw: string): string {
 export function Scanner({ onResult, onClose }: { onResult: (value: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
+  // Latest callback without restarting the camera when the parent re-renders.
+  const resultRef = useRef(onResult);
+  useEffect(() => {
+    resultRef.current = onResult;
+  }, [onResult]);
 
   useEffect(() => {
     let stream: MediaStream | null = null;
@@ -40,11 +69,12 @@ export function Scanner({ onResult, onClose }: { onResult: (value: string) => vo
         if (!video.current) return;
         video.current.srcObject = stream;
         await video.current.play();
-        const detector = new window.BarcodeDetector!({ formats: ["qr_code"] });
+        const decode = await makeDecoder();
         const tick = async () => {
           if (stopped || !video.current) return;
-          const codes = await detector.detect(video.current).catch(() => []);
-          if (codes[0]?.rawValue) return onResult(codes[0].rawValue);
+          const value = await decode(video.current);
+          if (stopped) return;
+          if (value) return resultRef.current(value);
           raf = requestAnimationFrame(tick);
         };
         tick();
@@ -57,7 +87,7 @@ export function Scanner({ onResult, onClose }: { onResult: (value: string) => vo
       cancelAnimationFrame(raf);
       stream?.getTracks().forEach((t) => t.stop());
     };
-  }, [onResult]);
+  }, []);
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-black" role="dialog" aria-label="Scan kit QR code">
