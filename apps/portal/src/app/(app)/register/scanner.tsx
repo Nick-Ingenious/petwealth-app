@@ -39,16 +39,6 @@ async function makeDecoder(): Promise<Decode> {
   };
 }
 
-/** Pull a kit ID out of whatever the QR contains: a portal URL (?kit=…) or the bare ID. */
-export function kitIdFromQr(raw: string): string {
-  try {
-    const u = new URL(raw);
-    return u.searchParams.get("kit") ?? u.searchParams.get("code") ?? u.pathname.split("/").filter(Boolean).pop() ?? raw;
-  } catch {
-    return raw;
-  }
-}
-
 /** Full-screen camera scanner; calls onResult with the first QR value it sees. */
 export function Scanner({ onResult, onClose }: { onResult: (value: string) => void; onClose: () => void }) {
   const video = useRef<HTMLVideoElement>(null);

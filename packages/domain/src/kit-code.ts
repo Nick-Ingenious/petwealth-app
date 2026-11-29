@@ -84,3 +84,29 @@ export function kitCodePrefix(species: Species, panel: Panel): string {
 export function kitQrUrl(code: string, portalBaseUrl: string): string {
   return `${portalBaseUrl.replace(/\/+$/, "")}/activate?kit_id=${encodeURIComponent(code)}`;
 }
+
+/** Query parameters a kit QR may carry the ID in, most specific first. `kit_id` is what every printed tube uses. */
+const QR_KIT_PARAMS = ["kit_id", "kit", "code"];
+
+/**
+ * The kit ID inside whatever a scanned QR code contains: the tube link
+ * (`…/activate?kit_id=CFEC-500-000`, see `kitQrUrl`), a portal register link
+ * (`/register?kit=…`) or a bare ID. Prefers a value shaped like a kit ID, so a
+ * link never yields a path word such as "activate". Falls back to the raw
+ * text so the form can say it isn't a kit ID.
+ */
+export function kitCodeFromQr(raw: string): string {
+  const text = raw.trim();
+  let url: URL;
+  try {
+    url = new URL(text);
+  } catch {
+    return text;
+  }
+  const candidates = [
+    ...QR_KIT_PARAMS.map((k) => url.searchParams.get(k)),
+    ...[...url.searchParams.values()],
+    ...url.pathname.split("/").map((s) => decodeURIComponent(s)),
+  ].filter((v): v is string => Boolean(v));
+  return candidates.find((v) => parseKitCode(v)) ?? QR_KIT_PARAMS.map((k) => url.searchParams.get(k)).find(Boolean) ?? text;
+}

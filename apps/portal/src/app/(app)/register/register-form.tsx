@@ -4,12 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { ArrowRight, Check, Lightbulb, Loader2, Plus, ScanLine, Trash2 } from "lucide-react";
-import { MAX_KITS_PER_MAILER, PANEL_LABEL, SPECIES_LABEL, normalizeKitCode, type Panel, type Species } from "@petwealth/domain";
+import { MAX_KITS_PER_MAILER, PANEL_LABEL, SPECIES_LABEL, kitCodeFromQr, normalizeKitCode, type Panel, type Species } from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
 import { KitImage } from "@/components/brand";
 import { PrimaryButton } from "@/components/fields";
 import { checkKitAction, registerKitsAction } from "./actions";
-import { Scanner, canScanInApp, kitIdFromQr } from "./scanner";
+import { Scanner, canScanInApp } from "./scanner";
 
 interface Pet {
   id: string;
@@ -195,7 +195,7 @@ export function RegisterForm({ pets, initialCodes, newPetId }: { pets: Pet[]; in
           onResult={(value) => {
             const i = scanFor;
             setScanFor(null);
-            check(i, kitIdFromQr(value));
+            check(i, kitCodeFromQr(value));
           }}
         />
       ) : null}
