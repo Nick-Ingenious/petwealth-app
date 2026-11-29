@@ -48,24 +48,28 @@ function TestsSlide({ greeting, counts }: { greeting: string; counts: Record<Tes
       <div className="absolute inset-0" style={{ background: "linear-gradient(140deg, #0E2A30 5%, rgba(14,70,85,0.76) 47.5%)" }} aria-hidden />
       <div className="relative px-5 pt-[104px] lg:max-w-xl lg:px-10 lg:pb-12 lg:pt-[104px]">
         <h1 className="font-display text-[28px] leading-[34px] text-white lg:text-[40px] lg:leading-[46px]">{greeting}</h1>
-        <p className="mt-2 text-[17px] text-white/85">Let&apos;s check in on your pets&apos; health.</p>
-        <div className="mt-8 space-y-3.5 rounded-2xl border border-white/15 bg-white/[0.07] px-[18px] py-6 backdrop-blur-sm">
-          <p className="flex items-center gap-1.5">
-            <Image src="/home/wordmark-white.png" alt="petwealth" width={125} height={20} className="h-5 w-auto" />
+        <p className="mt-2 text-[21px] font-medium leading-[1.5] tracking-[-0.03em] text-white/85">Let&apos;s check in on your pets&apos; health.</p>
+        {/* Matches the old app's card: plain wordmark (no heart) + "tests", then the counts in Sofia Pro. */}
+        <div className="mt-8 rounded-[20px] border border-white/20 px-6 py-5 backdrop-blur-[4px]">
+          <p className="mb-6 flex items-center gap-1">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/home/wordmark-plain-white.svg" alt="petwealth" width={82} height={16} className="h-4 w-auto" />
             <span className="font-display text-2xl italic tracking-[-0.02em] text-white">tests</span>
           </p>
-          {(
-            [
-              [counts.registered, "Registered tests"],
-              [counts.processing, "Tests processing"],
-              [counts.completed, "Test results ready"],
-            ] as const
-          ).map(([n, label]) => (
-            <p key={label} className="flex items-baseline gap-2.5 text-white">
-              <span className="font-display text-2xl tabular-nums">{n}</span>
-              <span className="text-[15px] font-medium text-white/85">{label}</span>
-            </p>
-          ))}
+          <div className="mb-6 space-y-3 text-white">
+            {(
+              [
+                [counts.registered, "Registered tests", "font-semibold", "text-[25px] font-semibold"],
+                [counts.processing, "Tests processing", "font-medium", "text-[25px] font-semibold"],
+                [counts.completed, "Test results ready", "font-normal", "text-[24px] font-bold"],
+              ] as const
+            ).map(([n, label, labelWeight, numberStyle]) => (
+              <p key={label} className="flex items-center gap-2 leading-[1.35]">
+                <span className={`${numberStyle} tabular-nums`}>{n}</span>
+                <span className={`text-[18px] ${labelWeight}`}>{label}</span>
+              </p>
+            ))}
+          </div>
           <Link href="/register" className="inline-flex h-11 items-center gap-2 rounded-full border border-white/30 bg-white/10 px-5 text-sm font-semibold text-white">
             Register New Kit
           </Link>
@@ -328,11 +332,10 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
                             </span>
                             <span className="mt-1 block truncate text-[13px] text-[#4A5565]">{[r.date, r.kitName].filter(Boolean).join(" • ")}</span>
                           </span>
-                          {r.hasResults ? (
-                            <span className="grid size-8 shrink-0 place-items-center rounded-[14px] bg-[#F6F1EA]" aria-hidden>
-                              <ArrowUpRight className="size-4 text-[#19242B]" strokeWidth={3} />
-                            </span>
-                          ) : null}
+                          {/* Every card opens something (the report, or the kit's steps), so every card shows the arrow, styled as in the old app. */}
+                          <span className="grid size-11 shrink-0 place-items-center rounded-full border-[1.5px] border-[#EDE7DE] bg-[#FFFDFA]" aria-hidden>
+                            <ArrowUpRight className="size-6 text-[#19242B]" strokeWidth={2.5} />
+                          </span>
                         </Link>
                       </li>
                     ))}

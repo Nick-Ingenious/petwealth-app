@@ -14,7 +14,47 @@
   font-display: swap;
 }
 
+/* Sofia Pro: the customer app's text face, carried over from the old app so it reads the same.
+   Weights follow the old app's mapping, one step lighter than the file names:
+   400 Light, 500 Regular, 600 Medium, 700 SemiBold, 800 Bold. */
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-400.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-500.otf") format("opentype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-600.otf") format("opentype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-700.otf") format("opentype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Sofia Pro";
+  src: url("/fonts/SofiaPro-800.otf") format("opentype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+}
+
 @theme {
+  --font-sans: "Sofia Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-display: "Creolia", Georgia, serif;
   --color-canvas: #f8f6f2;
   --color-ink: #1b2330;
