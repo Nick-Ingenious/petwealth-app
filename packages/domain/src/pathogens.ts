@@ -4,6 +4,7 @@
  * table (migrations v111 to v146). Needs a brand and science copy pass.
  * Generated once; edit by hand from here on.
  */
+import type { Panel } from "./catalog";
 import type { LabPanelCode } from "./lab-results";
 
 export interface PathogenInfo {
@@ -1135,14 +1136,75 @@ const BY_NAME = new Map<string, PathogenInfo[]>();
 for (const p of PATHOGENS) BY_NAME.set(baseName(p.labCode), [...(BY_NAME.get(baseName(p.labCode)) ?? []), p]);
 
 /**
+ * Result codes from the old app's lab system ("CANINE_DISTEMPER_VIRUS") for the
+ * catalog entry they mean. Distemper is on both the gut and respiratory panels.
+ */
+const OLD_APP_CODES: Record<string, string | Partial<Record<Panel, string>>> = {
+  CANINE_ADENOVIRUS_2: "Adenovirus Type 2_CRP",
+  CANINE_DISTEMPER_VIRUS: { fecal: "Canine distemper virus (CDV)_CGI", respiratory: "Canine distemper_CRP" },
+  CANINE_HERPESVIRUS: "Canine Herpesvirus 1_CRP",
+  CANINE_PANINFLUENZA: "Paninfluenza_CRP",
+  CANINE_RESP_CORONAVIRUS: "Coronavirus_CRP",
+  CECOV: "Canine enteric coronavirus (CECov)_CGI",
+  CPV_2: "Canine parvovirus 2 (CPV-2)_CGI",
+  CRYPTOSPORIDIUM_SPP: "Cryptosporidium spp._CGI",
+  C_DIFFICILE_AB: "Clostridium difficile toxin A/B gene_CGI",
+  C_PERFRINGENS_CPA: "Clostridium perfringens (CPA)_CGI",
+  C_PERFRINGENS_CPE: "Clostridium perfringens enterotoxin (CPE)_CGI",
+  GIARDIA_SPP: "Giardia spp._CGI",
+  H3N8_CANINE_INFLUENZA: "Canine Influenza (H3N8)_CRP",
+  H5N1_CANINE_INFLUENZA: "Influenza (H5N1)_CRP",
+  SALMONELLA_SPP: "Salmonella spp._CGI",
+  BORDETELLA_BRONCHISEPTICA_FELINE: "Bordetella bronchiseptica_FRP",
+  CAMPYLOBACTER_COLI_FELINE: "Campylobacter coli_FGI",
+  CAMPYLOBACTER_JEJUNI_FELINE: "Campylobacter jejuni_FGI",
+  CHLAMYDIA_FELIS: "Chlamydophila felis_FRP",
+  CRYPTOSPORIDIUM_SPP_FELINE: "Cryptosporidium spp._FGI",
+  C_PERFRINGENS_CPA_FELINE: "Clostridium perfringens alpha toxin (CPA)_FGI",
+  C_PERFRINGENS_CPE_FELINE: "Clostridium perfringens (CPE)_FGI",
+  FELINE_CALICIVIRUS: "Feline calicivirus (FCV)_FRP",
+  FELINE_CORONAVIRUS: "Feline coronavirus (FeCoV)_FGI",
+  FELINE_HERPESVIRUS: "Feline Herpesvirus 1 (FHV-1)_FRP",
+  FELINE_PANLEUKOPENIA: "Feline panleukopenia virus_FGI",
+  GIARDIA_SPP_FELINE: "Giardia spp._FGI",
+  INFLUENZA_A_FELINE: "Influenza A_FRP",
+  SALMONELLA_SPP_FELINE: "Salmonella spp._FGI",
+  TOXOPLASMA_GONDII_FELINE: "Toxoplasma gondii_FGI",
+};
+
+/** Old-app codes with no catalog entry, by the name to show. */
+const OLD_APP_NAMES: Record<string, string> = {
+  INFLUENZA_A_CANINE: "Influenza A",
+};
+
+/**
+ * A readable name for a target the catalog doesn't know: the old app's name if we
+ * have one, otherwise the code with underscores as spaces ("SOME_NEW_MARKER" →
+ * "Some new marker"), never the raw code.
+ */
+export function readableTargetName(nameOrCode: string): string {
+  const key = nameOrCode.trim();
+  if (OLD_APP_NAMES[key.toUpperCase()]) return OLD_APP_NAMES[key.toUpperCase()]!;
+  if (!key.includes("_")) return key;
+  const words = key.replace(/_(CANINE|FELINE)$/i, "").split("_").filter(Boolean);
+  const text = words.map((w) => (/\d/.test(w) ? w : w.toLowerCase())).join(" ");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+/**
  * Catalog entry for a result's target, for showing it: the exact lab code, or else the
  * pathogen's name without the panel suffix (results imported from the old app store
  * "Giardia spp." rather than "Giardia spp._CGI"), preferring the dog or cat entry.
  * Upload parsing keeps using the exact pathogenInfo.
  */
-export function pathogenInfoFor(labCode: string, species?: "dog" | "cat" | null): PathogenInfo | null {
+export function pathogenInfoFor(labCode: string, species?: "dog" | "cat" | null, panel?: Panel | null): PathogenInfo | null {
   const exact = pathogenInfo(labCode);
   if (exact) return exact;
+  const old = OLD_APP_CODES[labCode.trim().toUpperCase()];
+  if (old) {
+    const code = typeof old === "string" ? old : ((panel && old[panel]) ?? Object.values(old)[0]);
+    if (code) return pathogenInfo(code);
+  }
   // Old-app wording: a trailing " gene", or strains listed in brackets ("Influenza A (H1N1, H3N2)").
   const base = baseName(labCode);
   const matches = [base, base.replace(/ gene$/, ""), base.replace(/ \([^)]*\)$/, "")].map((k) => BY_NAME.get(k)).find((m) => m?.length);
