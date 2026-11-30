@@ -35,7 +35,8 @@ describe("returnLabelReadyEmail", () => {
     expect(e.html).toContain("Hi Test, this code sends Biscuit&#39;s Fecal and Oral tests back to our lab in one mailer.");
     expect(e.html).toContain('href="https://app.petwealth.com/kits/CFEC-903-101"');
     expect(e.text).toContain("RMA Number: PWR0100000");
-    expect(e.text).toContain("within 6 days of collecting");
+    expect(e.text).toContain("within 6 days of collection at a staffed FedEx location that supports QR code scanning");
+    expect(e.text).toContain("FedEx drop boxes cannot print shipping labels.");
   });
 
   it("attaches a printable label when FedEx gave a PDF", () => {

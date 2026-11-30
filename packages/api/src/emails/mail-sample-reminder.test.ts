@@ -35,7 +35,8 @@ describe("mailSampleReminderEmail", () => {
     expect(e.html).toContain('href="https://app.petwealth.com/kits/CFEC-903-101"');
     expect(e.attachments).toEqual([{ filename: "fedex-code-PWR0100000.png", contentBase64: "QR", contentType: "image/png", contentId: "fedex-code" }]);
     expect(e.text).toContain("Already dropped it off?");
-    expect(e.text).toContain("within 6 days of collecting");
+    expect(e.text).toContain("within 6 days of collection at a staffed FedEx location that supports QR code scanning");
+    expect(e.text).toContain("FedEx drop boxes cannot print shipping labels.");
   });
 
   it("words the second reminder differently, and handles printed labels", () => {
