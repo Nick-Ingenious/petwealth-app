@@ -163,6 +163,10 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
     await expect(switchMyMailerToPrintedLabel(otherCtx, res.shipmentId, { carrier: new TestCarrier() })).rejects.toMatchObject({ status: 404 });
 
     const ctx = { kind: "customer", customerId: customer.id, email: customer.email } as never;
+    // Off until FedEx approves our production labels.
+    delete process.env.PRINTABLE_LABELS_ENABLED;
+    await expect(switchMyMailerToPrintedLabel(ctx, res.shipmentId, { carrier: new TestCarrier() })).rejects.toMatchObject({ status: 409 });
+    process.env.PRINTABLE_LABELS_ENABLED = "true";
     expect(await switchMyMailerToPrintedLabel(ctx, res.shipmentId, { carrier: new TestCarrier() })).toEqual({ status: "label_created" });
     const after = await getDb().query.shipments.findFirst({ where: eq(s.shipments.id, res.shipmentId), with: { label: true } });
     expect(after).toMatchObject({ labelFormat: "pdf", rmaNumber: before!.rmaNumber });
@@ -172,6 +176,7 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
 
     await getDb().update(s.shipments).set({ status: "in_transit" }).where(eq(s.shipments.id, res.shipmentId));
     await expect(switchMyMailerToPrintedLabel(ctx, res.shipmentId, { carrier: new TestCarrier() })).rejects.toMatchObject({ status: 409 });
+    delete process.env.PRINTABLE_LABELS_ENABLED;
   });
 
   it("takes a fresh RMA when the old system already used the number", async () => {

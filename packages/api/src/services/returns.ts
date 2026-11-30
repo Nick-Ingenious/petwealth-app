@@ -25,7 +25,7 @@ import { likePattern, offsetOf, toPage } from "../pagination";
 import { getCarrier, CarrierError, RmaInUseError, type Carrier, type TrackingUpdate } from "@petwealth/integrations/carrier";
 import type { EmailSender } from "@petwealth/integrations/email";
 import { recordEvent, type AuditActor } from "../audit";
-import { importedShipmentsActive, labAddress } from "../config";
+import { importedShipmentsActive, labAddress, printableLabelsEnabled } from "../config";
 import { actorFields, customerActor, requirePermission, type CustomerContext, type StaffContext } from "../context";
 import { conflict, invalid, notFound } from "../errors";
 import { changeKitStatus } from "./kits";
@@ -265,6 +265,7 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
     with: { kits: true, customer: { with: { addresses: { orderBy: [desc(s.addresses.isDefault), desc(s.addresses.createdAt)] } } } },
   });
   if (!shipment) throw notFound("Mailer");
+  if (!printableLabelsEnabled()) throw conflict("Printable labels aren't available yet. Show your QR code at a staffed FedEx location.");
   if (shipment.status !== "label_created") throw conflict("This mailer is already on its way, so its label can't change.");
   if (shipment.labelFormat === "pdf") return { status: "label_created" as const };
   const customer = shipment.customer!;
@@ -274,6 +275,7 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
   const carrier = opts.carrier ?? getCarrier();
   let result;
   try {
+    const to = labAddress();
     result = await carrier.createPrintedReturnShipment({
       rmaNumber: shipment.rmaNumber!,
       from: {
@@ -286,7 +288,7 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
         postalCode: address.postalCode,
         country: address.country,
       },
-      to: labAddress(),
+      to,
       customerEmail: customer.email,
       kitCount: shipment.kits.length,
       weightLbs: 1,

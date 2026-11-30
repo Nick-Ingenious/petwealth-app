@@ -18,8 +18,24 @@ export function labAddress(env: Record<string, string | undefined> = process.env
     postalCode: env.LAB_SHIP_TO_POSTAL_CODE ?? "",
     country: env.LAB_SHIP_TO_COUNTRY ?? "US",
   };
-  if (a.line1 && a.city && a.postalCode && a.phone) return a;
+  if (labAddressConfigured(env)) return a;
+  // A printed label to a made-up address would send real samples nowhere.
+  if (env.VERCEL_ENV === "production") throw new Error("The lab's address isn't set (LAB_SHIP_TO_LINE1, LAB_SHIP_TO_CITY, LAB_SHIP_TO_POSTAL_CODE, LAB_SHIP_TO_PHONE).");
   return { ...a, phone: "5555550100", line1: "100 Example Lab Way", city: "Austin", region: "TX", postalCode: "78701" };
+}
+
+export function labAddressConfigured(env: Record<string, string | undefined> = process.env): boolean {
+  return Boolean(env.LAB_SHIP_TO_LINE1?.trim() && env.LAB_SHIP_TO_CITY?.trim() && env.LAB_SHIP_TO_POSTAL_CODE?.trim() && env.LAB_SHIP_TO_PHONE?.trim());
+}
+
+/**
+ * "Get a printable shipping label" on the kit page. Off until FedEx approves
+ * our production Ship API labels (label validation) and the lab's address is
+ * set; then set PRINTABLE_LABELS_ENABLED=true. Previews and local dev can turn
+ * it on to try it against the FedEx sandbox.
+ */
+export function printableLabelsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.PRINTABLE_LABELS_ENABLED?.trim().toLowerCase() === "true";
 }
 
 /**

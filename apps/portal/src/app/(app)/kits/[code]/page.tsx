@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, Lightbulb, TestTube2, TriangleAlert } from "lucide-react";
-import { AppError, getMyKit, getMyLabReport, type JourneyStep } from "@petwealth/api";
+import { AppError, getMyKit, getMyLabReport, printableLabelsEnabled, type JourneyStep } from "@petwealth/api";
 import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
 import { Header, KitImage, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
@@ -114,7 +114,7 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                   ) : (
                     <SaveLabelButton href={`${labelUrl}?card=1`} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
                   )}
-                  {mailer.labelFormat === "qr_png" ? <PrintableLabelButton code={kit.code} mailerId={mailer.id} /> : null}
+                  {mailer.labelFormat === "qr_png" && printableLabelsEnabled() ? <PrintableLabelButton code={kit.code} mailerId={mailer.id} /> : null}
                   <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
                     <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
                     <p>
