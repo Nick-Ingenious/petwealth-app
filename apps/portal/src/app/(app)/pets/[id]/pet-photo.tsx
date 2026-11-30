@@ -21,8 +21,9 @@ async function resize(file: File): Promise<string> {
 
 /**
  * 90px pet avatar at the top of the pet form. Shows, in order: the photo the
- * customer chose, the AI breed picture, or the pet's initial. On an existing
- * pet (`petId`), tapping it uploads a photo; "Remove custom photo (Use AI
+ * customer chose, the AI breed picture, or the pet's initial. Tapping it picks
+ * a photo: on an existing pet (`petId`) it uploads right away; on a new pet it
+ * is held (`onNewPhoto`) and saved with the pet. "Remove custom photo (Use AI
  * Avatar)" goes back to the breed picture.
  */
 export function PetPhoto({
@@ -35,6 +36,7 @@ export function PetPhoto({
   breedFailed,
   onCustomChange,
   onBreedUrl,
+  onNewPhoto,
 }: {
   petId?: string;
   name: string;
@@ -45,20 +47,28 @@ export function PetPhoto({
   breedFailed: boolean;
   onCustomChange: (url: string | null) => void;
   onBreedUrl: (url: string | null) => void;
+  /** New pet only: the resized photo (a data URL) to save with the pet. */
+  onNewPhoto?: (dataUrl: string | null) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [working, setWorking] = useState<"photo" | "breed" | null>(null);
   const [, start] = useTransition();
   const url = customUrl ?? breedUrl;
-  const busy = working !== null || breedPending;
+  const busy = working !== null || (breedPending && !customUrl);
 
   function choose(file: File | undefined) {
-    if (!file || !petId) return;
+    if (!file) return;
     setError(null);
     setWorking("photo");
     start(async () => {
       try {
+        if (!petId) {
+          const dataUrl = await resize(file);
+          onCustomChange(dataUrl);
+          onNewPhoto?.(dataUrl);
+          return;
+        }
         const res = await setPetPhotoAction(petId, await resize(file));
         if (res.ok) onCustomChange(res.data.photoUrl);
         else setError(res.error);
@@ -71,7 +81,11 @@ export function PetPhoto({
   }
 
   function switchToAiAvatar() {
-    if (!petId) return;
+    if (!petId) {
+      onCustomChange(null);
+      onNewPhoto?.(null);
+      return;
+    }
     setError(null);
     setWorking("breed");
     start(async () => {
@@ -92,7 +106,7 @@ export function PetPhoto({
       ) : (
         (name.trim()[0] ?? "").toUpperCase()
       )}
-      {petId ? (
+      {petId || onNewPhoto ? (
         <span className="absolute -bottom-0.5 -right-0.5 grid size-7 place-items-center rounded-full bg-white text-ink shadow">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Plus className="size-4" aria-hidden />}
         </span>
@@ -110,11 +124,11 @@ export function PetPhoto({
 
   return (
     <div className="flex flex-col items-center gap-2">
-      {petId ? (
+      {petId || onNewPhoto ? (
         <button
           type="button"
           onClick={() => input.current?.click()}
-          disabled={busy}
+          disabled={working !== null}
           aria-label={customUrl ? `Change ${name}'s photo` : `Add a photo of ${name}`}
           className={circle}
         >
@@ -125,11 +139,19 @@ export function PetPhoto({
           {avatar}
         </div>
       )}
-      {petId ? <input ref={input} type="file" accept="image/*" className="sr-only" onChange={(e) => choose(e.target.files?.[0])} /> : null}
+      {petId || onNewPhoto ? <input ref={input} type="file" accept="image/*" className="sr-only" onChange={(e) => choose(e.target.files?.[0])} /> : null}
       <p aria-live="polite" className="text-sm text-zinc-500">
-        {working === "photo" ? "Adding photo" : working === "breed" || breedPending ? "Adding breed image" : breedFailed && !url ? "Breed image unavailable." : ""}
+        {working === "photo"
+          ? "Adding photo"
+          : working === "breed" || (breedPending && !customUrl)
+            ? "Adding breed image"
+            : breedFailed && !url
+              ? "Breed image unavailable."
+              : !petId && onNewPhoto && !customUrl
+                ? "Tap to add a photo"
+                : ""}
       </p>
-      {customUrl && !busy ? (
+      {customUrl && working === null ? (
         <button type="button" className="text-sm text-[#5B3FA8] underline" onClick={switchToAiAvatar}>
           Remove custom photo (Use AI Avatar)
         </button>

@@ -1,17 +1,18 @@
 import { ImageIcon } from "lucide-react";
-import { can, listBreedAvatars } from "@petwealth/api";
+import { can, countMissingBreedAvatars, listBreedAvatars } from "@petwealth/api";
 import { SPECIES_LABEL } from "@petwealth/domain";
 import { Card, EmptyState, PageHeader } from "@petwealth/ui";
 import { SearchBox, Segmented } from "@/components/list-controls";
 import { requireStaff } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
+import { DrawMissingButton } from "./draw-missing-button";
 import { RedrawButton } from "./redraw-button";
 
 export const metadata = { title: "Breed Pictures" };
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-/** Redrawing a picture takes 10 to 20 seconds. */
-export const maxDuration = 60;
+/** Redrawing takes 10 to 20 seconds; a batch of missing pictures (12, six at a time) up to about a minute. */
+export const maxDuration = 120;
 
 export default async function BreedPicturesPage({ searchParams }: PageProps<"/breed-pictures">) {
   const staff = await requireStaff("pets.view");
@@ -19,6 +20,7 @@ export default async function BreedPicturesPage({ searchParams }: PageProps<"/br
   const items = await listBreedAvatars(staff, sp);
   const canManage = can(staff, "pets.manage");
   const inUse = items.reduce((n, i) => n + i.petCount, 0);
+  const missing = canManage ? await countMissingBreedAvatars(staff) : 0;
 
   return (
     <>
@@ -30,6 +32,11 @@ export default async function BreedPicturesPage({ searchParams }: PageProps<"/br
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <SearchBox placeholder="Search breed…" />
         <Segmented name="species" options={[{ value: "dog", label: "Dogs" }, { value: "cat", label: "Cats" }]} />
+        {canManage ? (
+          <div className="ml-auto">
+            <DrawMissingButton missing={missing} />
+          </div>
+        ) : null}
       </div>
       {items.length === 0 ? (
         <Card>

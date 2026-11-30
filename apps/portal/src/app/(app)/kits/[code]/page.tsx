@@ -11,6 +11,7 @@ import { CollectedButton, ScrollToHere } from "./collected-button";
 import { PackGate } from "./pack-gate";
 import { Locked, Step, type StepState } from "./steps";
 import { SaveLabelButton } from "./save-label-button";
+import { PrintableLabelButton } from "./printable-label-button";
 import { COLLECT, PACK, type InstructionRow } from "./instructions";
 
 export const metadata = { title: "Your kit" };
@@ -113,10 +114,14 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                   ) : (
                     <SaveLabelButton href={`${labelUrl}?card=1`} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
                   )}
+                  {mailer.labelFormat === "qr_png" ? <PrintableLabelButton code={kit.code} mailerId={mailer.id} /> : null}
                   <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
                     <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
                     <p>
-                      Drop it off within {DROP_OFF_WITHIN_DAYS} days of collecting. Drop boxes can&apos;t print labels, so hand it over at the counter.
+                      Drop it off within {DROP_OFF_WITHIN_DAYS} days of collecting.{" "}
+                      {mailer.labelFormat === "pdf"
+                        ? "With the label taped on, any FedEx location or drop box will take it."
+                        : "Drop boxes can't print labels, so hand it over at the counter."}
                     </p>
                   </div>
                 </div>

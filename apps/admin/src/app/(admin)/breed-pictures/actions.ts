@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { redrawBreedAvatar } from "@petwealth/api";
+import { drawMissingBreedAvatars, redrawBreedAvatar } from "@petwealth/api";
 import { BreedAvatarError } from "@petwealth/integrations/ai";
 import { runAction, type ActionResult } from "@/lib/action";
 
@@ -20,4 +20,11 @@ export async function redrawBreedAvatarAction(id: string): Promise<ActionResult<
   if (result.data.failed) return { ok: false, error: "The picture couldn't be drawn. Try again in a minute." };
   revalidatePath("/breed-pictures");
   return { ok: true, data: { pets: result.data.pets } };
+}
+
+/** One batch of pictures for breeds nobody has picked yet. The button calls this until none are left. */
+export async function drawMissingBreedAvatarsAction(): Promise<ActionResult<{ drawn: number; failed: string[]; remaining: number }>> {
+  const result = await runAction((staff) => drawMissingBreedAvatars(staff, { limit: 12, concurrency: 6 }));
+  if (result.ok && result.data.drawn) revalidatePath("/breed-pictures");
+  return result;
 }
