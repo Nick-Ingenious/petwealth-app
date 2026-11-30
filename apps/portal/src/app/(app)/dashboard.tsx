@@ -264,7 +264,7 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
         {/* Sheet */}
         <div className="lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
           <main className="relative -mt-[25px] space-y-3.5 rounded-t-[18px] bg-[#FBF8F4] px-3.5 pb-12 pt-3 lg:mt-0 lg:px-0 lg:pt-0">
-            <div role="tablist" aria-label="Tests" className="flex h-12 gap-1 overflow-x-auto rounded-full bg-[#EFE9E1] p-1 [scrollbar-width:none] lg:max-w-xl [&::-webkit-scrollbar]:hidden">
+            <div role="tablist" aria-label="Tests" className="flex h-12 gap-1 overflow-x-auto rounded-full bg-[#EFE9E1] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {TABS.map((t) => {
                 const active = tab === t.key;
                 return (
@@ -290,7 +290,7 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
 
             {rows.length ? (
               <>
-                <label className="flex h-[50px] items-center gap-2.5 rounded-[14px] border border-[#D1D3D5] bg-white px-3.5 focus-within:border-2 focus-within:border-[#19242B] lg:max-w-xl">
+                <label className="flex h-[50px] items-center gap-2.5 rounded-[14px] border border-[#D1D3D5] bg-white px-3.5 focus-within:border-2 focus-within:border-[#19242B]">
                   <Search className="size-4 text-[#6F6A64]" aria-hidden />
                   <input
                     value={query}
