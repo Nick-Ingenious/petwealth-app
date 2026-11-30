@@ -26,6 +26,8 @@ export interface ReturnShipmentRequest {
   customerEmail: string;
   kitCount: number;
   weightLbs: number;
+  /** Printed in the label's REF field, e.g. the kit codes in the mailer. Defaults to the RMA number. */
+  reference?: string;
 }
 
 export type LabelFormat = "qr_png" | "pdf";

@@ -262,7 +262,7 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
   const db = getDb();
   const shipment = await db.query.shipments.findFirst({
     where: and(eq(s.shipments.id, shipmentId), eq(s.shipments.customerId, ctx.customerId)),
-    with: { kits: true, customer: { with: { addresses: { orderBy: [desc(s.addresses.isDefault), desc(s.addresses.createdAt)] } } } },
+    with: { kits: { with: { kit: { columns: { code: true } } } }, customer: { with: { addresses: { orderBy: [desc(s.addresses.isDefault), desc(s.addresses.createdAt)] } } } },
   });
   if (!shipment) throw notFound("Mailer");
   if (!printableLabelsEnabled()) throw conflict("Printable labels aren't available yet. Show your QR code at a staffed FedEx location.");
@@ -292,6 +292,7 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
       customerEmail: customer.email,
       kitCount: shipment.kits.length,
       weightLbs: 1,
+      reference: shipment.kits.map((k) => k.kit.code).filter(Boolean).join(" "),
     });
   } catch (e) {
     console.error("[returns] printable label failed", e);

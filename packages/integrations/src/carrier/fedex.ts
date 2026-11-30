@@ -273,7 +273,11 @@ export class FedExCarrier implements Carrier {
         requestedPackageLineItems: [
           {
             weight: { units: "LB", value: req.weightLbs },
-            customerReferences: [{ customerReferenceType: "CUSTOMER_REFERENCE", value: req.rmaNumber }],
+            // Like the FedEx Returns labels: REF = the kits, RMA = our RMA number (printed with its own barcode).
+            customerReferences: [
+              { customerReferenceType: "CUSTOMER_REFERENCE", value: (req.reference || req.rmaNumber).slice(0, 40) },
+              { customerReferenceType: "RMA_ASSOCIATION", value: req.rmaNumber },
+            ],
           },
         ],
       },
