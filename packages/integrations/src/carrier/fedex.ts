@@ -16,7 +16,7 @@
  * test account can't ship Ground, so previews use FEDEX_RETURN_SERVICE_TYPE=FEDEX_2_DAY.
  */
 import QRCode from "qrcode";
-import { CarrierError, type Address, type Carrier, type CreatedShipment, type ReturnShipmentRequest, type TrackStatus, type TrackingUpdate } from "./types";
+import { CarrierError, RmaInUseError, type Address, type Carrier, type CreatedShipment, type ReturnShipmentRequest, type TrackStatus, type TrackingUpdate } from "./types";
 
 export interface FedExReturnsConfig {
   /** FedEx Returns retailer id (FEDEX_RETAILER_ID). */
@@ -211,10 +211,7 @@ export class FedExCarrier implements Carrier {
       // FedEx created it) — reuse it — or someone else's, e.g. the old system.
       rma = await this.findRma(req.rmaNumber, ret);
       if (!rma || normEmail(rma.customer?.contact?.emailAddress) !== email) {
-        throw new CarrierError(
-          `RMA ${req.rmaNumber} is already used in FedEx Returns by a different return (probably the old system). Shipment numbering must start above the old system's highest RMA.`,
-          false,
-        );
+        throw new RmaInUseError(req.rmaNumber);
       }
     }
 

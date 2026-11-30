@@ -24,7 +24,7 @@ export interface TestRow {
 const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
 const STORE_URL = "https://petwealth.com";
 const EXPLORE_URL = "https://petwealth.com/collections/all";
-const SUPPORT_EMAIL = "support@petwealth.com";
+import { SUPPORT_EMAIL } from "@/lib/support";
 
 const CHIP: Record<TestRow["group"], { label: string; className: string }> = {
   registered: { label: "Registered", className: "bg-[#F1F5F9] text-[#334155]" },

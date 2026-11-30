@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, Lightbulb, TestTube2 } from "lucide-react";
+import { ArrowRight, BookOpen, Lightbulb, TestTube2, TriangleAlert } from "lucide-react";
 import { AppError, getMyKit, getMyLabReport, type JourneyStep } from "@petwealth/api";
 import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
 import { Header, KitImage, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
+import { SUPPORT_EMAIL } from "@/lib/support";
 import { CollectedButton, ScrollToHere } from "./collected-button";
 import { PackGate } from "./pack-gate";
 import { Locked, Step, type StepState } from "./steps";
@@ -66,7 +67,24 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
 
   // Step 4 once it can start: the FedEx code (or why it isn't ready yet).
   const shipDetails =
-    !mailer || mailer.status === "pending" || mailer.status === "failed" ? (
+    mailer?.status === "failed" ? (
+                <div role="alert" className="flex gap-3 rounded-3xl border border-red-200 bg-red-50 p-5 text-lg text-zinc-800">
+                  <TriangleAlert className="mt-1 size-6 shrink-0 text-red-600" aria-hidden />
+                  <div>
+                    <p className="font-semibold">We couldn&apos;t create your FedEx code</p>
+                    <p className="mt-1 text-zinc-700">
+                      Something went wrong on our side. Email{" "}
+                      <a
+                        href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`FedEx code for kit ${kit.code}`)}`}
+                        className="font-semibold underline underline-offset-2"
+                      >
+                        {SUPPORT_EMAIL}
+                      </a>{" "}
+                      with your kit ID (<span className="whitespace-nowrap">{kit.code}</span>) and we&apos;ll get it sorted. Keep your sealed mailer until then.
+                    </p>
+                  </div>
+                </div>
+              ) : !mailer || mailer.status === "pending" ? (
                 <p className="text-lg text-zinc-600">We&apos;re preparing your FedEx code. It will appear here shortly.</p>
               ) : state("ship") === "done" ? (
                 <p className="text-lg text-zinc-500">On its way to the lab with FedEx · {mailer.rmaNumber}</p>
