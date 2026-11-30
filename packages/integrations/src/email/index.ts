@@ -27,8 +27,18 @@ export function getEmailSender(env: Record<string, string | undefined> = process
   if (provider !== "RESEND" && provider !== "TEST") throw new Error(`Unknown EMAIL_PROVIDER "${env.EMAIL_PROVIDER}". Use RESEND.`);
   if (provider === "RESEND" && apiKey) {
     if (production && !from) throw new Error("EMAIL_FROM is not set (e.g. Petwealth <hello@petwealth.com>).");
-    return new ResendEmailSender({ apiKey, from: from || "Petwealth <onboarding@resend.dev>", replyTo });
+    return new ResendEmailSender({ apiKey, from: withSenderName(from || "onboarding@resend.dev"), replyTo });
   }
   if (production) throw new Error("Email is not configured (EMAIL_PROVIDER=RESEND, RESEND_API_KEY, EMAIL_FROM).");
   return new TestEmailSender(true);
+}
+
+/**
+ * Inboxes show the part before @ ("hello") when the from address has no name, so a
+ * bare address gets "Petwealth" in front: "hello@petwealth.com" → "Petwealth <hello@petwealth.com>".
+ * A from that already names the sender is left as it is.
+ */
+export function withSenderName(from: string, name = "Petwealth"): string {
+  const value = from.trim();
+  return value.includes("<") ? value : `${name} <${value}>`;
 }
