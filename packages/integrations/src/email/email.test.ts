@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { EmailError, ResendEmailSender, TestEmailSender, getEmailSender } from "./index";
+import { EmailError, ResendEmailSender, TestEmailSender, getEmailSender, withSenderName } from "./index";
 
 const msg = { to: "pat@example.com", subject: "Hi", html: "<p>Hi</p>", text: "Hi", idempotencyKey: "notification-1" };
 
@@ -57,5 +57,13 @@ describe("TestEmailSender", () => {
     const t = new TestEmailSender();
     await t.send(msg);
     expect(t.sent).toHaveLength(1);
+  });
+});
+
+describe("withSenderName", () => {
+  it("shows Petwealth as the sender, not the part before @", () => {
+    expect(withSenderName("hello@petwealth.com")).toBe("Petwealth <hello@petwealth.com>");
+    expect(withSenderName(" hello@petwealth.com ")).toBe("Petwealth <hello@petwealth.com>");
+    expect(withSenderName("Petwealth Team <hello@petwealth.com>")).toBe("Petwealth Team <hello@petwealth.com>");
   });
 });
