@@ -26,7 +26,7 @@ import { getCarrier, CarrierError, RmaInUseError, type Carrier, type TrackingUpd
 import type { EmailSender } from "@petwealth/integrations/email";
 import { recordEvent, type AuditActor } from "../audit";
 import { importedShipmentsActive, labAddress } from "../config";
-import { actorFields, requirePermission, type StaffContext } from "../context";
+import { actorFields, customerActor, requirePermission, type CustomerContext, type StaffContext } from "../context";
 import { conflict, invalid, notFound } from "../errors";
 import { changeKitStatus } from "./kits";
 import { deliverQueuedEmails } from "./notifications";
@@ -252,6 +252,67 @@ export async function createReturnLabel(
   }
   return { status: "label_created" };
 }
+
+/**
+ * Customer: swap the counter QR code for a printable PDF label, for drop-off
+ * points that can't scan QR codes. The printed label is a new FedEx shipment,
+ * so the mailer takes its tracking number from here on. Only before it ships.
+ */
+export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmentId: string, opts: ReturnOptions = {}) {
+  const db = getDb();
+  const shipment = await db.query.shipments.findFirst({
+    where: and(eq(s.shipments.id, shipmentId), eq(s.shipments.customerId, ctx.customerId)),
+    with: { kits: true, customer: { with: { addresses: { orderBy: [desc(s.addresses.isDefault), desc(s.addresses.createdAt)] } } } },
+  });
+  if (!shipment) throw notFound("Mailer");
+  if (shipment.status !== "label_created") throw conflict("This mailer is already on its way, so its label can't change.");
+  if (shipment.labelFormat === "pdf") return { status: "label_created" as const };
+  const customer = shipment.customer!;
+  const address = customer.addresses[0];
+  if (!address) throw invalid("Add a shipping address first. FedEx prints it on the label.");
+
+  const carrier = opts.carrier ?? getCarrier();
+  let result;
+  try {
+    result = await carrier.createPrintedReturnShipment({
+      rmaNumber: shipment.rmaNumber!,
+      from: {
+        name: [customer.firstName, customer.lastName].filter(Boolean).join(" ") || customer.email,
+        phone: customer.phone ?? "",
+        line1: address.line1,
+        line2: address.line2,
+        city: address.city,
+        region: address.region,
+        postalCode: address.postalCode,
+        country: address.country,
+      },
+      to: labAddress(),
+      customerEmail: customer.email,
+      kitCount: shipment.kits.length,
+      weightLbs: 1,
+    });
+  } catch (e) {
+    console.error("[returns] printable label failed", e);
+    throw invalid(`We couldn't create a printable label. Email ${SUPPORT_EMAIL} with your kit ID and we'll send one.`);
+  }
+  await db.transaction(async (tx) => {
+    await tx.update(s.shipments).set({ trackingNumber: result.trackingNumber, labelFormat: "pdf" }).where(eq(s.shipments.id, shipmentId));
+    await tx
+      .insert(s.shipmentLabels)
+      .values({ shipmentId, mimeType: result.label.mimeType, contentBase64: result.label.contentBase64 })
+      .onConflictDoUpdate({ target: s.shipmentLabels.shipmentId, set: { mimeType: result.label.mimeType, contentBase64: result.label.contentBase64 } });
+    await recordEvent(tx, {
+      entityType: "shipment",
+      entityId: shipmentId,
+      type: "shipment.switched_to_printed_label",
+      ...customerActor(ctx),
+      payload: { previousTrackingNumber: shipment.trackingNumber, trackingNumber: result.trackingNumber },
+    });
+  });
+  return { status: "label_created" as const };
+}
+
+const SUPPORT_EMAIL = "support@petwealth.com";
 
 const MAX_RMA_ATTEMPTS = 3;
 

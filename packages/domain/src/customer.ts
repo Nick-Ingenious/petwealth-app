@@ -38,10 +38,15 @@ export type Onboarding = z.infer<typeof onboardingSchema>;
 export const petCreateSchema = z.object({
   name: name("Name"),
   species: z.enum(SPECIES, "Choose dog or cat"),
-  dateOfBirth: z.iso
-    .date("Enter a birthday")
-    .refine((d) => new Date(`${d}T00:00:00Z`).getTime() <= Date.now(), "Birthday can't be in the future")
-    .refine((d) => new Date(`${d}T00:00:00Z`).getFullYear() >= 1990, "Check the birthday year"),
+  /** "unknown" (rescues, rehomed pets) is saved as no birthday; a blank field still asks for one. */
+  dateOfBirth: z.preprocess(
+    (v) => (v === "unknown" ? null : v),
+    z.iso
+      .date("Enter a birthday, or tick Unknown")
+      .refine((d) => new Date(`${d}T00:00:00Z`).getTime() <= Date.now(), "Birthday can't be in the future")
+      .refine((d) => new Date(`${d}T00:00:00Z`).getFullYear() >= 1990, "Check the birthday year")
+      .nullable(),
+  ),
   weightLbs: z.coerce.number("Enter a weight").positive("Enter a weight").max(300, "Check the weight"),
   breed: z.string().trim().min(1, "Choose a breed").max(120),
   sex: z.enum(PET_SEXES, "Choose male or female"),

@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState, useRef, useState } from "react";
 import { BREEDS, type Species } from "@petwealth/domain";
+import { cn } from "@petwealth/ui";
 import { BreedPicker } from "@/components/breed-picker";
 import { Choice, LilacButton, TextField, fieldClass } from "@/components/fields";
 import type { ActionResult } from "@/lib/action";
@@ -62,6 +63,10 @@ export function PetForm({
   const [breedUrl, setBreedUrl] = useState(photo && !photo.custom ? photo.photoUrl : null);
   const [breedPending, setBreedPending] = useState(false);
   const [breedFailed, setBreedFailed] = useState(false);
+  /** Add Pet only: the photo the customer picked, saved with the pet. */
+  const [newPhoto, setNewPhoto] = useState<string | null>(null);
+  // Editing a pet saved without a birthday starts ticked.
+  const [dobUnknown, setDobUnknown] = useState(Boolean(initial) && !initial?.dateOfBirth);
   const latest = useRef(0);
 
   /** Draw (or fetch) the breed picture; only the most recent choice wins. */
@@ -117,7 +122,9 @@ export function PetForm({
         breedFailed={breedFailed}
         onCustomChange={setCustomUrl}
         onBreedUrl={setBreedUrl}
+        onNewPhoto={photo ? undefined : setNewPhoto}
       />
+      {newPhoto ? <input type="hidden" name="photo" value={newPhoto} /> : null}
       <input type="hidden" name="returnTo" value={returnTo} />
       {lockedSpecies ? <input type="hidden" name="species" value={lockedSpecies} /> : null}
       <TextField
@@ -130,20 +137,27 @@ export function PetForm({
         defaultValue={initial?.name}
         maxLength={80}
       />
-      <label className="block">
-        <span className="mb-1 block text-sm text-zinc-500">Birthday*</span>
-        <input
-          type="date"
-          name="dateOfBirth"
-          required
-          max={today}
-          defaultValue={initial?.dateOfBirth ?? undefined}
-          className={fieldClass}
-        />
-        {err("dateOfBirth") ? (
-          <span className="mt-1 block text-sm text-red-600">{err("dateOfBirth")}</span>
-        ) : null}
-      </label>
+      <div>
+        <label className="block">
+          <span className="mb-1 block text-sm text-zinc-500">Birthday*</span>
+          <input
+            type="date"
+            name="dateOfBirth"
+            required={!dobUnknown}
+            disabled={dobUnknown}
+            max={today}
+            defaultValue={initial?.dateOfBirth ?? undefined}
+            className={cn(fieldClass, dobUnknown && "opacity-50")}
+          />
+        </label>
+        {/* A disabled field isn't submitted, so "unknown" goes in its place. */}
+        {dobUnknown ? <input type="hidden" name="dateOfBirth" value="unknown" /> : null}
+        <label className="mt-2 flex items-center gap-2 text-base text-zinc-700">
+          <input type="checkbox" checked={dobUnknown} onChange={(e) => setDobUnknown(e.target.checked)} className="size-5 accent-ink" />
+          Unknown (rescue or rehomed)
+        </label>
+        {err("dateOfBirth") ? <span className="mt-1 block text-sm text-red-600">{err("dateOfBirth")}</span> : null}
+      </div>
       <TextField
         showLabel={Boolean(initial)}
         name="weightLbs"

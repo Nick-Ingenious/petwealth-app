@@ -28,6 +28,9 @@ describe("add pet", () => {
   });
   it("rejects future birthdays and missing answers", () => {
     expect(petCreateSchema.safeParse({ ...base, dateOfBirth: "2999-01-01" }).success).toBe(false);
+    // Rescues: "unknown" saves no birthday, but a blank field still asks.
+    expect(petCreateSchema.parse({ ...base, dateOfBirth: "unknown" }).dateOfBirth).toBeNull();
+    expect(petCreateSchema.safeParse({ ...base, dateOfBirth: "" }).success).toBe(false);
     expect(petCreateSchema.safeParse({ ...base, spayedNeutered: undefined }).success).toBe(false);
     expect(petCreateSchema.safeParse({ ...base, weightLbs: "0" }).success).toBe(false);
   });

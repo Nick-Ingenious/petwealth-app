@@ -51,6 +51,8 @@ export interface TrackingUpdate {
 export interface Carrier {
   readonly name: "fedex" | "test";
   createReturnShipment(req: ReturnShipmentRequest): Promise<CreatedShipment>;
+  /** A printable PDF return label, for drop-off points that can't scan a QR code. */
+  createPrintedReturnShipment(req: ReturnShipmentRequest): Promise<CreatedShipment>;
   track(trackingNumbers: string[]): Promise<TrackingUpdate[]>;
 }
 

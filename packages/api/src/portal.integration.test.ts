@@ -6,7 +6,7 @@ import type { StaffContext } from "./context";
 import { freshKitCode } from "./test-kit-codes";
 import { and, eq, getDb, inArray, schema as s } from "@petwealth/db";
 import { BreedAvatarError, type BreedAvatarGenerator } from "@petwealth/integrations/ai";
-import { ensurePetBreedAvatar, getBreedAvatarImage, listBreedAvatars, redrawBreedAvatar } from "./services/breed-avatars";
+import { countMissingBreedAvatars, drawMissingBreedAvatars, ensurePetBreedAvatar, getBreedAvatarImage, listBreedAvatars, redrawBreedAvatar } from "./services/breed-avatars";
 import { TestCarrier } from "@petwealth/integrations/carrier";
 import {
   checkKitCode,
@@ -246,6 +246,33 @@ describe.skipIf(!run)("customer portal (db)", () => {
     expect((await listBreedAvatars(viewer, { q: "Whippet" })).find((x) => x.id === listed.id)).toMatchObject({ redrawn: true, petCount: 1 });
     const [event] = await db.select().from(s.events).where(and(eq(s.events.entityId, listed.id), eq(s.events.type, "breed_avatar.redrawn")));
     expect(event?.payload).toMatchObject({ breed: "Whippet", pets: 1 });
+  });
+
+  it("draws every missing breed picture ahead of time, and gives waiting pets theirs", async () => {
+    const db = getDb();
+    await db.delete(s.breedAvatars).where(and(eq(s.breedAvatars.species, "dog"), eq(s.breedAvatars.breed, "Akita")));
+    const admin: StaffContext = {
+      kind: "staff",
+      staffId: "00000000-0000-0000-0000-000000000000",
+      email: "test@petwealth.com",
+      name: "Test",
+      role: "super_admin",
+      permissions: new Set(ALL_PERMISSIONS) as StaffContext["permissions"],
+      via: "admin_ui",
+    };
+    const generate: BreedAvatarGenerator = async () => ({ mimeType: "image/jpeg", base64: Buffer.from("pic").toString("base64"), model: "test/fake" });
+    const { ctx } = await onboarded();
+    const akita = await createPet(ctx, { ...felix, species: "dog", breed: "Akita", name: "Kuma" });
+    expect(akita.photoUrl).toBeNull();
+
+    const missing = await countMissingBreedAvatars(admin);
+    expect(missing).toBeGreaterThan(0);
+    const first = await drawMissingBreedAvatars(admin, { generate, limit: 2 });
+    expect(first).toMatchObject({ drawn: Math.min(2, missing), failed: [] });
+    const rest = await drawMissingBreedAvatars(admin, { generate, limit: 1000 });
+    expect(rest.remaining).toBe(0);
+    expect(await countMissingBreedAvatars(admin)).toBe(0);
+    expect((await getMyPet(ctx, akita.id)).photoUrl).toMatch(/^\/api\/breed-avatars\//);
   });
 
   it("deletes an account: personal details and pets go, kits, results, orders and addresses stay", async () => {

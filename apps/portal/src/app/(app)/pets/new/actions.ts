@@ -2,7 +2,7 @@
 
 import { after } from "next/server";
 import { redirect } from "next/navigation";
-import { createPet, ensurePetBreedAvatar, previewBreedAvatar } from "@petwealth/api";
+import { createPet, ensurePetBreedAvatar, previewBreedAvatar, setMyPetPhoto } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 /** Only allow returning to our own register/home pages after adding a pet. */
@@ -15,8 +15,9 @@ function safeReturn(raw: FormDataEntryValue | null, petId: string): string {
 }
 
 export async function addPetAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
-  const result = await runAction((ctx) =>
-    createPet(ctx, {
+  const photo = form.get("photo");
+  const result = await runAction(async (ctx) => {
+    const pet = await createPet(ctx, {
       name: form.get("name"),
       species: form.get("species"),
       dateOfBirth: form.get("dateOfBirth"),
@@ -24,11 +25,20 @@ export async function addPetAction(_prev: ActionResult | null, form: FormData): 
       breed: form.get("breed"),
       sex: form.get("sex"),
       spayedNeutered: form.get("spayedNeutered"),
-    }),
-  );
+    });
+    if (typeof photo !== "string" || !photo) return { ...pet, hasPhoto: false };
+    // The pet is saved either way; a photo that won't upload can be added from the pet's page.
+    try {
+      await setMyPetPhoto(ctx, pet.id, photo);
+      return { ...pet, hasPhoto: true };
+    } catch (e) {
+      console.warn(`[pets] photo for new pet ${pet.id} not saved: ${e instanceof Error ? e.message : String(e)}`);
+      return { ...pet, hasPhoto: false };
+    }
+  });
   if (!result.ok) return result;
   // Usually the form already drew the breed picture; if not, draw it after the response.
-  if (!result.data.photoUrl) after(() => ensurePetBreedAvatar(result.data.id));
+  if (!result.data.hasPhoto && !result.data.photoUrl) after(() => ensurePetBreedAvatar(result.data.id));
   redirect(safeReturn(form.get("returnTo"), result.data.id) as never);
 }
 

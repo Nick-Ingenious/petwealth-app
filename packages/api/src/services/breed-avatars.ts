@@ -152,6 +152,54 @@ export async function redrawBreedAvatar(ctx: StaffContext, id: string, opts: Bre
   });
 }
 
+/** Breeds in the picker that have no picture yet, so the first customer to pick one waits for it to be drawn. */
+async function missingBreeds(): Promise<{ species: Species; breed: string }[]> {
+  const have = await getDb().select({ species: s.breedAvatars.species, breed: s.breedAvatars.breed }).from(s.breedAvatars);
+  const drawn = new Set(have.map((r) => `${r.species}|${r.breed}`));
+  return SPECIES.flatMap((species) => BREEDS[species].filter((breed) => canHaveBreedAvatar(species, breed) && !drawn.has(`${species}|${breed}`)).map((breed) => ({ species, breed })));
+}
+
+export async function countMissingBreedAvatars(ctx: StaffContext): Promise<number> {
+  requirePermission(ctx, "pets.view");
+  return (await missingBreeds()).length;
+}
+
+/**
+ * Draw pictures for breeds nobody has picked yet, a batch at a time (about
+ * $0.04 each), so customers never wait for one in the pet form. Pets already
+ * saved with that breed and no photo get the picture too.
+ */
+export async function drawMissingBreedAvatars(ctx: StaffContext, opts: BreedAvatarOptions & { limit?: number; concurrency?: number } = {}) {
+  requirePermission(ctx, "pets.manage");
+  const missing = await missingBreeds();
+  const batch = missing.slice(0, opts.limit ?? 12);
+  const failed: string[] = [];
+  let drawn = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < batch.length) {
+      const { species, breed } = batch[next++]!;
+      try {
+        const url = await ensureBreedAvatar(species, breed, opts);
+        if (url) {
+          await getDb()
+            .update(s.pets)
+            .set({ photoUrl: url })
+            .where(and(eq(s.pets.species, species), eq(s.pets.breed, breed), sql`${s.pets.photoUrl} is null`));
+          const row = await findBreedAvatar(species, breed);
+          if (row) await recordEvent(getDb(), { entityType: "breed_avatar", entityId: row.id, type: "breed_avatar.drawn", ...actorFields(ctx), payload: { species, breed, via: "backfill" } });
+          drawn++;
+        }
+      } catch (e) {
+        console.warn(`[breed-avatar] backfill ${species}/${breed}: ${e instanceof Error ? e.message : String(e)}`);
+        failed.push(`${species}/${breed}`);
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(opts.concurrency ?? 6, batch.length) }, worker));
+  return { drawn, failed, remaining: missing.length - drawn };
+}
+
 /** Picture bytes for staff (any picture, by id). */
 export async function getBreedAvatarImageForStaff(ctx: StaffContext, id: string) {
   requirePermission(ctx, "pets.view");

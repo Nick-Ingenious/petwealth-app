@@ -169,6 +169,11 @@ export class FedExCarrier implements Carrier {
     return this.cfg.returns ? this.createQrReturn(req, this.cfg.returns) : this.createPrintedReturn(req);
   }
 
+  /** Always a printed PDF label (Ship API), even when QR returns are set up. */
+  async createPrintedReturnShipment(req: ReturnShipmentRequest): Promise<CreatedShipment> {
+    return this.createPrintedReturn(req);
+  }
+
   // ── Label-less QR returns (FedEx Returns API) ────────────────────────────
 
   private async createQrReturn(req: ReturnShipmentRequest, ret: FedExReturnsConfig): Promise<CreatedShipment> {
