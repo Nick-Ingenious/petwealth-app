@@ -6,6 +6,9 @@ const lab = { LAB_SHIP_TO_LINE1: "1 Lab Rd", LAB_SHIP_TO_CITY: "Plano", LAB_SHIP
 describe("labAddress", () => {
   it("uses the configured lab address", () => {
     expect(labAddress({ ...lab, VERCEL_ENV: "production" })).toMatchObject({ line1: "1 Lab Rd", city: "Plano", postalCode: "75001" });
+    // No made-up company line under the lab's name.
+    expect(labAddress({ ...lab, VERCEL_ENV: "production" }).company).toBeNull();
+    expect(labAddress({ ...lab, LAB_SHIP_TO_COMPANY: "Acme", VERCEL_ENV: "production" }).company).toBe("Acme");
   });
   it("never puts a placeholder address on a production label", () => {
     expect(() => labAddress({ VERCEL_ENV: "production" })).toThrow(/lab's address isn't set/);
