@@ -38,8 +38,8 @@ export function mailSampleReminderEmail(d: MailSampleReminderData): { subject: s
     "Collect the sample as shown in your booklet.",
     "Seal the specimen bag inside the white bubble mailer.",
     pdf
-      ? `Print the attached label, tape it to the mailer and drop it at any FedEx location within ${DROP_OFF_WITHIN_DAYS} days of collecting.`
-      : `Show this code at a FedEx counter within ${DROP_OFF_WITHIN_DAYS} days of collecting. They print the label for you, so no printer needed.`,
+      ? `Print the attached label and attach it to the mailer. Drop off your sample within ${DROP_OFF_WITHIN_DAYS} days of collection. With your printed label attached, any FedEx location or drop box will accept it.`
+      : `Drop off your sample within ${DROP_OFF_WITHIN_DAYS} days of collection at a staffed FedEx location that supports QR code scanning, and show this code. They print the label for you, so no printer needed. FedEx drop boxes cannot print shipping labels.`,
   ];
   const alreadySent = "Already dropped it off? Thank you. FedEx can take a day to scan it in, so you can ignore this email.";
   const results = "Results appear in your Petwealth dashboard, usually within 24 to 48 hours of the lab receiving your kit.";

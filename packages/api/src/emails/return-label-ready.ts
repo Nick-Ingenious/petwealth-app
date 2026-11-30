@@ -43,8 +43,8 @@ export function returnLabelReadyEmail(d: ReturnLabelReadyData): { subject: strin
   const subject = pdf ? "Your FedEx return label is ready" : "Your FedEx code is ready";
   const intro = `${hi} this ${pdf ? "label" : "code"} sends ${what} back to our lab in one mailer.`;
   const dropOff = pdf
-    ? `Drop it off at any FedEx location within ${DROP_OFF_WITHIN_DAYS} days of collecting.`
-    : `Take it to a FedEx counter within ${DROP_OFF_WITHIN_DAYS} days of collecting and show this code. They print the label and stick it on, so you don't need a printer. Drop boxes can't print labels.`;
+    ? `Drop off your sample within ${DROP_OFF_WITHIN_DAYS} days of collection. With your printed label attached, any FedEx location or drop box will accept it.`
+    : `Drop off your sample within ${DROP_OFF_WITHIN_DAYS} days of collection at a staffed FedEx location that supports QR code scanning, and show this code. They print the label and attach it for you, so you don't need a printer. FedEx drop boxes cannot print shipping labels. If your FedEx location cannot scan QR codes, you can switch to a printable label on your kit page in the Petwealth app.`;
   const steps = [
     "Collect the sample as shown in your booklet.",
     "Seal the specimen bag inside the white bubble mailer.",
