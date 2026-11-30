@@ -91,10 +91,10 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                 <p className="text-lg text-zinc-500">On its way to the lab with FedEx · {mailer.rmaNumber}</p>
               ) : (
                 <div className="space-y-4">
-                  <h3 className="text-2xl font-semibold">Your shipping label is ready</h3>
+                  <h3 className="text-2xl font-semibold">{mailer.labelFormat === "pdf" ? "Your return shipping label is ready!" : "Your shipping label is ready"}</h3>
                   <p className="text-lg text-zinc-600">
                     {mailer.labelFormat === "pdf"
-                      ? "Print this label and attach it to your sealed mailer, then drop it at any FedEx location."
+                      ? "Print your prepaid return shipping label, securely attach it to your sealed mailer, and drop it off at a FedEx location."
                       : "Take your sealed mailer to any FedEx counter. Show them this code and they'll print the label and stick it on for you, so you don't need a printer."}
                   </p>
                   {mailer.labelFormat === "qr_png" ? (
@@ -105,11 +105,11 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                     </div>
                   ) : null}
                   <a href={labelUrl!} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center rounded-full bg-lilac-300 text-lg font-semibold">
-                    {mailer.labelFormat === "pdf" ? "Open label to print" : "Show code at the counter"}
+                    {mailer.labelFormat === "pdf" ? "Print Shipping Label" : "Show code at the counter"}
                   </a>
                   {mailer.labelFormat === "pdf" ? (
                     <a href={`${labelUrl}?download=1`} className="flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold">
-                      Download
+                      Download Shipping Label
                     </a>
                   ) : (
                     <SaveLabelButton href={`${labelUrl}?card=1`} fileName={`Petwealth-FedEx-${mailer.rmaNumber}.png`} />
@@ -117,12 +117,20 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                   {mailer.labelFormat === "qr_png" && printableLabelsEnabled() ? <PrintableLabelButton code={kit.code} mailerId={mailer.id} /> : null}
                   <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
                     <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
-                    <p>
-                      Drop off your sample within {DROP_OFF_WITHIN_DAYS} days of collection.{" "}
-                      {mailer.labelFormat === "pdf"
-                        ? "With your printed label attached, any FedEx location or drop box will accept it."
-                        : "If using a QR code, visit a staffed FedEx location that supports QR code scanning. FedEx drop boxes cannot print shipping labels."}
-                    </p>
+                    {mailer.labelFormat === "pdf" ? (
+                      <div>
+                        <p className="font-semibold text-zinc-800">Helpful tip</p>
+                        <p className="mt-1">
+                          For optimal sample quality, ship your sample within {DROP_OFF_WITHIN_DAYS} days of collection. Once your printed label is attached, you can
+                          drop off your package at an eligible FedEx location or drop box.
+                        </p>
+                      </div>
+                    ) : (
+                      <p>
+                        Drop off your sample within {DROP_OFF_WITHIN_DAYS} days of collection. If using a QR code, visit a staffed FedEx location that supports QR
+                        code scanning. FedEx drop boxes cannot print shipping labels.
+                      </p>
+                    )}
                   </div>
                 </div>
               );
