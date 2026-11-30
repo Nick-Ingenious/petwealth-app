@@ -3,7 +3,7 @@
  * an approved summary is shown to the customer. Every draft and edit is a new
  * version in `ai_reports`, so the history is kept.
  */
-import { pathogenInfoFor } from "@petwealth/domain";
+import { pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { and, desc, eq, getDb, inArray, schema as s, sql } from "@petwealth/db";
 import { LabSummaryError, labSummarySchema, writeLabSummary, type LabSummary, type LabSummaryInput } from "@petwealth/integrations/ai";
 import { recordEvent } from "../audit";
@@ -87,8 +87,8 @@ export async function draftAiReport(ctx: StaffContext, resultId: string, opts: {
     ageText: ageText(row.pet?.dateOfBirth ?? null),
     panel: row.kit.panel,
     pathogens: row.result.targets.map((t) => {
-      const info = pathogenInfoFor(t.labCode, row.kit.species);
-      return { name: info?.name ?? t.name, detected: t.call === "detected", cq: t.cq, whatIsIt: info?.whatIsIt ?? null, whyItMatters: info?.whyItMatters ?? null };
+      const info = pathogenInfoFor(t.labCode, row.kit.species, row.kit.panel);
+      return { name: info?.name ?? readableTargetName(t.name), detected: t.call === "detected", cq: t.cq, whatIsIt: info?.whatIsIt ?? null, whyItMatters: info?.whyItMatters ?? null };
     }),
   };
   let out;

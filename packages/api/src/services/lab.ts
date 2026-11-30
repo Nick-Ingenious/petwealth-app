@@ -12,6 +12,7 @@ import {
   parseKitCode,
   parseLabRun,
   pathogenInfoFor,
+  readableTargetName,
   type KitStatus,
   type SampleGroup,
 } from "@petwealth/domain";
@@ -459,9 +460,9 @@ async function buildLabReport(rawCode: string, customerId: string | null): Promi
   const at = (status: string) => history.find((h) => h.to === status)?.at ?? null;
 
   const items = row.result.targets.map((t): CustomerPathogenResult => {
-    const info = pathogenInfoFor(t.labCode, row.kit.species);
+    const info = pathogenInfoFor(t.labCode, row.kit.species, row.kit.panel);
     return {
-      name: info?.name ?? t.name,
+      name: info?.name ?? readableTargetName(t.name),
       commonName: info?.commonName && info.commonName !== info.name ? info.commonName : null,
       tagName: info?.tagName && info.tagName !== info.name ? info.tagName : null,
       detected: t.call === "detected",

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { AppError, can, getKit } from "@petwealth/api";
-import { allowedNextStatuses, parseKitCode, pathogenInfoFor } from "@petwealth/domain";
+import { allowedNextStatuses, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { Timeline } from "@/components/timeline";
@@ -19,7 +19,6 @@ const RESULT_STATUS = {
   discarded: ["neutral", "Replaced"],
 } as const;
 /** "PORPHYROMONAS_GINGIVALIS" → "Porphyromonas gingivalis" for targets not in the catalog. */
-const readableTarget = (name: string) => (/^[A-Z0-9_]+$/.test(name) ? (name.charAt(0) + name.slice(1).toLowerCase()).replace(/_/g, " ") : name);
 const fmtCq = (cq: number | null) => (cq === null ? "Undetermined" : cq.toFixed(2));
 const HEALTH = { clean: ["success", "Clean"], needs_attention: ["warning", "Needs attention"], critical: ["danger", "Critical"] } as const;
 
@@ -124,11 +123,11 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                         </thead>
                         <tbody>
                           {targets.map((t) => {
-                            const info = pathogenInfoFor(t.labCode, kit.species);
+                            const info = pathogenInfoFor(t.labCode, kit.species, kit.panel);
                             return (
                               <tr key={t.labCode} className="border-b border-line/60 last:border-0">
                                 <td className="py-1.5 pr-3">
-                                  {info?.name ?? readableTarget(t.name)}
+                                  {info?.name ?? readableTargetName(t.name)}
                                   {info?.commonName && info.commonName !== info.name ? <span className="text-xs text-ink-muted"> · {info.commonName}</span> : null}
                                 </td>
                                 <td className="py-1.5 pr-3 text-right tabular-nums text-ink-muted">{fmtCq(t.cq)}</td>
