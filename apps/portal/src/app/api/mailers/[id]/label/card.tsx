@@ -11,7 +11,7 @@ import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL, type Panel } from "@petwealth/domain
 
 const C = { slate: "#19242B", teal: "#0E4655", stone: "#F8F2EA", muted: "#5E6A72", line: "#E4DED5", sun: "#FDF8EC" };
 const W = 1080;
-const BASE_H = 1920;
+const BASE_H = 1970; // fits the three-line drop-off tip
 const ROW_H = 66; // one kit line
 const ROW_STEP = ROW_H + 2; // plus its divider
 const ROWS_IN_BASE = 1; // kits that fit before the card grows
