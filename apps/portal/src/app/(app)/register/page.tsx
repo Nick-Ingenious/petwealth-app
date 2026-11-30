@@ -18,7 +18,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
   const pets = await listMyPets(ctx);
   return (
     <Screen>
-      <Header showCode={false} />
+      <Header />
       <p className="mt-6 text-lg text-zinc-500">Step 2 of 2</p>
       <h1 className="mt-3 text-5xl font-light leading-tight tracking-tight">
         Activate your <strong className="font-bold">Health Test Kits</strong>

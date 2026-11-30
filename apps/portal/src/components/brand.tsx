@@ -1,6 +1,5 @@
 import Image from "next/image";
 import Link from "next/link";
-import { QrCode } from "lucide-react";
 import { PANEL_LABEL, type Panel, type Species } from "@petwealth/domain";
 
 /** The Petwealth logo lockup (icon + wordmark) from the brand files. Never retype it in a font. */
@@ -71,18 +70,13 @@ export function HeroDog() {
   );
 }
 
-/** App header: wordmark + the "Code" shortcut to register kits. */
-export function Header({ showCode = true }: { showCode?: boolean }) {
+/** App header: the wordmark, linking home. */
+export function Header() {
   return (
     <header className="flex items-center justify-between py-5">
       <Link href="/" aria-label="Petwealth home">
         <Wordmark />
       </Link>
-      {showCode ? (
-        <Link href="/register" className="flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white">
-          <QrCode className="size-4" aria-hidden /> Code
-        </Link>
-      ) : null}
     </header>
   );
 }

@@ -20,7 +20,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
   const profile = await getProfile(ctx);
   return (
     <Screen>
-      <Header showCode={false} />
+      <Header />
       <p className="mt-6 text-lg text-zinc-500">Step 1 of 2</p>
       <h1 className="mt-3 text-4xl font-light leading-tight tracking-tight">
         Set up your <strong className="font-bold">account</strong>
