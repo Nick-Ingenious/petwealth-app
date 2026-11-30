@@ -118,10 +118,10 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                   <div className="flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
                     <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
                     <p>
-                      Drop it off within {DROP_OFF_WITHIN_DAYS} days of collecting.{" "}
+                      Drop off your sample within {DROP_OFF_WITHIN_DAYS} days of collection.{" "}
                       {mailer.labelFormat === "pdf"
-                        ? "With the label taped on, any FedEx location or drop box will take it."
-                        : "Drop boxes can't print labels, so hand it over at the counter."}
+                        ? "With your printed label attached, any FedEx location or drop box will accept it."
+                        : "If using a QR code, visit a staffed FedEx location that supports QR code scanning. FedEx drop boxes cannot print shipping labels."}
                     </p>
                   </div>
                 </div>

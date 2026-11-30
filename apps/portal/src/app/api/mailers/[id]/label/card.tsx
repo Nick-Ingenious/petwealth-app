@@ -76,7 +76,8 @@ export async function renderLabelCard({ qrPng, rmaNumber, kits }: { qrPng: Buffe
         ) : null}
 
         <div style={{ display: "flex", flexShrink: 0, marginTop: 40, background: C.sun, borderRadius: 32, padding: "32px 40px", fontSize: 32, lineHeight: 1.4 }}>
-          Drop it off within {DROP_OFF_WITHIN_DAYS} days of collecting. Drop boxes can&apos;t print labels, so hand it over at the counter.
+          Drop off your sample within {DROP_OFF_WITHIN_DAYS} days of collection. Visit a staffed FedEx location that supports QR code scanning. FedEx drop
+          boxes cannot print shipping labels.
         </div>
 
         <div style={{ display: "flex", marginTop: "auto", paddingTop: 40, justifyContent: "center", fontFamily: "Creolia", fontSize: 40, color: C.teal }}>Love, backed by science.</div>

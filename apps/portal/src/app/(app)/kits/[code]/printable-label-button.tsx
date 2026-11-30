@@ -14,14 +14,20 @@ export function PrintableLabelButton({ code, mailerId }: { code: string; mailerI
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="rounded-3xl border border-zinc-200 bg-white p-5">
-      <p className="text-lg font-semibold">Drop-off point can&apos;t scan QR codes?</p>
-      <p className="mt-1 text-base text-zinc-600">Print a FedEx label at home and tape it to your mailer. Once you switch, use the printed label, not the QR code.</p>
+      <p className="text-lg font-semibold">Prefer to print your shipping label?</p>
+      <p className="mt-1 text-base text-zinc-600">
+        If your FedEx location cannot scan QR codes, you can print your prepaid shipping label at home and attach it directly to your protective bubble
+        mailer. A separate FedEx envelope is not required.
+      </p>
+      <p className="mt-2 text-base text-zinc-600">
+        <span className="font-semibold text-zinc-800">Please note:</span> Your QR code will no longer be valid once you switch to a printable label.
+      </p>
       <button
         type="button"
         disabled={pending}
         aria-busy={pending}
         onClick={() =>
-          confirm("Switch to a printable label? You'll need a printer, and from then on use the printed label, not the QR code.") &&
+          confirm("Switch to a printable shipping label? You'll need a printer, and your QR code will no longer be valid.") &&
           start(async () => {
             setError(null);
             const r = await printableLabelAction(code, mailerId);
@@ -36,7 +42,7 @@ export function PrintableLabelButton({ code, mailerId }: { code: string; mailerI
           </>
         ) : (
           <>
-            <Printer className="size-5" aria-hidden /> Print a label instead
+            <Printer className="size-5" aria-hidden /> Get a printable shipping label
           </>
         )}
       </button>
