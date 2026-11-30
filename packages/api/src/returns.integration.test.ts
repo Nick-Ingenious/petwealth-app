@@ -5,9 +5,9 @@
  */
 import { randomInt } from "node:crypto";
 import { afterAll, describe, expect, it } from "vitest";
-import { ALL_PERMISSIONS } from "@petwealth/domain";
+import { ALL_PERMISSIONS, formatRma } from "@petwealth/domain";
 import { and, eq, getDb, inArray, schema as s } from "@petwealth/db";
-import { CarrierError, TestCarrier, type Carrier } from "@petwealth/integrations/carrier";
+import { CarrierError, RmaInUseError, TestCarrier, type Carrier } from "@petwealth/integrations/carrier";
 import type { StaffContext } from "./context";
 import { freshKitCode } from "./test-kit-codes";
 import { EmailError, TestEmailSender, type EmailSender } from "@petwealth/integrations/email";
@@ -147,6 +147,30 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
 
     expect(await retryReturnLabel(staff, res.shipmentId, { carrier: new TestCarrier() })).toEqual({ status: "label_created" });
     await expect(retryReturnLabel(staff, res.shipmentId, { carrier: new TestCarrier() })).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("takes a fresh RMA when the old system already used the number", async () => {
+    const { customer, cat } = await makeCustomer();
+    const sent: string[] = [];
+    // FedEx refuses the first number for this mailer, as it does for the old system's RMAs.
+    const test = new TestCarrier();
+    const oldSystemClash: Carrier = {
+      name: "test",
+      track: (n) => test.track(n),
+      async createReturnShipment(req) {
+        sent.push(req.rmaNumber);
+        if (sent.length === 1) throw new RmaInUseError(req.rmaNumber);
+        return test.createReturnShipment(req);
+      },
+    };
+    const res = await registerKitsAsStaff(staff, customer.id, { kits: [{ kitCode: await code("cat", "fecal"), petId: cat.id }] }, { carrier: oldSystemClash });
+    expect(res.label).toEqual({ status: "label_created" });
+    const shipment = await getDb().query.shipments.findFirst({ where: eq(s.shipments.id, res.shipmentId) });
+    expect(sent).toHaveLength(2);
+    expect(sent[0]).toBe(res.rmaNumber);
+    expect(shipment?.rmaNumber).toBe(sent[1]);
+    expect(shipment?.rmaNumber).not.toBe(res.rmaNumber);
+    expect(shipment?.rmaNumber).toBe(formatRma(shipment!.number!));
   });
 
   it("lists return mailers with search and status filter for the FedEx Returns page", async () => {

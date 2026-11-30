@@ -22,7 +22,7 @@ import {
 import { and, asc, count, desc, eq, getDb, ilike, inArray, isNull, lt, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import { z } from "zod";
 import { likePattern, offsetOf, toPage } from "../pagination";
-import { getCarrier, CarrierError, type Carrier, type TrackingUpdate } from "@petwealth/integrations/carrier";
+import { getCarrier, CarrierError, RmaInUseError, type Carrier, type TrackingUpdate } from "@petwealth/integrations/carrier";
 import type { EmailSender } from "@petwealth/integrations/email";
 import { recordEvent, type AuditActor } from "../audit";
 import { importedShipmentsActive, labAddress } from "../config";
@@ -184,8 +184,9 @@ export async function createReturnLabel(
   }
 
   try {
-    const result = await carrier.createReturnShipment({
-      rmaNumber: shipment.rmaNumber!,
+    let rmaNumber = shipment.rmaNumber!;
+    const request = () => carrier.createReturnShipment({
+      rmaNumber,
       from: {
         name: [customer.firstName, customer.lastName].filter(Boolean).join(" ") || customer.email,
         phone: customer.phone ?? "",
@@ -201,6 +202,18 @@ export async function createReturnLabel(
       kitCount: shipment.kits.length,
       weightLbs: 1,
     });
+    // The old system shares the FedEx Returns account and numbers its RMAs the
+    // same way, so a number can already be taken. Take the next one and retry.
+    let result;
+    for (let attempt = 1; ; attempt++) {
+      try {
+        result = await request();
+        break;
+      } catch (e) {
+        if (!(e instanceof RmaInUseError) || attempt >= MAX_RMA_ATTEMPTS) throw e;
+        rmaNumber = await renumberShipment(shipmentId, e.rmaNumber, carrierActor(carrier));
+      }
+    }
     notificationId = await db.transaction(async (tx) => {
       await tx
         .update(s.shipments)
@@ -238,6 +251,20 @@ export async function createReturnLabel(
     console.error("[returns] could not send the FedEx code email", e);
   }
   return { status: "label_created" };
+}
+
+const MAX_RMA_ATTEMPTS = 3;
+
+/** Give a mailer the next shipment number (and RMA) after its RMA turned out to be taken in FedEx. */
+async function renumberShipment(shipmentId: string, previous: string, actor: AuditActor): Promise<string> {
+  return getDb().transaction(async (tx) => {
+    // An identity column only takes DEFAULT (the next value), which Drizzle's .set() can't express.
+    const rows = await tx.execute<{ number: number }>(sql`UPDATE shipments SET number = DEFAULT WHERE id = ${shipmentId} RETURNING number`);
+    const rmaNumber = formatRma(Number([...rows][0]!.number));
+    await tx.update(s.shipments).set({ rmaNumber }).where(eq(s.shipments.id, shipmentId));
+    await recordEvent(tx, { entityType: "shipment", entityId: shipmentId, type: "shipment.rma_reassigned", ...actor, payload: { from: previous, to: rmaNumber } });
+    return rmaNumber;
+  });
 }
 
 async function markLabelFailed(shipmentId: string, error: string, actor: AuditActor) {

@@ -65,3 +65,11 @@ export class CarrierError extends Error {
     super(message);
   }
 }
+
+/** The RMA number already belongs to another return on the account (e.g. the old system). A fresh number fixes it. */
+export class RmaInUseError extends CarrierError {
+  override name = "RmaInUseError";
+  constructor(readonly rmaNumber: string) {
+    super(`RMA ${rmaNumber} is already used in FedEx Returns by a different return (probably the old system).`, false);
+  }
+}
