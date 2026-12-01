@@ -78,9 +78,12 @@ export const STAFF_TOOLS: StaffTool[] = [
     name: "get_pipeline",
     title: "Kit pipeline and dashboard",
     description: "Orders, revenue and how many kits are at each stage (ordered, shipped, at the lab, completed...). Same numbers as the admin dashboard.",
-    inputSchema: z.object({ days: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365)]).optional().describe("Window for order and revenue figures, default 30") }),
+    inputSchema: z.object({
+      range: z.enum(["this_month", "last_month"]).optional().describe("A calendar month (US Eastern time). Use for 'this month', 'last month', 'in November'."),
+      days: z.union([z.literal(7), z.literal(30), z.literal(90), z.literal(365)]).optional().describe("A rolling window in days instead. Default 30 when neither is given."),
+    }),
     readOnly: true,
-    run: (ctx, a) => getDashboard(ctx, { days: a.days ?? 30 }),
+    run: (ctx, a) => getDashboard(ctx, a.range ? { range: a.range } : { days: a.days ?? 30 }),
   }),
   tool({
     name: "search_customers",

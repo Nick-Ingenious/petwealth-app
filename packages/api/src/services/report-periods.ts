@@ -94,7 +94,8 @@ export function resolvePeriod(month: string | undefined, now: Date): ReportPerio
   const isPartial = now < end;
   const to = isPartial ? now : end;
   const prevFrom = easternMidnight(y, m0 - 1);
-  const prevTo = new Date(Math.min(from.getTime(), prevFrom.getTime() + (to.getTime() - from.getTime())));
+  // A month so far is compared with the same days of the month before; a finished month with the whole month before.
+  const prevTo = isPartial ? new Date(Math.min(from.getTime(), prevFrom.getTime() + (to.getTime() - from.getTime()))) : from;
   return {
     month: monthKey(from),
     monthLabel: monthLabel(from),

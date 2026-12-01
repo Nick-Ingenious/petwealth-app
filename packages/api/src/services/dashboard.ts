@@ -1,17 +1,60 @@
 import { IN_PROGRESS_STATUSES, KIT_STATUSES, type KitStatus, type Panel, type Species } from "@petwealth/domain";
-import { and, count, eq, getDb, gte, inArray, lte, ne, schema as s, sql } from "@petwealth/db";
+import { and, count, getDb, gte, inArray, lt, ne, schema as s, sql } from "@petwealth/db";
 import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
 import { kitsOrderedByPanel } from "./kits-ordered";
+import { REPORT_TIME_ZONE, monthKey, resolvePeriod } from "./report-periods";
+
+export const DASHBOARD_RANGES = ["this_month", "last_month", "7", "30", "90", "365"] as const;
+export type DashboardRange = (typeof DASHBOARD_RANGES)[number];
 
 export const dashboardRangeSchema = z.object({
+  /** Calendar months (US Eastern) or a rolling window in days. Default: this month. */
+  range: z.enum(DASHBOARD_RANGES).optional().catch(undefined),
+  /** Older form, still accepted by the API and assistant: a rolling window. */
   days: z.coerce
     .number()
     .refine((d) => [7, 30, 90, 365].includes(d))
-    .catch(30),
+    .optional()
+    .catch(undefined),
 });
 
+const DAY = 86_400_000;
 const pctChange = (cur: number, prev: number) => (prev === 0 ? null : Math.round(((cur - prev) / prev) * 100));
+
+/** The period a range covers, and the one it is compared with. `to` is exclusive. */
+export function dashboardPeriod(range: DashboardRange, now: Date) {
+  if (range === "this_month" || range === "last_month") {
+    const thisMonth = resolvePeriod(undefined, now);
+    const p = range === "this_month" ? thisMonth : resolvePeriod(monthKey(thisMonth.prevFrom), now);
+    return {
+      range,
+      label: range === "this_month" ? "This month" : "Last month",
+      dates: p.label,
+      compareLabel: p.prevLabel,
+      from: p.from,
+      to: p.to,
+      prevFrom: p.prevFrom,
+      prevTo: p.prevTo,
+      bucket: "day" as const,
+    };
+  }
+  const days = Number(range);
+  const from = new Date(now.getTime() - days * DAY);
+  const prevFrom = new Date(from.getTime() - days * DAY);
+  return {
+    range,
+    label: days === 365 ? "Last 12 months" : `Last ${days} days`,
+    dates: `${dayLabel(from)} to ${dayLabel(now)}`,
+    compareLabel: `previous ${days === 365 ? "12 months" : `${days} days`}`,
+    from,
+    to: now,
+    prevFrom,
+    prevTo: from,
+    bucket: days <= 7 ? ("day" as const) : days <= 90 ? ("week" as const) : ("month" as const),
+  };
+}
+const dayLabel = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: REPORT_TIME_ZONE });
 
 /**
  * Every number on the dashboard is computed here, from the same tables the
@@ -19,43 +62,43 @@ const pctChange = (cur: number, prev: number) => (prev === 0 ? null : Math.round
  */
 export async function getDashboard(ctx: StaffContext, input: unknown) {
   requirePermission(ctx, "dashboard.view");
-  const { days } = dashboardRangeSchema.parse(input ?? {});
-  const db = getDb();
+  const q = dashboardRangeSchema.parse(input ?? {});
   const now = new Date();
-  const from = new Date(now.getTime() - days * 86_400_000);
-  const prevFrom = new Date(from.getTime() - days * 86_400_000);
+  const period = dashboardPeriod(q.range ?? (q.days ? (String(q.days) as DashboardRange) : "this_month"), now);
+  const { from, to, prevFrom, prevTo, bucket } = period;
+  const db = getDb();
 
   const ordersIn = (a: Date, b: Date) =>
     db
       .select({ n: count(), revenue: sql<number>`coalesce(sum(${s.orders.totalCents}), 0)::int` })
       .from(s.orders)
-      .where(and(gte(s.orders.placedAt, a), lte(s.orders.placedAt, b), ne(s.orders.status, "refunded")));
+      .where(and(gte(s.orders.placedAt, a), lt(s.orders.placedAt, b), ne(s.orders.status, "refunded")));
   const customersIn = (a: Date, b: Date) =>
-    db.select({ n: count() }).from(s.customers).where(and(gte(s.customers.createdAt, a), lte(s.customers.createdAt, b)));
+    db.select({ n: count() }).from(s.customers).where(and(gte(s.customers.createdAt, a), lt(s.customers.createdAt, b)));
 
-  const bucket = days <= 7 ? "day" : days <= 90 ? "week" : "month";
   const [[cur], [prev], [newCust], [prevCust], [allCust], [inProgress], pipelineRows, series, byPanel] =
     await Promise.all([
-      ordersIn(from, now),
-      ordersIn(prevFrom, from),
-      customersIn(from, now),
-      customersIn(prevFrom, from),
+      ordersIn(from, to),
+      ordersIn(prevFrom, prevTo),
+      customersIn(from, to),
+      customersIn(prevFrom, prevTo),
       db.select({ n: count() }).from(s.customers),
       db.select({ n: count() }).from(s.kits).where(inArray(s.kits.status, [...IN_PROGRESS_STATUSES])),
       db.select({ status: s.kits.status, n: count() }).from(s.kits).groupBy(s.kits.status),
+      // Buckets on Eastern calendar days, weeks and months, like the Reports page.
       db.execute<{ bucket: string; orders: number; revenue: number }>(sql`
         select to_char(b.bucket, 'YYYY-MM-DD') as bucket,
                count(o.id)::int as orders,
                coalesce(sum(o.total_cents), 0)::int as revenue
-        from generate_series(date_trunc(${bucket}, ${from.toISOString()}::timestamptz),
-                             date_trunc(${bucket}, ${now.toISOString()}::timestamptz),
+        from generate_series(date_trunc(${bucket}, ${from.toISOString()}::timestamptz at time zone ${REPORT_TIME_ZONE}),
+                             date_trunc(${bucket}, ${new Date(to.getTime() - 1).toISOString()}::timestamptz at time zone ${REPORT_TIME_ZONE}),
                              ${`1 ${bucket}`}::interval) as b(bucket)
         left join ${s.orders} o
-          on date_trunc(${bucket}, o.placed_at) = b.bucket and o.status <> 'refunded'
-          and o.placed_at >= ${from.toISOString()}::timestamptz -- first bucket is partial; keeps totals equal to the KPI
+          on date_trunc(${bucket}, o.placed_at at time zone ${REPORT_TIME_ZONE}) = b.bucket and o.status <> 'refunded'
+          and o.placed_at >= ${from.toISOString()}::timestamptz and o.placed_at < ${to.toISOString()}::timestamptz -- partial edges; totals equal the KPI
         group by b.bucket order by b.bucket`),
       // Kits in the same orders the Orders KPI counts (old-app orders count their items), so "N kits in M orders" adds up.
-      kitsOrderedByPanel(from, new Date(now.getTime() + 1)),
+      kitsOrderedByPanel(from, to),
     ]);
 
   const pipeline = Object.fromEntries(KIT_STATUSES.map((st) => [st, 0])) as Record<KitStatus, number>;
@@ -63,7 +106,17 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
   const kitsInRange = byPanel.reduce((sum, r) => sum + r.n, 0);
 
   return {
-    range: { days, from: from.toISOString(), to: now.toISOString(), bucket },
+    range: {
+      range: period.range,
+      label: period.label,
+      /** "Nov 1-30, 2026" or "Nov 1 to Dec 1" */
+      dates: period.dates,
+      /** What the % changes compare with: "Oct 1-31", "previous 30 days" */
+      compareLabel: period.compareLabel,
+      from: from.toISOString(),
+      to: to.toISOString(),
+      bucket,
+    },
     kpis: {
       orders: { value: cur?.n ?? 0, kits: kitsInRange, changePct: pctChange(cur?.n ?? 0, prev?.n ?? 0) },
       revenueCents: { value: cur?.revenue ?? 0, changePct: pctChange(cur?.revenue ?? 0, prev?.revenue ?? 0) },
