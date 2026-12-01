@@ -6,6 +6,7 @@ export * from "./errors";
 export * from "./pagination";
 export * from "./services/customers";
 export * from "./services/dashboard";
+export * from "./services/detections";
 export * from "./services/reports";
 export * from "./services/kits";
 export * from "./services/kit-batches";
