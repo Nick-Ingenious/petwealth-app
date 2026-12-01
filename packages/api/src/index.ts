@@ -12,6 +12,7 @@ export * from "./services/kits";
 export * from "./services/kit-batches";
 export * from "./services/lab";
 export * from "./services/lab-review";
+export * from "./services/messages";
 export * from "./services/notifications";
 export * from "./services/texts";
 export * from "./sms/kit-texts";

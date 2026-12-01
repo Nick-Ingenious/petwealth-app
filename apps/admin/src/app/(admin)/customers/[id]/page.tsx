@@ -6,19 +6,12 @@ import { SPECIES_LABEL, kitDisplayName } from "@petwealth/domain";
 import { Badge, Card, CardBody, CardHeader, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { requireStaff } from "@/lib/auth";
 import { customerRef, formatCents, formatDate, formatDateTime, fullName, orderRef, petAge } from "@/lib/format";
+import { MessageList } from "@/components/message-list";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { CustomerForm } from "./customer-form";
 import { RegisterKits } from "./register-kits";
 import { ResetLogin } from "./reset-login";
 import { RetryLabel } from "./retry-label";
-
-const TEMPLATE_LABEL: Record<string, string> = {
-  kit_shipped: "Kit shipped",
-  kit_in_transit: "Kit on its way to the lab",
-  kit_received: "Kit received at lab",
-  results_ready: "Results ready",
-  return_label_ready: "FedEx return code",
-};
 
 export default async function CustomerDetail({ params }: PageProps<"/customers/[id]">) {
   const staff = await requireStaff("customers.view");
@@ -187,18 +180,13 @@ export default async function CustomerDetail({ params }: PageProps<"/customers/[
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Messages" description="Most recent 20" />
-            <CardBody className="space-y-2 text-sm">
-              {c.notifications.length === 0 ? <p className="text-ink-muted">No messages sent.</p> : null}
-              {c.notifications.map((n) => (
-                <div key={n.id} className="flex items-center justify-between gap-2">
-                  <div>
-                    <p>{TEMPLATE_LABEL[n.template] ?? n.template}</p>
-                    <p className="text-xs text-ink-subtle">{n.channel.toUpperCase()} · {formatDateTime(n.sentAt ?? n.createdAt)}</p>
-                  </div>
-                  <Badge tone={n.status === "delivered" || n.status === "sent" ? "success" : n.status === "failed" ? "danger" : "neutral"}>{n.status}</Badge>
-                </div>
-              ))}
+            <CardHeader
+              title="Messages"
+              description="Most recent 20"
+              actions={<Link href={`/messages?q=${encodeURIComponent(c.email)}`} className="text-sm font-medium text-brand-700 hover:underline">See all</Link>}
+            />
+            <CardBody>
+              <MessageList items={c.notifications} />
             </CardBody>
           </Card>
         </div>

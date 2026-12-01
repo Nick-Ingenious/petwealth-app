@@ -4,13 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Barcode, BookOpen, Building2, ChartColumn, FileUp, FlaskConical, ImageIcon, KeyRound, LayoutGrid, Microscope,
-  Package, PawPrint, QrCode, ShieldCheck, Truck, Users, type LucideIcon,
+  Package, PawPrint, QrCode, Send, ShieldCheck, Truck, Users, type LucideIcon,
 } from "lucide-react";
 import { cn } from "@petwealth/ui";
 import type { NavItem } from "./nav";
 
 const ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutGrid, reports: ChartColumn, orders: Package, kits: FlaskConical, kitIds: QrCode, customers: Users, pets: PawPrint, breedPictures: ImageIcon,
+  dashboard: LayoutGrid, reports: ChartColumn, orders: Package, kits: FlaskConical, kitIds: QrCode, customers: Users, pets: PawPrint, breedPictures: ImageIcon, messages: Send,
   receive: Barcode, results: Microscope, upload: FileUp, returns: Truck,
   wholesale: Building2, users: ShieldCheck, permissions: KeyRound, api: BookOpen,
 };

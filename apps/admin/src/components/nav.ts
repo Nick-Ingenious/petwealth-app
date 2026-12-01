@@ -20,6 +20,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/kit-ids", label: "Kit IDs", icon: "kitIds", permission: "kits.view" },
       { href: "/customers", label: "Customers", icon: "customers", permission: "customers.view" },
       { href: "/pets", label: "Pets", icon: "pets", permission: "pets.view" },
+      { href: "/messages", label: "Messages", icon: "messages", permission: "customers.view" },
       { href: "/breed-pictures", label: "Breed Pictures", icon: "breedPictures", permission: "pets.view" },
     ],
   },
