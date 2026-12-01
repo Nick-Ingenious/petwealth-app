@@ -2,6 +2,7 @@ import { PANELS, type Panel } from "@petwealth/domain";
 import { and, count, eq, getDb, gte, inArray, lt, ne, schema as s, sql } from "@petwealth/db";
 import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
+import { kitsOrderedByPanel } from "./kits-ordered";
 import { PROMISE_HOURS, binTurnarounds, median, pctChange, recentMonths, resolvePeriod, weekBuckets } from "./report-periods";
 
 export const monthlyReportSchema = z.object({
@@ -42,18 +43,12 @@ export async function getMonthlyReport(ctx: StaffContext, input: unknown, now = 
       .select({ n: count(), revenue: sql<number>`coalesce(sum(${s.orders.totalCents}), 0)::int` })
       .from(s.orders)
       .where(and(gte(s.orders.placedAt, a), lt(s.orders.placedAt, b), ne(s.orders.status, "refunded")));
-  const kitsOrdered = (a: Date, b: Date) =>
-    db
-      .select({ species: s.kits.species, panel: s.kits.panel, n: count() })
-      .from(s.kits)
-      .innerJoin(s.orders, eq(s.kits.orderId, s.orders.id))
-      .where(and(gte(s.orders.placedAt, a), lt(s.orders.placedAt, b), ne(s.orders.status, "refunded"), ne(s.kits.status, "cancelled")))
-      .groupBy(s.kits.species, s.kits.panel);
+  const kitsOrdered = kitsOrderedByPanel;
   const newCustomers = (a: Date, b: Date) =>
     db.select({ n: count() }).from(s.customers).where(and(gte(s.customers.createdAt, a), lt(s.customers.createdAt, b)));
   const weeklyRevenue = (a: Date, b: Date) =>
     db.execute<{ w: number; revenue: number }>(sql`
-      select floor(extract(epoch from (o.placed_at - ${iso(a)}::timestamptz)) / 604800)::int as w,
+      select floor(((o.placed_at at time zone 'America/New_York')::date - (${iso(a)}::timestamptz at time zone 'America/New_York')::date) / 7.0)::int as w,
              coalesce(sum(o.total_cents), 0)::int as revenue
       from ${s.orders} o
       where o.placed_at >= ${iso(a)}::timestamptz and o.placed_at < ${iso(b)}::timestamptz and o.status <> 'refunded'
