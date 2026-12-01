@@ -9,7 +9,8 @@ describe("report periods", () => {
   it("defaults to this month so far, compared with the same days last month", () => {
     const p = resolvePeriod(undefined, now);
     expect(p).toMatchObject({ month: "2026-11", monthLabel: "November 2026", isPartial: true, label: "Nov 1-28, 2026", prevLabel: "Oct 1-28", prevMonthLabel: "October" });
-    expect(p.from.toISOString()).toBe("2026-11-01T00:00:00.000Z");
+    // Months start at midnight Eastern (EDT on Nov 1).
+    expect(p.from.toISOString()).toBe("2026-11-01T04:00:00.000Z");
     expect(p.to).toEqual(now);
     expect(p.prevTo.toISOString()).toBe("2026-10-28T08:00:00.000Z");
   });
@@ -17,14 +18,14 @@ describe("report periods", () => {
   it("uses the whole month, and the whole month before, once it is over", () => {
     const p = resolvePeriod("2026-10", now);
     expect(p).toMatchObject({ isPartial: false, label: "Oct 1-31, 2026", prevLabel: "Sep 1-30" });
-    expect(p.to.toISOString()).toBe("2026-11-01T00:00:00.000Z");
-    expect(p.prevTo.toISOString()).toBe("2026-10-01T00:00:00.000Z");
+    expect(p.to.toISOString()).toBe("2026-11-01T04:00:00.000Z");
+    expect(p.prevTo.toISOString()).toBe("2026-10-01T04:00:00.000Z");
   });
 
   it("never compares past the end of a shorter month", () => {
     const p = resolvePeriod("2026-03", now);
     expect(p.prevLabel).toBe("Feb 1-28");
-    expect(p.prevTo.toISOString()).toBe("2026-03-01T00:00:00.000Z");
+    expect(p.prevTo.toISOString()).toBe("2026-03-01T05:00:00.000Z"); // EST
   });
 
   it("falls back to this month for future or malformed months", () => {
@@ -36,8 +37,17 @@ describe("report periods", () => {
   it("splits a month into weeks from the 1st, with a short last week", () => {
     const p = resolvePeriod("2026-11", at("2026-12-05T00:00:00Z"));
     expect(weekBuckets(p.from, p.to).map((w) => w.label)).toEqual(["Nov 1-7", "Nov 8-14", "Nov 15-21", "Nov 22-28", "Nov 29-30"]);
-    expect(weekIndex(at("2026-11-08T00:00:00Z"), p.from)).toBe(1);
-    expect(weekIndex(at("2026-11-07T23:59:59Z"), p.from)).toBe(0);
+    // Nov 8 starts at 05:00Z (EST, after the clocks went back on Nov 1).
+    expect(weekIndex(at("2026-11-08T05:00:00Z"), p.from)).toBe(1);
+    expect(weekIndex(at("2026-11-08T04:59:59Z"), p.from)).toBe(0);
+    expect(p.to.toISOString()).toBe("2026-12-01T05:00:00.000Z");
+  });
+
+  it("counts the evening of the last day in that month, not the next (Eastern, not UTC)", () => {
+    // Nov 30, 9 PM Eastern is already Dec 1 in UTC.
+    const p = resolvePeriod(undefined, at("2026-12-01T02:00:00Z"));
+    expect(p).toMatchObject({ month: "2026-11", label: "Nov 1-30, 2026", isPartial: true });
+    expect(resolvePeriod(undefined, at("2026-12-01T05:00:00Z")).month).toBe("2026-12");
   });
 
   it("lists the last twelve months, newest first", () => {

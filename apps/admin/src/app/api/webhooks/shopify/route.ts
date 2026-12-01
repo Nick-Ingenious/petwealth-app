@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { processShopifyWebhook } from "@petwealth/api";
 import { isShopifyTopic, normalizeShopDomain, verifyShopifyHmac } from "@petwealth/integrations/shopify";
+import { shopifyIntakeOptions } from "@/lib/shopify";
 
 /**
- * Shopify webhook receiver. Subscribe `orders/paid`, `orders/cancelled`,
+ * Shopify webhook receiver. Subscribe `orders/create`, `orders/paid`, `orders/cancelled`,
  * `fulfillments/create` and `fulfillments/update` to
  * https://<admin-domain>/api/webhooks/shopify (JSON format).
  *
@@ -44,12 +45,7 @@ export async function POST(req: NextRequest) {
   try {
     const out = await processShopifyWebhook(
       { webhookId, topic, shopDomain: shop, payload },
-      {
-        acceptTestOrders: process.env.SHOPIFY_ACCEPT_TEST_ORDERS
-          ? process.env.SHOPIFY_ACCEPT_TEST_ORDERS === "true"
-          : process.env.VERCEL_ENV !== "production",
-        smsConsentMode: process.env.SHOPIFY_SMS_CONSENT_MODE === "checkout_phone" ? "checkout_phone" : "marketing_consent",
-      },
+      shopifyIntakeOptions(),
     );
     // Log ids and outcome only, never customer details.
     console.info(`[shopify] ${topic} ${webhookId} → ${out.outcome}${out.result ? ` (${out.result.status})` : ""}`);

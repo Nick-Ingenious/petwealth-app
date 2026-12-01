@@ -10,7 +10,7 @@ import { and, eq, getDb, schema as s } from "@petwealth/db";
 import type { ShopifyTopic } from "@petwealth/integrations/shopify";
 import { ALL_PERMISSIONS } from "@petwealth/domain";
 import type { StaffContext } from "./context";
-import { backfillShopifyFulfillments, processShopifyWebhook, type ShopifyIntakeOptions } from "./services/shopify";
+import { backfillShopifyFulfillments, processShopifyWebhook, syncShopifyOrders, type ShopifyIntakeOptions } from "./services/shopify";
 
 const run = process.env.RUN_DB_TESTS === "1";
 const opts: ShopifyIntakeOptions = { acceptTestOrders: false, smsConsentMode: "marketing_consent" };
@@ -224,5 +224,99 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     expect(out.errors).toEqual([]);
     const kits = await getDb().select().from(s.kits).where(eq(s.kits.orderId, intake.result.orderId));
     expect(kits.map((k) => k.status)).toEqual(["delivered", "delivered", "delivered", "delivered"]);
+  });
+
+  it("takes orders/create for orders that arrive already paid (Faire) or free, and never twice", async () => {
+    const faire = makeOrder((o) => (o.name = `#F${o.id}`));
+    expect((await deliver(faire, "orders/create")).result?.status).toBe("created");
+    expect((await deliver(faire, "orders/paid")).result?.status).toBe("duplicate");
+
+    const pending = makeOrder((o) => (o.financial_status = "pending"));
+    expect((await deliver(pending, "orders/create")).result).toMatchObject({ status: "ignored" });
+    expect((await deliver(pending, "orders/paid")).result?.status).toBe("created");
+
+    const sample = makeOrder((o) => {
+      o.financial_status = "pending";
+      o.total_price = "0.00";
+    });
+    expect((await deliver(sample, "orders/create")).result?.status).toBe("created");
+  });
+
+  it("syncs orders Shopify has and we don't, with their shipping, and is safe to run again", async () => {
+    const staff: StaffContext = { kind: "staff", staffId: randomUUID(), email: "ops@petwealth.com", name: null, role: "super_admin", permissions: new Set(ALL_PERMISSIONS), via: "admin_ui" };
+    const already = makeOrder();
+    await deliver(already);
+    const missing = makeOrder((o) => (o.name = `#M${o.id}`));
+    const unpaid = makeOrder((o) => (o.financial_status = "pending"));
+    const cancelled = makeOrder((o) => (o.cancelled_at = "2026-11-20T10:00:00Z"));
+    const toGql = (o: Record<string, any>) => ({
+      id: `gid://shopify/Order/${o.id}`,
+      name: o.name,
+      email: o.email,
+      phone: null,
+      createdAt: o.created_at,
+      processedAt: o.processed_at ?? null,
+      cancelledAt: o.cancelled_at ?? null,
+      cancelReason: o.cancelled_at ? "CUSTOMER" : null,
+      test: false,
+      displayFinancialStatus: String(o.financial_status).toUpperCase(),
+      currencyCode: "USD",
+      subtotalPriceSet: { shopMoney: { amount: o.subtotal_price } },
+      totalDiscountsSet: { shopMoney: { amount: o.total_discounts } },
+      totalTaxSet: { shopMoney: { amount: o.total_tax } },
+      totalPriceSet: { shopMoney: { amount: o.total_price } },
+      totalShippingPriceSet: { shopMoney: { amount: "0.00" } },
+      customer: { id: `gid://shopify/Customer/${o.customer.id}`, email: o.customer.email, firstName: o.customer.first_name, lastName: o.customer.last_name, phone: null, smsMarketingConsent: null },
+      shippingAddress: o.shipping_address
+        ? { ...o.shipping_address, provinceCode: o.shipping_address.province_code, countryCodeV2: o.shipping_address.country_code, firstName: o.shipping_address.first_name, lastName: o.shipping_address.last_name }
+        : null,
+      billingAddress: null,
+      lineItems: {
+        nodes: o.line_items.map((li: Record<string, any>) => ({
+          id: `gid://shopify/LineItem/${li.id}`,
+          sku: li.sku,
+          title: li.title,
+          quantity: li.quantity,
+          requiresShipping: true,
+          variant: li.variant_id ? { id: `gid://shopify/ProductVariant/${li.variant_id}` } : null,
+          product: null,
+          originalUnitPriceSet: { shopMoney: { amount: li.price } },
+        })),
+      },
+    });
+    const tracking = `9400${randomInt(1e9)}`;
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      if (String(url).endsWith("/admin/oauth/access_token")) return new Response(JSON.stringify({ access_token: "shpat_test" }), { status: 200 });
+      const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: Record<string, string> };
+      if (query.includes("OrdersCreated")) {
+        expect(variables.query).toBe("created_at:>='2026-11-01' created_at:<'2026-12-01'");
+        return Response.json({ data: { orders: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [already, missing, unpaid, cancelled].map(toGql) } } });
+      }
+      const ours = variables.id === `gid://shopify/Order/${missing.id}`;
+      return Response.json({
+        data: {
+          order: {
+            id: variables.id,
+            fulfillments: ours
+              ? [{ id: `gid://shopify/Fulfillment/${randomInt(1e9)}`, name: `${missing.name}.1`, status: "SUCCESS", displayStatus: "IN_TRANSIT", createdAt: "2026-11-21T20:00:00Z", updatedAt: "2026-11-21T20:00:00Z", trackingInfo: [{ company: "USPS", number: tracking, url: null }], fulfillmentLineItems: { nodes: [] } }]
+              : [],
+          },
+        },
+      });
+    }) as unknown as typeof fetch;
+    const args = { from: "2026-11-01", to: "2026-12-01", intake: opts, shopDomain: "petwealth-test.myshopify.com", clientId: "id", clientSecret: "secret", fetchImpl };
+
+    const out = await syncShopifyOrders(staff, args);
+    expect(out).toMatchObject({ found: 4, alreadyHere: 1, errors: [] });
+    expect(out.created.map((c) => c.name)).toEqual([missing.name]);
+    expect(out.created[0]!.kits).toBe(4);
+    expect(out.skipped.map((x) => x.name).sort()).toEqual([cancelled.name, unpaid.name].sort());
+    const [order] = await getDb().select().from(s.orders).where(eq(s.orders.shopifyOrderId, String(missing.id)));
+    const kits = await getDb().select().from(s.kits).where(eq(s.kits.orderId, order!.id));
+    expect(kits.map((k) => k.status)).toEqual(["shipped", "shipped", "shipped", "shipped"]);
+
+    const again = await syncShopifyOrders(staff, args);
+    expect(again).toMatchObject({ alreadyHere: 2, created: [] });
+    await expect(syncShopifyOrders(staff, { ...args, to: "2026-11-01" })).rejects.toThrow(/start date/);
   });
 });

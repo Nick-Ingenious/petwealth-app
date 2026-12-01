@@ -2,6 +2,7 @@ import { IN_PROGRESS_STATUSES, KIT_STATUSES, type KitStatus, type Panel, type Sp
 import { and, count, eq, getDb, gte, inArray, lte, ne, schema as s, sql } from "@petwealth/db";
 import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
+import { kitsOrderedByPanel } from "./kits-ordered";
 
 export const dashboardRangeSchema = z.object({
   days: z.coerce
@@ -53,20 +54,8 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
           on date_trunc(${bucket}, o.placed_at) = b.bucket and o.status <> 'refunded'
           and o.placed_at >= ${from.toISOString()}::timestamptz -- first bucket is partial; keeps totals equal to the KPI
         group by b.bucket order by b.bucket`),
-      // Kits in the same orders the Orders KPI counts, so "N kits in M orders" always adds up.
-      db
-        .select({ species: s.kits.species, panel: s.kits.panel, n: count() })
-        .from(s.kits)
-        .innerJoin(s.orders, eq(s.kits.orderId, s.orders.id))
-        .where(
-          and(
-            gte(s.orders.placedAt, from),
-            lte(s.orders.placedAt, now),
-            ne(s.orders.status, "refunded"),
-            ne(s.kits.status, "cancelled"),
-          ),
-        )
-        .groupBy(s.kits.species, s.kits.panel),
+      // Kits in the same orders the Orders KPI counts (old-app orders count their items), so "N kits in M orders" adds up.
+      kitsOrderedByPanel(from, new Date(now.getTime() + 1)),
     ]);
 
   const pipeline = Object.fromEntries(KIT_STATUSES.map((st) => [st, 0])) as Record<KitStatus, number>;

@@ -4,6 +4,9 @@
  *   webhook ──► processShopifyWebhook ──► webhook_events (dedupe + audit)
  *                          │
  *                          ├─ orders/paid         ──► ingestShopifyOrder       → customer, address, order, kits
+ *                          ├─ orders/create       ──► same, once paid or free (Faire and other channels create
+ *                          │                          orders already paid, and $0 orders are never "paid", so
+ *                          │                          neither ever sends orders/paid)
  *                          ├─ orders/cancelled    ──► cancelShopifyOrder       → cancel unshipped kits
  *                          └─ fulfillments/create ──► syncShopifyFulfillment   → outbound shipment, kits Shipped
  *                             fulfillments/update                              → tracking, kits Delivered
@@ -19,6 +22,7 @@ import { and, asc, eq, getDb, inArray, schema as s, sql, type DbOrTx } from "@pe
 import {
   ShopifyPayloadError,
   fetchOrderFulfillments,
+  fetchOrdersCreatedBetween,
   getClientCredentialsToken,
   normalizeShopifyFulfillment,
   normalizeShopifyOrder,
@@ -177,7 +181,13 @@ export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
         shippingAddressId: address?.id ?? null,
         placedAt: order.placedAt,
       })
+      // orders/create and orders/paid can arrive together for the same order.
+      .onConflictDoNothing({ target: s.orders.shopifyOrderId })
       .returning();
+    if (!row) {
+      const other = await tx.query.orders.findFirst({ where: eq(s.orders.shopifyOrderId, order.shopifyOrderId) });
+      return { status: "duplicate", orderId: other?.id };
+    }
 
     let kitCount = 0;
     for (const { li, product } of resolved) {
@@ -220,6 +230,17 @@ export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
     }
     return { status: "created", orderId: row!.id, orderNumber: row!.number!, kitCount, unmapped };
   });
+}
+
+/** Paid (fully or partly), or free: an order we should fulfil. Pending and voided orders wait for orders/paid. */
+export function isPaidOrFree(order: Pick<NormalizedOrder, "financialStatus" | "totalCents">): boolean {
+  return order.totalCents === 0 || ["paid", "partially_paid", "partially_refunded"].includes(order.financialStatus ?? "");
+}
+
+/** orders/create: only orders that are already paid or free; the rest arrive with orders/paid. */
+export async function ingestCreatedShopifyOrder(order: NormalizedOrder, opts: ShopifyIntakeOptions): Promise<IntakeResult> {
+  if (!isPaidOrFree(order)) return { status: "ignored", reason: `Not paid yet (${order.financialStatus ?? "no status"}); orders/paid brings it in` };
+  return ingestShopifyOrder(order, opts);
 }
 
 /** Statuses that can still be cancelled without anything physical having happened. */
@@ -446,19 +467,7 @@ export async function backfillShopifyFulfillments(
   },
 ) {
   requirePermission(ctx, "orders.manage");
-  const hasClient = Boolean(opts.clientId && opts.clientSecret);
-  if (!opts.shopDomain || (!hasClient && !opts.accessToken)) {
-    throw invalid("Shopify Admin API access isn't set up yet. Add SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET in Vercel.");
-  }
-  let accessToken: string;
-  try {
-    accessToken = hasClient
-      ? await getClientCredentialsToken({ shopDomain: opts.shopDomain, clientId: opts.clientId!, clientSecret: opts.clientSecret!, fetchImpl: opts.fetchImpl })
-      : opts.accessToken!;
-  } catch (e) {
-    if (e instanceof ShopifyPayloadError) throw invalid(e.message);
-    throw e;
-  }
+  const accessToken = await adminToken(opts);
   const db = getDb();
   const orders = await db
     .selectDistinct({ id: s.orders.id, shopifyOrderId: s.orders.shopifyOrderId, placedAt: s.orders.placedAt })
@@ -472,7 +481,7 @@ export async function backfillShopifyFulfillments(
     result.checked++;
     try {
       const fulfilments = await fetchOrderFulfillments(
-        { shopDomain: opts.shopDomain, accessToken, apiVersion: opts.apiVersion, fetchImpl: opts.fetchImpl },
+        { shopDomain: opts.shopDomain!, accessToken, apiVersion: opts.apiVersion, fetchImpl: opts.fetchImpl },
         o.shopifyOrderId!,
       );
       for (const f of fulfilments) {
@@ -489,6 +498,97 @@ export async function backfillShopifyFulfillments(
     }
   }
   return result;
+}
+
+export interface ShopifyOrderSyncResult {
+  found: number;
+  alreadyHere: number;
+  created: { name: string; totalCents: number; kits: number }[];
+  skipped: { name: string; reason: string }[];
+  errors: string[];
+}
+
+/**
+ * Bring in orders Shopify has but we don't, for a date range (YYYY-MM-DD, `to`
+ * exclusive, in the shop's time zone). Same rules as the webhooks: paid or free
+ * orders only, never twice. Shipping already recorded in Shopify comes along.
+ */
+export async function syncShopifyOrders(
+  ctx: StaffContext,
+  opts: {
+    from: string;
+    to: string;
+    intake: ShopifyIntakeOptions;
+    shopDomain?: string | null;
+    clientId?: string | null;
+    clientSecret?: string | null;
+    accessToken?: string | null;
+    apiVersion?: string;
+    fetchImpl?: typeof fetch;
+  },
+): Promise<ShopifyOrderSyncResult> {
+  requirePermission(ctx, "orders.manage");
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!day.test(opts.from) || !day.test(opts.to) || opts.from >= opts.to) throw invalid("Choose a start date before the end date.");
+  if (Date.parse(opts.to) - Date.parse(opts.from) > 93 * 86_400_000) throw invalid("Sync at most 3 months at a time.");
+  const accessToken = await adminToken(opts);
+  const api = { shopDomain: opts.shopDomain!, accessToken, apiVersion: opts.apiVersion, fetchImpl: opts.fetchImpl };
+
+  let payloads: Record<string, unknown>[];
+  try {
+    payloads = await fetchOrdersCreatedBetween(api, opts.from, opts.to);
+  } catch (e) {
+    if (e instanceof ShopifyPayloadError) throw invalid(e.message);
+    throw e;
+  }
+  const ids = payloads.map((p) => String(p.id));
+  const known = new Set(
+    ids.length
+      ? (await getDb().select({ id: s.orders.shopifyOrderId }).from(s.orders).where(inArray(s.orders.shopifyOrderId, ids))).map((r) => r.id)
+      : [],
+  );
+  const result: ShopifyOrderSyncResult = { found: payloads.length, alreadyHere: known.size, created: [], skipped: [], errors: [] };
+
+  for (const payload of payloads) {
+    if (known.has(String(payload.id))) continue;
+    const name = String(payload.name);
+    try {
+      const order = normalizeShopifyOrder(payload);
+      if (order.cancelledAt) {
+        result.skipped.push({ name, reason: "Cancelled in Shopify" });
+        continue;
+      }
+      if (!isPaidOrFree(order)) {
+        result.skipped.push({ name, reason: `Not paid (${order.financialStatus ?? "no status"})` });
+        continue;
+      }
+      const r = await ingestShopifyOrder(order, opts.intake);
+      if (r.status !== "created") {
+        if (r.status === "ignored") result.skipped.push({ name, reason: r.reason });
+        continue;
+      }
+      result.created.push({ name, totalCents: order.totalCents, kits: r.kitCount });
+      for (const f of await fetchOrderFulfillments(api, order.shopifyOrderId)) await syncShopifyFulfillment(f);
+    } catch (e) {
+      result.errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  return result;
+}
+
+async function adminToken(opts: { shopDomain?: string | null; clientId?: string | null; clientSecret?: string | null; accessToken?: string | null; fetchImpl?: typeof fetch }) {
+  const hasClient = Boolean(opts.clientId && opts.clientSecret);
+  if (!opts.shopDomain || (!hasClient && !opts.accessToken)) {
+    throw invalid("Shopify Admin API access isn't set up yet. Add SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET in Vercel.");
+  }
+  try {
+    return hasClient
+      ? await getClientCredentialsToken({ shopDomain: opts.shopDomain, clientId: opts.clientId!, clientSecret: opts.clientSecret!, fetchImpl: opts.fetchImpl })
+      : opts.accessToken!;
+  } catch (e) {
+    if (e instanceof ShopifyPayloadError) throw invalid(e.message);
+    throw e;
+  }
 }
 
 // ── Webhook entry point ────────────────────────────────────────────────
@@ -541,7 +641,9 @@ export async function processShopifyWebhook(d: ShopifyDelivery, opts: ShopifyInt
         ? await syncShopifyFulfillment(normalizeShopifyFulfillment(d.payload))
         : d.topic === "orders/cancelled"
           ? await cancelShopifyOrder(normalizeShopifyOrder(d.payload))
-          : await ingestShopifyOrder(normalizeShopifyOrder(d.payload), opts);
+          : d.topic === "orders/create"
+            ? await ingestCreatedShopifyOrder(normalizeShopifyOrder(d.payload), opts)
+            : await ingestShopifyOrder(normalizeShopifyOrder(d.payload), opts);
     const status = result.status === "ignored" || result.status === "duplicate" ? "ignored" : "processed";
     await finish(status, { result });
     return { outcome: status, result };

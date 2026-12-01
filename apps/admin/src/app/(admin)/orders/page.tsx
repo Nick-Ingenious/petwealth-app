@@ -8,6 +8,7 @@ import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth";
 import { formatCents, formatDate, fullName, orderRef } from "@/lib/format";
 import { SyncShippingButton } from "./sync-button";
+import { SyncOrdersButton } from "./sync-orders-button";
 
 export const metadata = { title: "Orders" };
 
@@ -15,6 +16,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
   const staff = await requireStaff("orders.view");
   const sp = await searchParams;
   const page = await listOrders(staff, sp);
+  const shopifyConfigured = Boolean(
+    process.env.SHOPIFY_SHOP_DOMAIN && ((process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET) || process.env.SHOPIFY_ADMIN_ACCESS_TOKEN),
+  );
 
   return (
     <>
@@ -23,10 +27,12 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
         title="Orders"
         description={`${page.total.toLocaleString()} orders`}
         actions={
-          can(staff, "orders.manage") ? <SyncShippingButton configured={Boolean(
-                process.env.SHOPIFY_SHOP_DOMAIN &&
-                  ((process.env.SHOPIFY_CLIENT_ID && process.env.SHOPIFY_CLIENT_SECRET) || process.env.SHOPIFY_ADMIN_ACCESS_TOKEN),
-              )} /> : undefined
+          can(staff, "orders.manage") ? (
+            <div className="flex flex-wrap items-start justify-end gap-2">
+              <SyncOrdersButton configured={shopifyConfigured} />
+              <SyncShippingButton configured={shopifyConfigured} />
+            </div>
+          ) : undefined
         }
       />
       <div className="mb-4 flex flex-wrap gap-3">
