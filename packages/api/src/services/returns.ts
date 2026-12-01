@@ -37,6 +37,15 @@ export type ReturnOptions = { carrier?: Carrier; email?: EmailSender };
 /** Kit statuses in which a tube can still be registered by a customer. */
 const REGISTRABLE: readonly KitStatus[] = ["ordered", "label_created", "shipped", "delivered"];
 
+/**
+ * Can this customer register this existing kit? Also true for a kit the old app
+ * activated without choosing a pet (the import kept that state), so its owner can finish.
+ */
+export function canRegisterKit(kit: { status: KitStatus; petId: string | null; customerId: string | null }, customerId: string) {
+  if (kit.customerId && kit.customerId !== customerId) return false;
+  return REGISTRABLE.includes(kit.status) || (kit.status === "activated" && !kit.petId && kit.customerId === customerId);
+}
+
 const carrierActor = (c: Pick<Carrier, "name">): AuditActor => ({
   actorType: "integration",
   actorId: c.name,
@@ -88,7 +97,7 @@ export async function registerKitsForCustomer(
       let [kit] = await tx.select().from(s.kits).where(eq(s.kits.code, parsed.code)).for("update");
       if (kit) {
         if (kit.customerId && kit.customerId !== customerId) throw conflict(`${parsed.code} is already registered to another account. Contact support if this is your kit.`);
-        if (!REGISTRABLE.includes(kit.status)) throw conflict(`${parsed.code} is already registered${kit.petId ? "" : " and in progress"}.`);
+        if (!canRegisterKit(kit, customerId)) throw conflict(`${parsed.code} is already registered${kit.petId ? "" : " and in progress"}.`);
       } else {
         // Match the tube to one of the customer's ordered kits of the same type…
         [kit] = await tx
@@ -119,8 +128,8 @@ export async function registerKitsForCustomer(
       }
 
       [kit] = await tx.update(s.kits).set({ customerId, petId: pet.id }).where(eq(s.kits.id, kit!.id)).returning();
-      kit = await changeKitStatus(tx, kit!, "activated", actor, { via: "registration" });
-      kit = await changeKitStatus(tx, kit, "assigned", actor, { petName: pet.name });
+      if (kit!.status !== "activated") kit = await changeKitStatus(tx, kit!, "activated", actor, { via: "registration" });
+      kit = await changeKitStatus(tx, kit!, "assigned", actor, { petName: pet.name });
       linked.push({ kitId: kit.id, code: parsed.code, petName: pet.name, orderId: kit.orderId });
     }
 

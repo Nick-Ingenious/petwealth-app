@@ -19,7 +19,7 @@ import { conflict, invalid, notFound } from "../errors";
 import { BreedAvatarError } from "@petwealth/integrations/ai";
 import { breedAvatarRequestSchema, ensureBreedAvatar, syncPetAvatar, type BreedAvatarOptions } from "./breed-avatars";
 import { changeKitStatus } from "./kits";
-import { registerKitsForCustomer, type ReturnOptions } from "./returns";
+import { canRegisterKit, registerKitsForCustomer, type ReturnOptions } from "./returns";
 
 // ── Identity ───────────────────────────────────────────────────────────
 
@@ -317,7 +317,7 @@ export async function checkKitCode(ctx: CustomerContext, raw: string) {
   if (kit && kit.customerId && kit.customerId !== ctx.customerId) {
     return { ok: false as const, message: "This kit is registered to another account. Contact support if it's yours." };
   }
-  if (kit && !["ordered", "label_created", "shipped", "delivered"].includes(kit.status)) {
+  if (kit && !canRegisterKit(kit, ctx.customerId)) {
     return { ok: false as const, message: "This kit is already registered." };
   }
   return { ok: true as const, code: parsed.code, species: parsed.species, panel: parsed.panel };
