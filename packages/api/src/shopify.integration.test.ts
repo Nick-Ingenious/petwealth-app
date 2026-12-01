@@ -266,7 +266,6 @@ describe.skipIf(!run)("shopify intake (db)", () => {
       totalTaxSet: { shopMoney: { amount: o.total_tax } },
       totalPriceSet: { shopMoney: { amount: o.total_price } },
       totalShippingPriceSet: { shopMoney: { amount: "0.00" } },
-      customer: { id: `gid://shopify/Customer/${o.customer.id}`, email: o.customer.email, firstName: o.customer.first_name, lastName: o.customer.last_name, phone: null, smsMarketingConsent: null },
       shippingAddress: o.shipping_address
         ? { ...o.shipping_address, provinceCode: o.shipping_address.province_code, countryCodeV2: o.shipping_address.country_code, firstName: o.shipping_address.first_name, lastName: o.shipping_address.last_name }
         : null,
@@ -278,8 +277,6 @@ describe.skipIf(!run)("shopify intake (db)", () => {
           title: li.title,
           quantity: li.quantity,
           requiresShipping: true,
-          variant: li.variant_id ? { id: `gid://shopify/ProductVariant/${li.variant_id}` } : null,
-          product: null,
           originalUnitPriceSet: { shopMoney: { amount: li.price } },
         })),
       },
@@ -289,6 +286,8 @@ describe.skipIf(!run)("shopify intake (db)", () => {
       if (String(url).endsWith("/admin/oauth/access_token")) return new Response(JSON.stringify({ access_token: "shpat_test" }), { status: 200 });
       const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: Record<string, string> };
       if (query.includes("OrdersCreated")) {
+        // Order fields only: the app has read_orders, not read_customers or read_products.
+        expect(query).not.toMatch(/customer \{|variant \{|product \{/);
         expect(variables.query).toBe("created_at:>='2026-11-01' created_at:<'2026-12-01'");
         return Response.json({ data: { orders: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [already, missing, unpaid, cancelled].map(toGql) } } });
       }

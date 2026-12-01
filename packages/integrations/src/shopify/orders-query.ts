@@ -2,6 +2,11 @@
  * Read orders from the Admin GraphQL API, for catching up on orders a webhook
  * never delivered. Each order is turned into the same JSON shape Shopify's
  * order webhooks send, so `normalizeShopifyOrder` handles both paths.
+ *
+ * Only order fields are requested, so the app needs read_orders and nothing
+ * more: the customer comes from the order's email and shipping address
+ * (matched by email), and products from each line item's SKU or title.
+ * Synced orders therefore never opt a customer in to texts.
  */
 import { fromGid, SHOPIFY_API_VERSION } from "./fulfillment";
 import { ShopifyPayloadError } from "./order";
@@ -27,7 +32,6 @@ export const ORDERS_CREATED_QUERY = /* GraphQL */ `
         totalTaxSet { shopMoney { amount } }
         totalPriceSet { shopMoney { amount } }
         totalShippingPriceSet { shopMoney { amount } }
-        customer { id email firstName lastName phone smsMarketingConsent { marketingState } }
         shippingAddress { firstName lastName address1 address2 city provinceCode province zip countryCodeV2 phone }
         billingAddress { firstName lastName phone }
         lineItems(first: 100) {
@@ -37,8 +41,6 @@ export const ORDERS_CREATED_QUERY = /* GraphQL */ `
             title
             quantity
             requiresShipping
-            variant { id }
-            product { id }
             originalUnitPriceSet { shopMoney { amount } }
           }
         }
@@ -144,7 +146,7 @@ export async function fetchOrdersCreatedBetween(
       data?: { orders?: { pageInfo: { hasNextPage: boolean; endCursor: string | null }; nodes: Gql[] } };
       errors?: { message: string }[];
     };
-    if (json.errors?.length) throw new ShopifyPayloadError(`Shopify: ${json.errors.map((e) => e.message).join("; ")}`);
+    if (json.errors?.length) throw new ShopifyPayloadError(`Shopify: ${[...new Set(json.errors.map((e) => e.message))].join(" ")}`);
     const page = json.data?.orders;
     if (!page) throw new ShopifyPayloadError("Shopify returned no orders data.");
     out.push(...page.nodes.map(graphqlOrderToWebhookPayload));
