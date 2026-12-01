@@ -7,6 +7,8 @@
  *                          ├─ orders/create       ──► same, once paid or free (Faire and other channels create
  *                          │                          orders already paid, and $0 orders are never "paid", so
  *                          │                          neither ever sends orders/paid)
+ *                          ├─ orders/updated      ──► refundShopifyOrder       → fully refunded: order refunded, unshipped kits cancelled
+ *                          │                          (an order we never got is brought in, as for orders/create)
  *                          ├─ orders/cancelled    ──► cancelShopifyOrder       → cancel unshipped kits
  *                          └─ fulfillments/create ──► syncShopifyFulfillment   → outbound shipment, kits Shipped
  *                             fulfillments/update                              → tracking, kits Delivered
@@ -49,6 +51,7 @@ export interface ShopifyIntakeOptions {
 export type IntakeResult =
   | { status: "created"; orderId: string; orderNumber: number; kitCount: number; unmapped: string[] }
   | { status: "cancelled"; orderId: string; cancelledKits: string[]; alreadyShipped: string[] }
+  | { status: "refunded"; orderId: string; cancelledKits: string[]; alreadyShipped: string[] }
   | { status: "duplicate"; orderId?: string }
   | { status: "fulfilment_synced"; orderId: string; shipmentId: string; created: boolean; kitsShipped: number; kitsDelivered: number }
   | { status: "ignored"; reason: string };
@@ -282,6 +285,52 @@ export async function cancelShopifyOrder(order: NormalizedOrder): Promise<Intake
   });
 }
 
+/**
+ * A fully refunded Shopify order: the order stops counting as revenue and kits
+ * that haven't left the warehouse are cancelled. Kits already out are left as
+ * they are (refunds after results happen) and listed on the event.
+ */
+export async function refundShopifyOrder(order: NormalizedOrder): Promise<IntakeResult> {
+  if (order.financialStatus !== "refunded") return { status: "ignored", reason: `Not fully refunded (${order.financialStatus ?? "no status"})` };
+  return getDb().transaction(async (tx) => {
+    const [existing] = await tx.select().from(s.orders).where(eq(s.orders.shopifyOrderId, order.shopifyOrderId)).for("update");
+    if (!existing) return { status: "ignored", reason: "Order was never imported" };
+    if (existing.status === "refunded" || existing.status === "cancelled") return { status: "duplicate", orderId: existing.id };
+
+    const kits = await tx.select().from(s.kits).where(eq(s.kits.orderId, existing.id)).for("update");
+    const cancelledKits: string[] = [];
+    const alreadyShipped: string[] = [];
+    for (const kit of kits) {
+      if (CANCELLABLE.includes(kit.status)) {
+        await changeKitStatus(tx, kit, "cancelled", SHOPIFY_ACTOR, { reason: "Refunded in Shopify" });
+        cancelledKits.push(kit.code ?? kit.id);
+      } else if (kit.status !== "cancelled") {
+        alreadyShipped.push(kit.code ?? kit.id);
+      }
+    }
+    await tx.update(s.orders).set({ status: "refunded" }).where(eq(s.orders.id, existing.id));
+    await recordEvent(tx, {
+      entityType: "order",
+      entityId: existing.id,
+      type: "order.refunded",
+      ...SHOPIFY_ACTOR,
+      payload: { cancelledKits, ...(alreadyShipped.length ? { alreadyShipped } : {}) },
+    });
+    return { status: "refunded", orderId: existing.id, cancelledKits, alreadyShipped };
+  });
+}
+
+/** orders/updated: refunds for orders we have; an order we never got comes in as for orders/create. */
+export async function updateShopifyOrder(order: NormalizedOrder, opts: ShopifyIntakeOptions): Promise<IntakeResult> {
+  const known = await getDb().query.orders.findFirst({ where: eq(s.orders.shopifyOrderId, order.shopifyOrderId), columns: { id: true } });
+  if (!known) {
+    if (order.cancelledAt || order.financialStatus === "refunded") return { status: "ignored", reason: "Never imported, and cancelled or refunded" };
+    return ingestCreatedShopifyOrder(order, opts);
+  }
+  if (order.financialStatus === "refunded") return refundShopifyOrder(order);
+  return { status: "ignored", reason: "No change we track" };
+}
+
 // ── Fulfilments ───────────────────────────────────────────────────────
 
 type KitRow = typeof s.kits.$inferSelect;
@@ -504,6 +553,8 @@ export interface ShopifyOrderSyncResult {
   found: number;
   alreadyHere: number;
   created: { name: string; totalCents: number; kits: number }[];
+  /** Orders already here that Shopify shows as fully refunded, now marked refunded. */
+  refunded: { name: string; totalCents: number; kitsCancelled: number }[];
   skipped: { name: string; reason: string }[];
   errors: string[];
 }
@@ -511,7 +562,8 @@ export interface ShopifyOrderSyncResult {
 /**
  * Bring in orders Shopify has but we don't, for a date range (YYYY-MM-DD, `to`
  * exclusive, in the shop's time zone). Same rules as the webhooks: paid or free
- * orders only, never twice. Shipping already recorded in Shopify comes along.
+ * orders only, never twice. Shipping already recorded in Shopify comes along,
+ * and orders we have that Shopify shows as fully refunded are marked refunded.
  */
 export async function syncShopifyOrders(
   ctx: StaffContext,
@@ -542,16 +594,26 @@ export async function syncShopifyOrders(
     throw e;
   }
   const ids = payloads.map((p) => String(p.id));
-  const known = new Set(
-    ids.length
-      ? (await getDb().select({ id: s.orders.shopifyOrderId }).from(s.orders).where(inArray(s.orders.shopifyOrderId, ids))).map((r) => r.id)
-      : [],
-  );
-  const result: ShopifyOrderSyncResult = { found: payloads.length, alreadyHere: known.size, created: [], skipped: [], errors: [] };
+  const knownRows = ids.length
+    ? await getDb().select({ id: s.orders.shopifyOrderId, status: s.orders.status, totalCents: s.orders.totalCents }).from(s.orders).where(inArray(s.orders.shopifyOrderId, ids))
+    : [];
+  const known = new Map(knownRows.map((r) => [r.id!, r]));
+  const result: ShopifyOrderSyncResult = { found: payloads.length, alreadyHere: known.size, created: [], refunded: [], skipped: [], errors: [] };
 
   for (const payload of payloads) {
-    if (known.has(String(payload.id))) continue;
     const name = String(payload.name);
+    const mine = known.get(String(payload.id));
+    if (mine) {
+      if (payload.financial_status === "refunded" && mine.status !== "refunded" && mine.status !== "cancelled") {
+        try {
+          const r = await refundShopifyOrder(normalizeShopifyOrder(payload));
+          if (r.status === "refunded") result.refunded.push({ name, totalCents: mine.totalCents, kitsCancelled: r.cancelledKits.length });
+        } catch (e) {
+          result.errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      continue;
+    }
     try {
       const order = normalizeShopifyOrder(payload);
       if (order.cancelledAt) {
@@ -643,7 +705,9 @@ export async function processShopifyWebhook(d: ShopifyDelivery, opts: ShopifyInt
           ? await cancelShopifyOrder(normalizeShopifyOrder(d.payload))
           : d.topic === "orders/create"
             ? await ingestCreatedShopifyOrder(normalizeShopifyOrder(d.payload), opts)
-            : await ingestShopifyOrder(normalizeShopifyOrder(d.payload), opts);
+            : d.topic === "orders/updated"
+              ? await updateShopifyOrder(normalizeShopifyOrder(d.payload), opts)
+              : await ingestShopifyOrder(normalizeShopifyOrder(d.payload), opts);
     const status = result.status === "ignored" || result.status === "duplicate" ? "ignored" : "processed";
     await finish(status, { result });
     return { outcome: status, result };
