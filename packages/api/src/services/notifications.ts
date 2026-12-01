@@ -299,7 +299,8 @@ export async function deliverQueuedEmails(opts: { sender?: EmailSender; ids?: st
         continue;
       }
       const { id } = await sender.send({ ...rendered.message, to: customer.email, idempotencyKey: idempotencyKey(group) });
-      await settle({ status: "sent", providerMessageId: id, sentAt: new Date(now()), error: null });
+      // Keep a copy of what the customer received, for the admin Messages page.
+      await settle({ status: "sent", providerMessageId: id, sentAt: new Date(now()), error: null, subject: rendered.message.subject, body: rendered.message.html });
       result.sent += group.length;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);

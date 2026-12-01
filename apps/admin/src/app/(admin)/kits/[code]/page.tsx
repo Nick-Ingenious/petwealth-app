@@ -2,9 +2,10 @@ import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
-import { AppError, can, getKit } from "@petwealth/api";
+import { AppError, can, getKit, listKitMessages } from "@petwealth/api";
 import { allowedNextStatuses, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
+import { MessageList } from "@/components/message-list";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { Timeline } from "@/components/timeline";
 import { CustomerReportFrame } from "@/components/customer-report-frame";
@@ -37,6 +38,7 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   const released = kit.labResults.some((r) => r.status === "released");
   // Freeing the kit ID is for test or mistaken registrations; never once the lab has reported.
   const canDelete = can(staff, "kits.manage") && kit.labResults.length === 0;
+  const messages = await listKitMessages(staff, kit.id);
 
   return (
     <>
@@ -190,6 +192,12 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                   <ShipmentStatusBadge status={s.status} />
                 </div>
               ))}
+            </CardBody>
+          </Card>
+          <Card>
+            <CardHeader title="Messages" description="Emails and texts the customer got about this kit." />
+            <CardBody>
+              <MessageList items={messages} empty="No messages about this kit yet." />
             </CardBody>
           </Card>
           {canDelete ? (

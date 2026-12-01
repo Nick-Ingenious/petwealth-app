@@ -547,10 +547,24 @@ export const notifications = pgTable(
     status: notificationStatusEnum().notNull().default("queued"),
     providerMessageId: text(),
     error: text(),
+    /** Email subject as sent (null for texts and for emails sent before Dec 2026). */
+    subject: text(),
+    /** What the customer received: the email HTML, or the text message body. */
+    body: text(),
     sentAt: timestamp({ withTimezone: true }),
+    /** From the provider's delivery receipt (Resend webhook for email, Twilio for texts). */
+    deliveredAt: timestamp({ withTimezone: true }),
+    /** First time the email was opened, when Resend open tracking is on. */
+    openedAt: timestamp({ withTimezone: true }),
     ...timestamps,
   },
-  (t) => [index("notifications_status_idx").on(t.status), index("notifications_customer_idx").on(t.customerId)],
+  (t) => [
+    index("notifications_status_idx").on(t.status),
+    index("notifications_customer_idx").on(t.customerId),
+    index("notifications_kit_idx").on(t.kitId),
+    index("notifications_provider_idx").on(t.providerMessageId),
+    index("notifications_created_idx").on(t.createdAt),
+  ],
 );
 
 /** Append-only audit log. Never update or delete rows. */

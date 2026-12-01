@@ -178,7 +178,7 @@ export async function deliverQueuedTexts(opts: { sender: SmsSender; ids?: string
         continue;
       }
       const { id } = await opts.sender.send({ to, body: rendered.body });
-      await db.update(s.notifications).set({ status: "sent", providerMessageId: id, sentAt: new Date(now()), error: null }).where(claimedRows());
+      await db.update(s.notifications).set({ status: "sent", providerMessageId: id, sentAt: new Date(now()), error: null, body: rendered.body }).where(claimedRows());
       result.sent += group.length;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -221,7 +221,7 @@ export async function handleTwilioWebhook(params: Record<string, string>): Promi
     if (status !== "delivered" && !failed) return { outcome: "ignored" };
     await db
       .update(s.notifications)
-      .set(failed ? { status: "failed", error: `Twilio: ${status}${params.ErrorCode ? ` (error ${params.ErrorCode})` : ""}` } : { status: "delivered" })
+      .set(failed ? { status: "failed", error: `Twilio: ${status}${params.ErrorCode ? ` (error ${params.ErrorCode})` : ""}` } : { status: "delivered", deliveredAt: new Date() })
       .where(and(eq(s.notifications.channel, "sms"), eq(s.notifications.providerMessageId, params.MessageSid)));
     return { outcome: "status_updated" };
   }
