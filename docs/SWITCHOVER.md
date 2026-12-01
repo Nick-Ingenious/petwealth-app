@@ -56,12 +56,7 @@ Pick a quiet time. Each step lists how to undo it.
 1. [ ] **Freeze the old app:** stop new kit registrations and its outgoing emails/texts, and turn off the old app's Shopify webhooks so orders aren't processed twice. *(Undo: turn them back on.)*
 2. [ ] **Final data top-up:** migrate anything created in the old app since A3 (idempotent; safe to rerun).
    - Then set `IMPORTED_SHIPMENTS_ACTIVE=true` on the **petwealth-admin** production environment and redeploy. Until then the FedEx tracking poll and "mail your sample" reminders skip returns imported from the old app, because the old app still tracks them and messages those customers.
-3. [ ] **RMA numbers:** the old app's return numbers run `PWR0100007` and up, and ours start at `PWR0100000`, so they overlap. Move ours past every old number. In the production database (Neon SQL editor):
-   ```sql
-   -- Check first: the highest old RMA must be below this.
-   ALTER TABLE shipments ALTER COLUMN number RESTART WITH 500000;
-   ```
-   New mailers then get `PWR0500000` and up. Mailers already made keep their numbers. *(Only ever raise it; never lower it.)*
+3. [x] **RMA numbers:** already done by migration 0016: new mailers get `PWR1000000` and up, above every old-app number. Nothing to run. *(Never restart the `shipments.number` sequence lower.)*
 4. [ ] **Clerk production keys + `PORTAL_URL` + `MCP_RESOURCE_URLS`** in Vercel (the values from A2), for both projects.
 5. [ ] **Redeploy both projects** (production). They now use the production Clerk instances, and email links point to `app.petwealth.com`.
 6. [ ] **DNS:** point `app.petwealth.com` and `admin.petwealth.com` at Vercel (the records from A2). Wait until Vercel shows both as valid with certificates. *(Undo: point DNS back at AWS; the old app takes over again.)*
@@ -78,7 +73,7 @@ Pick a quiet time. Each step lists how to undo it.
 - [ ] `https://admin.petwealth.com` → staff sign-in with Google, dashboard numbers look right, a kit page opens.
 - [ ] `https://app.petwealth.com` → a customer signs up with an email that already has orders in the old app: their pets, kits and results are there.
 - [ ] Scan an **old** kit's QR code (printed by the old app, `app.petwealth.com/activate?kit_id=…`) → lands on `app.petwealth.com/register?kit=…`, and after sign-in comes back to it. Do the same with a tube from a batch generated in the new admin (Kit IDs).
-- [ ] Register a test kit → FedEx QR code shown and emailed; the email's link opens `app.petwealth.com`; the RMA is `PWR05…`.
+- [ ] Register a test kit → FedEx QR code shown and emailed; the email's link opens `app.petwealth.com`; the RMA is `PWR1…`.
 - [ ] Place a Shopify test order → appears in the admin within a minute (check Orders).
 - [ ] Text alerts: with a test customer opted in, move a kit to "received at lab" → the text arrives (9am to 8pm their time). Reply STOP → text alerts turn off in My Information.
 - [ ] `https://admin-v2.petwealth.com` and `https://app-v2.petwealth.com` still load (old links keep working), and `https://app-v2.petwealth.com/sms/opt-in-1-sign-up-phone.png` still opens.
