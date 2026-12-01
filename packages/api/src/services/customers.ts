@@ -93,3 +93,20 @@ export async function updateCustomer(ctx: StaffContext, id: string, input: Custo
     return updated!;
   });
 }
+
+/**
+ * Detaches the customer's portal login, for Support. The next time anyone
+ * signs in to the portal with this customer's email (a new login, or the same
+ * one again), it attaches to this record. Orders, pets, kits and results stay.
+ */
+export async function resetPortalLogin(ctx: StaffContext, id: string) {
+  requirePermission(ctx, "customers.manage");
+  return getDb().transaction(async (tx) => {
+    const existing = await tx.query.customers.findFirst({ where: eq(s.customers.id, id) });
+    if (!existing) throw notFound("Customer");
+    if (!existing.clerkUserId) return { reset: false };
+    await tx.update(s.customers).set({ clerkUserId: null }).where(eq(s.customers.id, id));
+    await recordEvent(tx, { entityType: "customer", entityId: id, type: "customer.login_reset", ...actorFields(ctx), payload: { via: ctx.via } });
+    return { reset: true };
+  });
+}

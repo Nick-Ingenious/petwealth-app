@@ -9,6 +9,7 @@ import { customerRef, formatCents, formatDate, formatDateTime, fullName, orderRe
 import { ShipmentStatusBadge } from "@/components/shipment-status";
 import { CustomerForm } from "./customer-form";
 import { RegisterKits } from "./register-kits";
+import { ResetLogin } from "./reset-login";
 import { RetryLabel } from "./retry-label";
 
 const TEMPLATE_LABEL: Record<string, string> = {
@@ -140,6 +141,31 @@ export default async function CustomerDetail({ params }: PageProps<"/customers/[
           </Card>
         </div>
         <div className="space-y-6">
+          <Card>
+            <CardHeader title="App login" description={c.email} />
+            <CardBody className="space-y-3 text-sm">
+              {c.clerkUserId ? (
+                <p><Badge tone="success">Signed in to the new app</Badge></p>
+              ) : (
+                <>
+                  <p><Badge tone="neutral">No login yet</Badge></p>
+                  <p className="text-ink-muted">
+                    They haven&apos;t signed in since the switch to the new app. Ask them to go to app.petwealth.com, enter this exact email and
+                    create a password. Everything on this page appears once they confirm the code we email them.
+                  </p>
+                </>
+              )}
+              {c.clerkUserId && can(staff, "customers.manage") ? (
+                <>
+                  <p className="text-ink-muted">
+                    If they can&apos;t get in with this email (for example they made a new login with another address), reset it. The next login
+                    with this email attaches here, and nothing else changes.
+                  </p>
+                  <ResetLogin customerId={c.id} email={c.email} />
+                </>
+              ) : null}
+            </CardBody>
+          </Card>
           <Card>
             <CardHeader title="Pets" />
             <CardBody className="space-y-3">
