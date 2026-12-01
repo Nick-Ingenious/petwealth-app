@@ -66,6 +66,11 @@ export function SyncOrdersButton({ configured }: { configured: boolean }) {
                 {created.length ? ` (${money(created.reduce((a, c) => a + c.totalCents, 0))})` : ""}.
               </p>
               {created.length ? <p className="text-ink-muted">Added: {created.map((c) => c.name).join(", ")}</p> : null}
+              {result.data.refunded.length ? (
+                <p className="text-ink">
+                  Marked refunded: {result.data.refunded.map((r) => `${r.name} (${money(r.totalCents)}${r.kitsCancelled ? `, ${r.kitsCancelled} kits cancelled` : ""})`).join(", ")}
+                </p>
+              ) : null}
               {result.data.skipped.length ? (
                 <p className="text-ink-muted">Not added: {result.data.skipped.map((s) => `${s.name} (${s.reason})`).join(", ")}</p>
               ) : null}

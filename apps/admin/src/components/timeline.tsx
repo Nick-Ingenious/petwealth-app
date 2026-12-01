@@ -16,6 +16,7 @@ const isStatus = (v: unknown): v is KitStatus => typeof v === "string" && (KIT_S
 const LABELS: Record<string, string> = {
   "order.created": "Order placed",
   "order.cancelled": "Order cancelled",
+  "order.refunded": "Order refunded in Shopify",
   "order.needs_attention": "⚠ Needs attention",
   "order.note": "Note added",
   "order.tracking_added": "Outbound tracking added",

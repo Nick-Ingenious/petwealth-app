@@ -61,7 +61,7 @@ Pick a quiet time. Each step lists how to undo it.
 5. [ ] **Redeploy both projects** (production). They now use the production Clerk instances, and email links point to `app.petwealth.com`.
 6. [ ] **DNS:** point `app.petwealth.com` and `admin.petwealth.com` at Vercel (the records from A2). Wait until Vercel shows both as valid with certificates. *(Undo: point DNS back at AWS; the old app takes over again.)*
 7. [ ] **Outside services → new addresses:**
-   - **Shopify:** webhooks (`orders/create`, `orders/paid`, `orders/cancelled`, `fulfillments/create`, `fulfillments/update`) → `https://admin.petwealth.com/api/webhooks/shopify`; the Shopify app's **App URL** and redirect URLs → `https://admin.petwealth.com`. Same signing secret, so nothing changes in Vercel. (See [SHOPIFY.md](SHOPIFY.md).)
+   - **Shopify:** webhooks (`orders/create`, `orders/paid`, `orders/updated`, `orders/cancelled`, `fulfillments/create`, `fulfillments/update`) → `https://admin.petwealth.com/api/webhooks/shopify`; the Shopify app's **App URL** and redirect URLs → `https://admin.petwealth.com`. Same signing secret, so nothing changes in Vercel. (See [SHOPIFY.md](SHOPIFY.md).)
    - **Twilio:** number (855) 893-0444 → "A message comes in" → `https://admin.petwealth.com/api/webhooks/twilio`, HTTP POST. Delivery receipts follow automatically.
    - **Staff assistant in Claude:** remove the old connector and add `https://admin.petwealth.com/api/mcp`.
 8. [ ] **Update links you control** that point at the old app (petwealth.com site header/footer, Klaviyo emails, the kit booklet QR target if it isn't already `app.petwealth.com`).

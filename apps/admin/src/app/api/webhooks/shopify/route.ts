@@ -4,7 +4,7 @@ import { isShopifyTopic, normalizeShopDomain, verifyShopifyHmac } from "@petweal
 import { shopifyIntakeOptions } from "@/lib/shopify";
 
 /**
- * Shopify webhook receiver. Subscribe `orders/create`, `orders/paid`, `orders/cancelled`,
+ * Shopify webhook receiver. Subscribe `orders/create`, `orders/paid`, `orders/updated`, `orders/cancelled`,
  * `fulfillments/create` and `fulfillments/update` to
  * https://<admin-domain>/api/webhooks/shopify (JSON format).
  *

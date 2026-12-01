@@ -6,7 +6,7 @@ fulfilment and tracking back to Shopify, and we read it from there to mark kits
 Shipped and Delivered.
 
 ```
-Shopify ──(orders/create, orders/paid, orders/cancelled,
+Shopify ──(orders/create, orders/paid, orders/updated, orders/cancelled,
           fulfillments/create, fulfillments/update)──► POST /api/webhooks/shopify
             signed with HMAC-SHA256             │ verify signature + shop domain
                                                 ▼
@@ -21,6 +21,10 @@ Shopify ──(orders/create, orders/paid, orders/cancelled,
 Faire and other sales channels create orders that are already paid, and $0 orders (samples) are never "paid", so Shopify never sends `orders/paid` for them. `orders/create` brings in any order that is paid, partly paid or free; anything still pending waits for `orders/paid`. Both are idempotent, so an order that sends both is imported once.
 
 To catch up on orders a webhook missed, use **Orders, Sync orders from Shopify** in the admin (any date range up to 3 months).
+
+## Refunds
+
+`orders/updated` watches for orders Shopify shows as **fully refunded**: the order is marked refunded (so it stops counting as revenue) and kits that haven't shipped are cancelled. Kits already shipped are left alone and listed on the order's timeline. Partial refunds change nothing. **Sync orders from Shopify** applies the same rule to orders already in the admin.
 
 ## What happens on `orders/paid`
 1. **Customer** is matched by Shopify customer id, then by email (case-insensitive). New customers are created; for existing ones we only *fill gaps* (missing phone/name) and never overwrite edits.
@@ -57,7 +61,7 @@ Each sync asks Shopify for a fresh 24-hour token with the client credentials gra
 - Logs contain ids and outcomes only — never customer details.
 
 ## Setup (per environment)
-1. In Shopify admin: **Settings → Notifications → Webhooks** (or a custom app's webhook subscriptions) → add **Order creation** (`orders/create`), **Order payment** (`orders/paid`), **Order cancellation** (`orders/cancelled`), **Fulfillment creation** (`fulfillments/create`) and **Fulfillment update** (`fulfillments/update`), format **JSON**, URL `https://<admin domain>/api/webhooks/shopify`.
+1. In Shopify admin: **Settings → Notifications → Webhooks** (or a custom app's webhook subscriptions) → add **Order creation** (`orders/create`), **Order payment** (`orders/paid`), **Order update** (`orders/updated`), **Order cancellation** (`orders/cancelled`), **Fulfillment creation** (`fulfillments/create`) and **Fulfillment update** (`fulfillments/update`), format **JSON**, URL `https://<admin domain>/api/webhooks/shopify`.
 2. Copy the webhook **signing secret** into Vercel as `SHOPIFY_WEBHOOK_SECRET`, and set `SHOPIFY_SHOP_DOMAIN` to the store's `*.myshopify.com` domain.
 3. Optional: `SHOPIFY_ACCEPT_TEST_ORDERS` (default: accepted everywhere except Vercel production) and `SHOPIFY_SMS_CONSENT_MODE` (below).
 4. Place a test order and check it appears under **Orders**.

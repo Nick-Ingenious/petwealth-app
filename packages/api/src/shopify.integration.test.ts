@@ -242,10 +242,35 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     expect((await deliver(sample, "orders/create")).result?.status).toBe("created");
   });
 
+  it("marks fully refunded orders refunded and cancels kits that haven't shipped", async () => {
+    const order = makeOrder();
+    const intake = await deliver(order);
+    if (intake.result?.status !== "created") throw new Error("expected created");
+
+    expect((await deliver({ ...order, financial_status: "partially_refunded" }, "orders/updated")).result).toMatchObject({ status: "ignored" });
+    const out = await deliver({ ...order, financial_status: "refunded" }, "orders/updated");
+    expect(out.result).toMatchObject({ status: "refunded", alreadyShipped: [] });
+    if (out.result?.status !== "refunded") throw new Error("expected refunded");
+    expect(out.result.cancelledKits).toHaveLength(4);
+    const [row] = await getDb().select().from(s.orders).where(eq(s.orders.id, intake.result.orderId));
+    expect(row?.status).toBe("refunded");
+    const kits = await getDb().select().from(s.kits).where(eq(s.kits.orderId, intake.result.orderId));
+    expect(new Set(kits.map((k) => k.status))).toEqual(new Set(["cancelled"]));
+    expect((await deliver({ ...order, financial_status: "refunded" }, "orders/updated")).result?.status).toBe("duplicate");
+  });
+
+  it("brings in a paid order on orders/updated if create and paid never arrived", async () => {
+    expect((await deliver(makeOrder(), "orders/updated")).result?.status).toBe("created");
+    expect((await deliver(makeOrder((o) => (o.financial_status = "refunded")), "orders/updated")).result?.status).toBe("ignored");
+  });
+
   it("syncs orders Shopify has and we don't, with their shipping, and is safe to run again", async () => {
     const staff: StaffContext = { kind: "staff", staffId: randomUUID(), email: "ops@petwealth.com", name: null, role: "super_admin", permissions: new Set(ALL_PERMISSIONS), via: "admin_ui" };
     const already = makeOrder();
     await deliver(already);
+    const refundedHere = makeOrder();
+    await deliver(refundedHere);
+    refundedHere.financial_status = "refunded";
     const missing = makeOrder((o) => (o.name = `#M${o.id}`));
     const unpaid = makeOrder((o) => (o.financial_status = "pending"));
     const cancelled = makeOrder((o) => (o.cancelled_at = "2026-11-20T10:00:00Z"));
@@ -289,7 +314,7 @@ describe.skipIf(!run)("shopify intake (db)", () => {
         // Order fields only: the app has read_orders, not read_customers or read_products.
         expect(query).not.toMatch(/customer \{|variant \{|product \{/);
         expect(variables.query).toBe("created_at:>='2026-11-01' created_at:<'2026-12-01'");
-        return Response.json({ data: { orders: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [already, missing, unpaid, cancelled].map(toGql) } } });
+        return Response.json({ data: { orders: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [already, refundedHere, missing, unpaid, cancelled].map(toGql) } } });
       }
       const ours = variables.id === `gid://shopify/Order/${missing.id}`;
       return Response.json({
@@ -306,7 +331,8 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     const args = { from: "2026-11-01", to: "2026-12-01", intake: opts, shopDomain: "petwealth-test.myshopify.com", clientId: "id", clientSecret: "secret", fetchImpl };
 
     const out = await syncShopifyOrders(staff, args);
-    expect(out).toMatchObject({ found: 4, alreadyHere: 1, errors: [] });
+    expect(out).toMatchObject({ found: 5, alreadyHere: 2, errors: [] });
+    expect(out.refunded).toEqual([{ name: refundedHere.name, totalCents: Math.round(Number(refundedHere.total_price) * 100), kitsCancelled: 4 }]);
     expect(out.created.map((c) => c.name)).toEqual([missing.name]);
     expect(out.created[0]!.kits).toBe(4);
     expect(out.skipped.map((x) => x.name).sort()).toEqual([cancelled.name, unpaid.name].sort());
@@ -315,7 +341,7 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     expect(kits.map((k) => k.status)).toEqual(["shipped", "shipped", "shipped", "shipped"]);
 
     const again = await syncShopifyOrders(staff, args);
-    expect(again).toMatchObject({ alreadyHere: 2, created: [] });
+    expect(again).toMatchObject({ alreadyHere: 3, created: [], refunded: [] });
     await expect(syncShopifyOrders(staff, { ...args, to: "2026-11-01" })).rejects.toThrow(/start date/);
   });
 });
