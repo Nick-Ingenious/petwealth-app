@@ -2,12 +2,19 @@ import { formatCents, kitDisplayName, type Panel, type Species } from "@petwealt
 
 export { formatCents, kitDisplayName };
 
-const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" });
-const dateTimeFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
+/**
+ * Times are shown in US Eastern, like the portal and lab reports. Pages render
+ * on the server, which runs in UTC, so without this an evening registration
+ * showed as the next day.
+ */
+export const TIME_ZONE = "America/New_York";
+
+const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: TIME_ZONE });
+const dateTimeFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
 
 export const formatDate = (d: Date | string | null | undefined) => (d ? dateFmt.format(new Date(d)) : "–");
 export const formatDateTime = (d: Date | string | null | undefined) => (d ? dateTimeFmt.format(new Date(d)) : "–");
-const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit" });
+const timeFmt = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
 export const formatTime = (d: Date | string | null | undefined) => (d ? timeFmt.format(new Date(d)) : "");
 
 export function fullName(p: { firstName?: string | null; lastName?: string | null } | null | undefined): string {
