@@ -10,6 +10,8 @@ import { requireStaff } from "@/lib/auth";
 export const metadata = { title: "Dashboard" };
 
 const RANGES = [
+  { value: "this_month", label: "This month" },
+  { value: "last_month", label: "Last month" },
   { value: "7", label: "Last 7 days" },
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
@@ -21,8 +23,10 @@ const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n ==
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const staff = await requireStaff("dashboard.view");
   const sp = await searchParams;
-  const d = await getDashboard(staff, { days: sp.days });
-  const label = RANGES.find((r) => r.value === String(d.range.days))?.label ?? "";
+  const d = await getDashboard(staff, { range: sp.range, days: sp.days });
+  // "Nov 1-30, 2026" for months; "Last 30 days" for rolling windows.
+  const label = d.range.range.endsWith("month") ? d.range.dates.replace(/, \d{4}$/, "") : d.range.label;
+  const vs = `vs ${d.range.compareLabel}`;
 
   return (
     <>
@@ -30,12 +34,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         icon={<LayoutGrid className="size-6" />}
         title="Dashboard"
         description={`Welcome back${staff.name ? `, ${staff.name.split(" ")[0]}` : ""}. Here's your Petwealth overview.`}
-        actions={<FilterSelect name="days" label="Last 30 days" options={RANGES.filter((r) => r.value !== "30")} />}
+        actions={<FilterSelect name="range" label="This month" options={RANGES.filter((r) => r.value !== "this_month")} />}
       />
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total · change vs previous period`} />
-        <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint="Excludes refunded orders" />
+        <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total · change ${vs}`} />
+        <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint={`Excludes refunded orders · change ${vs}`} />
         <StatCard icon={<Users className="size-5" />} label="Customers (all time)" value={d.kpis.customers.value.toLocaleString()} change={d.kpis.customers.changePct} hint={`${d.kpis.customers.newInRange} new · ${label.toLowerCase()}`} />
         <StatCard icon={<FlaskConical className="size-5" />} label="Kits at or headed to the lab" value={d.kpis.inProgressKits.value.toLocaleString()} hint="In transit, received, processing, rerun" />
       </div>

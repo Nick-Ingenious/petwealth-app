@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { dashboardPeriod } from "./services/dashboard";
 import { binTurnarounds, median, recentMonths, resolvePeriod, weekBuckets, weekIndex } from "./services/report-periods";
 
 const at = (iso: string) => new Date(iso);
@@ -20,6 +21,11 @@ describe("report periods", () => {
     expect(p).toMatchObject({ isPartial: false, label: "Oct 1-31, 2026", prevLabel: "Sep 1-30" });
     expect(p.to.toISOString()).toBe("2026-11-01T04:00:00.000Z");
     expect(p.prevTo.toISOString()).toBe("2026-10-01T04:00:00.000Z");
+  });
+
+  it("compares a finished 30-day month with all 31 days of the month before", () => {
+    const p = resolvePeriod("2026-11", at("2026-12-05T15:00:00Z"));
+    expect(p.prevLabel).toBe("Oct 1-31");
   });
 
   it("never compares past the end of a shorter month", () => {
@@ -69,5 +75,32 @@ describe("report maths", () => {
     const bins = binTurnarounds([2, 12, 12.5, 30, 48, 48.1, 100]);
     expect(bins.map((b) => b.n)).toEqual([2, 1, 1, 1, 1, 1]);
     expect(bins.filter((b) => b.onTime).reduce((s, b) => s + b.n, 0)).toBe(5);
+  });
+});
+
+describe("dashboard ranges", () => {
+  // Dec 5, 10 AM Eastern
+  const now = at("2026-12-05T15:00:00Z");
+
+  it("this month runs from the 1st (Eastern) to now, compared with the same days last month", () => {
+    const p = dashboardPeriod("this_month", now);
+    expect(p).toMatchObject({ label: "This month", dates: "Dec 1-5, 2026", compareLabel: "Nov 1-5", bucket: "day" });
+    expect(p.from.toISOString()).toBe("2026-12-01T05:00:00.000Z");
+    expect(p.to).toEqual(now);
+  });
+
+  it("last month is the whole month, compared with the whole month before", () => {
+    const p = dashboardPeriod("last_month", now);
+    expect(p).toMatchObject({ label: "Last month", dates: "Nov 1-30, 2026", compareLabel: "Oct 1-31" });
+    expect(p.from.toISOString()).toBe("2026-11-01T04:00:00.000Z");
+    expect(p.to.toISOString()).toBe("2026-12-01T05:00:00.000Z");
+    expect(p.prevTo.toISOString()).toBe("2026-11-01T04:00:00.000Z");
+  });
+
+  it("keeps the rolling windows", () => {
+    const p = dashboardPeriod("30", now);
+    expect(p).toMatchObject({ label: "Last 30 days", compareLabel: "previous 30 days", bucket: "week" });
+    expect(p.to).toEqual(now);
+    expect(p.prevTo).toEqual(p.from);
   });
 });
