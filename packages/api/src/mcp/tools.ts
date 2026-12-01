@@ -11,6 +11,7 @@ import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
 import { getCustomer, listCustomers } from "../services/customers";
 import { getDashboard } from "../services/dashboard";
+import { detectionStatsSchema, getDetectionStats } from "../services/detections";
 import { getKit, listKits } from "../services/kits";
 import { getLabBatch, listLabBatches, uploadLabFile } from "../services/lab";
 import { reviewLabBatch } from "../services/lab-review";
@@ -144,6 +145,15 @@ export const STAFF_TOOLS: StaffTool[] = [
     inputSchema: z.object({ id: z.string().uuid() }),
     readOnly: true,
     run: (ctx, a) => getOrder(ctx, a.id),
+  }),
+  tool({
+    name: "get_detection_stats",
+    title: "Pathogen detection rates",
+    description:
+      "How often each pathogen was detected across ALL released lab results, including every result imported from the old app, grouped by species and test (fecal, oral, respiratory). Use this for questions like 'what is detected most often' or 'how common is Giardia in cats'. Optional filters: species, test, and a date range on when the lab reported (from inclusive, to exclusive, YYYY-MM-DD). Unreleased results awaiting review are not counted; get_lab_run has those.",
+    inputSchema: detectionStatsSchema,
+    readOnly: true,
+    run: (ctx, a) => getDetectionStats(ctx, a),
   }),
   tool({
     name: "list_lab_runs",
