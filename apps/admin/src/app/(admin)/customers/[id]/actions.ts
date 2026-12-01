@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { updateCustomer } from "@petwealth/api";
+import { resetPortalLogin, updateCustomer } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 export async function updateCustomerAction(id: string, _prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -18,4 +18,11 @@ export async function updateCustomerAction(id: string, _prev: ActionResult | nul
   revalidatePath(`/customers/${id}`);
   revalidatePath("/customers");
   return { ok: true, data: undefined, message: "Customer saved." };
+}
+
+export async function resetPortalLoginAction(id: string): Promise<ActionResult> {
+  const result = await runAction((staff) => resetPortalLogin(staff, id));
+  if (!result.ok) return result;
+  revalidatePath(`/customers/${id}`);
+  return { ok: true, data: undefined, message: "Login reset. The customer can now sign in with this email." };
 }
