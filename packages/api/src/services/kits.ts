@@ -188,6 +188,86 @@ export async function receiveKit(ctx: StaffContext, input: z.input<typeof receiv
   });
 }
 
+/** Statuses a kit can be registered from (see returns.ts); a reset kit goes back to one of them. */
+const BEFORE_REGISTRATION: readonly KitStatus[] = ["ordered", "label_created", "shipped", "delivered"];
+
+export interface DeleteKitResult {
+  code: string;
+  /** "deleted": the kit is gone. "reset": it belongs to an order, so it went back to waiting for a tube. */
+  outcome: "deleted" | "reset";
+  /** RMA numbers of return mailers deleted because this was their only kit. */
+  mailersDeleted: string[];
+}
+
+/**
+ * Staff "Delete kit": frees the printed kit ID so it can be registered again,
+ * e.g. after a test registration. Refused once the lab has reported on the kit.
+ *
+ * - Return mailers that held only this kit are deleted with their label;
+ *   shared mailers and outbound shipments just lose the link.
+ * - Unsent emails and texts about the kit are cancelled.
+ * - A kit from an order isn't removed (the order still sold it): it goes back
+ *   to waiting for a tube, with no ID or pet. This is the one place besides
+ *   `changeKitStatus` that writes `kits.status`, because the state machine
+ *   never moves backwards; it is logged as `kit.reset`.
+ */
+export async function deleteKit(ctx: StaffContext, code: string): Promise<DeleteKitResult> {
+  requirePermission(ctx, "kits.manage");
+  return getDb().transaction(async (tx) => {
+    const kit = await lockKitByCode(tx, code);
+    const kitCode = kit.code!;
+    const [results] = await tx.select({ n: count() }).from(s.labResults).where(eq(s.labResults.kitId, kit.id));
+    if (results!.n > 0) throw conflict(`${kitCode} has lab results, so it can't be deleted.`);
+
+    const links = await tx
+      .select({
+        shipmentId: s.shipmentKits.shipmentId,
+        direction: s.shipments.direction,
+        rmaNumber: s.shipments.rmaNumber,
+        kitsOnIt: sql<number>`(select count(*)::int from shipment_kits x where x.shipment_id = ${s.shipmentKits.shipmentId})`,
+      })
+      .from(s.shipmentKits)
+      .innerJoin(s.shipments, eq(s.shipments.id, s.shipmentKits.shipmentId))
+      .where(eq(s.shipmentKits.kitId, kit.id));
+    const soleMailers = links.filter((l) => l.direction === "return" && l.kitsOnIt === 1);
+    if (soleMailers.length) await tx.delete(s.shipments).where(inArray(s.shipments.id, soleMailers.map((l) => l.shipmentId)));
+    await tx.delete(s.shipmentKits).where(eq(s.shipmentKits.kitId, kit.id));
+    await tx.delete(s.notifications).where(and(eq(s.notifications.kitId, kit.id), eq(s.notifications.status, "queued")));
+
+    const mailersDeleted = soleMailers.map((l) => l.rmaNumber).filter((r): r is string => !!r);
+    const payload = { code: kitCode, mailersDeleted, via: ctx.via };
+
+    if (kit.orderId) {
+      // Back to the status it had before the customer registered it.
+      const [activation] = await tx
+        .select({ payload: s.events.payload })
+        .from(s.events)
+        .where(
+          and(
+            eq(s.events.entityType, "kit"),
+            eq(s.events.entityId, kit.id),
+            eq(s.events.type, "kit.status_changed"),
+            sql`${s.events.payload}->>'to' = 'activated'`,
+          ),
+        )
+        .orderBy(desc(s.events.occurredAt))
+        .limit(1);
+      const before = activation?.payload.from as KitStatus | undefined;
+      const status: KitStatus = before && BEFORE_REGISTRATION.includes(before) ? before : kit.shippedAt ? "shipped" : "ordered";
+      await tx
+        .update(s.kits)
+        .set({ code: null, petId: null, status, statusChangedAt: new Date(), activatedAt: null, receivedAt: null, completedAt: null })
+        .where(eq(s.kits.id, kit.id));
+      await recordEvent(tx, { entityType: "kit", entityId: kit.id, type: "kit.reset", ...actorFields(ctx), payload: { ...payload, from: kit.status, to: status } });
+      return { code: kitCode, outcome: "reset", mailersDeleted };
+    }
+
+    await tx.delete(s.kits).where(eq(s.kits.id, kit.id));
+    await recordEvent(tx, { entityType: "kit", entityId: kit.id, type: "kit.deleted", ...actorFields(ctx), payload: { ...payload, status: kit.status } });
+    return { code: kitCode, outcome: "deleted", mailersDeleted };
+  });
+}
+
 /** Most recent lab check-ins, for the Receive Kits page. */
 export async function listRecentlyReceived(ctx: StaffContext, limit = 25) {
   requirePermission(ctx, "kits.receive");

@@ -21,6 +21,8 @@ const LABELS: Record<string, string> = {
   "order.tracking_added": "Outbound tracking added",
   "order.tracking_updated": "Outbound tracking changed",
   "kit.created": "Kit ordered",
+  "kit.reset": "Kit ID removed, waiting for its tube again",
+  "kit.deleted": "Kit deleted",
   "kit.shipping_exception": "⚠ FedEx shipping exception",
   "shipment.created": "Return mailer opened",
   "shipment.label_created": "FedEx return code created",

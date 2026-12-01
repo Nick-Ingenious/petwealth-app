@@ -1,3 +1,4 @@
+import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
@@ -9,6 +10,7 @@ import { Timeline } from "@/components/timeline";
 import { CustomerReportFrame } from "@/components/customer-report-frame";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, fullName, kitName, orderRef } from "@/lib/format";
+import { DeleteKitButton } from "./delete-kit-button";
 import { StatusForm } from "./status-form";
 
 const CARRIER_LABEL: Record<string, string> = { fedex: "FedEx", usps: "USPS", ups: "UPS", dhl: "DHL" };
@@ -33,6 +35,8 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   // Receiving is done from the scanner page; everything else needs kits.manage.
   const next = can(staff, "kits.manage") ? allowedNextStatuses(kit.status) : [];
   const released = kit.labResults.some((r) => r.status === "released");
+  // Freeing the kit ID is for test or mistaken registrations; never once the lab has reported.
+  const canDelete = can(staff, "kits.manage") && kit.labResults.length === 0;
 
   return (
     <>
@@ -188,6 +192,19 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
               ))}
             </CardBody>
           </Card>
+          {canDelete ? (
+            <Card>
+              <CardHeader title="Delete kit" />
+              <CardBody>
+                <DeleteKitButton
+                  code={kit.code!}
+                  orderLabel={kit.order ? orderRef(kit.order.number) : null}
+                  mailers={kit.shipments.filter((s) => s.direction === "return" && s.rmaNumber).map((s) => s.rmaNumber!)}
+                  goTo={(kit.order ? `/orders/${kit.order.id}` : kit.customer ? `/customers/${kit.customer.id}` : "/kits") as Route}
+                />
+              </CardBody>
+            </Card>
+          ) : null}
         </div>
       </div>
       {released ? (
