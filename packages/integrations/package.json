@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Third-party adapters (Shopify, FedEx, Resend email, Claude lab summaries, AI breed pictures, Twilio SMS, kit label files). Pure parsing + verification; no database access.",
+  "description": "Third-party adapters (Shopify, FedEx, Resend email, Claude lab summaries, AI breed pictures, Twilio SMS, kit label files, Google Ads and Meta spend). Pure parsing + verification; no database access.",
   "exports": {
     "./shopify": "./src/shopify/index.ts",
     "./carrier": "./src/carrier/index.ts",
@@ -11,7 +11,8 @@
     "./ai": "./src/ai/index.ts",
     "./sms": "./src/sms/index.ts",
     "./push": "./src/push/index.ts",
-    "./kits": "./src/kits/index.ts"
+    "./kits": "./src/kits/index.ts",
+    "./ads": "./src/ads/index.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",

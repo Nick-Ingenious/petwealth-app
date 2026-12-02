@@ -29,6 +29,7 @@ export const PERMISSIONS = {
   "staff.manage": { module: "User Management", label: "Invite / disable staff", kind: "action" },
   "permissions.manage": { module: "Permissions", label: "Edit role permissions", kind: "action" },
   "api.access": { module: "API", label: "Use the API docs & MCP", kind: "page" },
+  "acquisition.view": { module: "Acquisition", label: "View ad spend and CAC", kind: "page" },
 } as const satisfies Record<string, { module: string; label: string; kind: "page" | "action" }>;
 
 export type Permission = keyof typeof PERMISSIONS;

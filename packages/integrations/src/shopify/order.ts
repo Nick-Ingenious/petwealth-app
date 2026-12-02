@@ -3,6 +3,7 @@
  * validated, provider-neutral shape. Only fields we use are parsed; everything
  * else is ignored, so Shopify adding fields never breaks ingestion.
  */
+import { attributeOrder, type OrderAttribution } from "@petwealth/domain";
 import { z } from "zod";
 
 const id = z.union([z.number(), z.string()]).transform(String);
@@ -51,6 +52,9 @@ export const shopifyOrderPayloadSchema = z.object({
   total_tax: money,
   total_price: money,
   total_shipping_price_set: moneySet,
+  /** First-visit landing page (path plus query, so UTMs and click ids) and referrer. */
+  landing_site: text,
+  referring_site: text,
   customer: z
     .object({
       id,
@@ -93,6 +97,8 @@ export interface NormalizedOrder {
   shippingCents: number;
   taxCents: number;
   totalCents: number;
+  /** Where the buyer came from on their first visit. */
+  attribution: OrderAttribution;
   customer: {
     shopifyCustomerId: string | null;
     email: string;
@@ -160,6 +166,7 @@ export function normalizeShopifyOrder(payload: unknown): NormalizedOrder {
     shippingCents: o.total_shipping_price_set?.shop_money.amount ?? 0,
     taxCents: o.total_tax,
     totalCents: o.total_price,
+    attribution: attributeOrder({ landingSite: o.landing_site, referringSite: o.referring_site }),
     customer: {
       shopifyCustomerId: o.customer?.id ?? null,
       email,
