@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Link } from "expo-router";
 import { useSignUp } from "@clerk/expo";
-import { AuthScreen, AuthTitle, clerkMessage } from "@/components/auth";
+import { AuthScreen, AuthTitle, PendingKitNote, clerkMessage } from "@/components/auth";
 import { SocialSignIn } from "@/components/social-sign-in";
 import { Button, ErrorBanner, Field, T } from "@/components/ui";
 import { colors } from "@/lib/theme";
@@ -61,6 +61,7 @@ export default function SignUpScreen() {
       <T size={20} color={colors.zinc500} style={{ marginTop: 12 }}>
         Activate your Petwealth kit in under 2 minutes.
       </T>
+      <PendingKitNote action="Create an account" />
       <SocialSignIn onError={setError} />
       <View style={{ gap: 16, marginTop: 16 }}>
         <ErrorBanner message={error} />
