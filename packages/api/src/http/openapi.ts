@@ -8,6 +8,7 @@
 import { OpenAPIRegistry, OpenApiGeneratorV31, extendZodWithOpenApi } from "@asteasolutions/zod-to-openapi";
 import { z } from "zod";
 import {
+  KIT_CLOSE_REASONS,
   KIT_STATUSES,
   PANELS,
   SPECIES,
@@ -125,6 +126,20 @@ registry.registerPath({
   summary: "Change a kit's status", description: "Only transitions allowed by the kit lifecycle succeed (409 otherwise). Requires `kits.manage`.",
   request: { params: z.object({ code: KitCode }), body: { content: { "application/json": { schema: z.object({ to: KitStatus, note: z.string().max(500).optional() }) } } } },
   responses: { 200: json(one(KitSummary.partial())), 409: json(ErrorBody, "Invalid transition"), ...errors },
+});
+registry.registerPath({
+  method: "post", path: "/api/v1/kits/{code}/close-out", tags: ["Kits"], security,
+  summary: "Close out a kit",
+  description:
+    "Ends a kit that can't be completed normally, without marking it completed: `damaged_in_transit`, `lost_in_transit` or `unable_to_process` (no internal control). Works from any open status; the kit moves to `closed` and leaves the open pipeline. Optionally links the replacement kit sent to the customer. Requires `kits.manage`.",
+  request: {
+    params: z.object({ code: KitCode }),
+    body: { content: { "application/json": { schema: z.object({ reason: z.enum(KIT_CLOSE_REASONS), note: z.string().max(500).optional(), replacementKitCode: KitCode.optional() }) } } },
+  },
+  responses: {
+    200: json(one(KitSummary.partial().extend({ closeReason: z.enum(KIT_CLOSE_REASONS), replacement: z.object({ id: Uuid, code: z.string().nullable() }).nullable() }))),
+    404: json(ErrorBody, "Unknown kit or replacement kit"), 409: json(ErrorBody, "Kit already completed, cancelled or closed out"), ...errors,
+  },
 });
 registry.registerPath({
   method: "get", path: "/api/v1/customers", tags: ["Customers"], security, summary: "List customers",

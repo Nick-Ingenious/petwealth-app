@@ -33,7 +33,7 @@ export const TEST_STEPS: StepDef[] = [
 /** Position in the happy path. A rerun is still being processed by the lab. */
 function rank(status: KitStatus): number {
   if (status === "rerun") return PIPELINE_STATUSES.indexOf("processing");
-  if (status === "cancelled") return -1;
+  if (status === "cancelled" || status === "closed") return -1;
   return PIPELINE_STATUSES.indexOf(status);
 }
 
@@ -56,7 +56,8 @@ interface EventLike {
 }
 
 export function computeSteps(steps: StepDef[], kits: KitLike[], events: EventLike[], placedAt: Date): StepState[] {
-  const active = kits.filter((k) => k.status !== "cancelled");
+  // Cancelled and closed-out kits will never finish, so they don't hold the order back.
+  const active = kits.filter((k) => k.status !== "cancelled" && k.status !== "closed");
   const level = active.length ? Math.min(...active.map((k) => rank(k.status))) : -1;
 
   // Every status each kit has entered, with when.

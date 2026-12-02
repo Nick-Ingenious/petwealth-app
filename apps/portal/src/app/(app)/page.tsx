@@ -10,7 +10,8 @@ const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric
 
 /** Same buckets as the old app: registered until the lab has it, processing at the lab, completed when results are out. */
 function groupFor(status: KitStatus): TestRow["group"] {
-  if (status === "completed") return "completed";
+  // A closed-out kit is finished too: it sits with the completed ones, labelled "Closed".
+  if (status === "completed" || status === "closed") return "completed";
   if (status === "received_at_lab" || status === "processing" || status === "rerun") return "processing";
   return "registered";
 }
@@ -26,7 +27,7 @@ export default async function HomePage() {
   const ctx = await requireCustomer({ next: "/" });
   const home = await getPortalHome(ctx);
 
-  const rows: TestRow[] = [...home.activeKits, ...home.completedKits]
+  const rows: TestRow[] = [...home.activeKits, ...home.completedKits, ...home.closedKits]
     .map((k) => ({
       code: k.code,
       href: k.hasResults ? `/kits/${k.code}/results` : `/kits/${k.code}`,
@@ -36,6 +37,7 @@ export default async function HomePage() {
       kitName: kitDisplayName(k.species, k.panel),
       registeredAt: k.activatedAt ?? k.statusChangedAt,
       group: groupFor(k.status),
+      closed: k.status === "closed",
       hasResults: k.hasResults,
     }))
     // Newest registration first, as in the old app.

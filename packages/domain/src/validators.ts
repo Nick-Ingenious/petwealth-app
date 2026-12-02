@@ -4,7 +4,7 @@
  */
 import { z } from "zod";
 import { PANELS, SPECIES } from "./catalog";
-import { KIT_STATUSES } from "./kit-lifecycle";
+import { KIT_CLOSE_REASONS, KIT_STATUSES } from "./kit-lifecycle";
 import { normalizeKitCode, KIT_CODE_PATTERN } from "./kit-code";
 import { ALL_PERMISSIONS, ROLE_KEYS } from "./rbac";
 
@@ -93,6 +93,18 @@ export const kitTransitionSchema = z.object({
   to: z.enum(KIT_STATUSES),
   note: trimmed(500).optional(),
 });
+
+/** Staff "Close out kit": a final state for a kit that can't be completed normally. */
+export const kitCloseOutSchema = z.object({
+  kitCode: kitCodeSchema,
+  reason: z.enum(KIT_CLOSE_REASONS, "Choose why the kit is being closed out"),
+  note: trimmed(500).optional(),
+  /** The kit sent to the customer instead, if any. Blank means none. */
+  replacementKitCode: z
+    .union([kitCodeSchema, z.literal("").transform(() => undefined)])
+    .optional(),
+});
+export type KitCloseOutInput = z.input<typeof kitCloseOutSchema>;
 
 export const staffInviteSchema = z.object({
   email: z.email().trim().toLowerCase(),

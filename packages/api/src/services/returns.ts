@@ -392,6 +392,9 @@ export async function refreshTracking(opts: { carrier?: Carrier; limit?: number;
         importedShipmentsActive() ? undefined : isNull(s.shipments.legacyId),
         sql`${s.shipments.trackingNumber} is not null`,
         or(isNull(s.shipments.lastTrackedAt), lt(s.shipments.lastTrackedAt, new Date(now.getTime() - TRACK_EVERY_MS))),
+        // Stop tracking a mailer once every kit in it is closed out (e.g. lost in transit).
+        sql`not (exists (select 1 from shipment_kits sk join kits k on k.id = sk.kit_id where sk.shipment_id = ${s.shipments.id} and k.status = 'closed')
+          and not exists (select 1 from shipment_kits sk join kits k on k.id = sk.kit_id where sk.shipment_id = ${s.shipments.id} and k.status <> 'closed'))`,
       ),
     )
     .orderBy(sql`${s.shipments.lastTrackedAt} asc nulls first`)
@@ -476,6 +479,8 @@ async function moveKitsForShipment(tx: DbOrTx, shipment: ShipmentRow, next: stri
   const target = KIT_TARGET[shipment.direction][milestone as "in_transit" | "delivered"];
   let moved = 0;
   for (const kit of kits) {
+    // A closed-out kit is final: FedEx news about its mailer no longer moves it or flags it.
+    if (kit.status === "closed") continue;
     if (target && target.from.includes(kit.status)) {
       await changeKitStatus(tx, kit, target.to, actor, { trackingNumber: shipment.trackingNumber, rmaNumber: shipment.rmaNumber });
       moved++;

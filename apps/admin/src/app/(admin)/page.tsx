@@ -59,11 +59,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
               </li>
             ))}
           </ol>
-          {d.pipeline.rerun || d.pipeline.cancelled ? (
+          {d.pipeline.rerun || d.pipeline.cancelled || d.pipeline.closed ? (
             <p className="mt-3 text-sm text-ink-muted">
               Also: <Link className="font-medium text-amber-700 hover:underline" href={"/kits?status=rerun" as never}>{d.pipeline.rerun} in rerun</Link>
               {" · "}
               <Link className="font-medium text-ink hover:underline" href={"/kits?status=cancelled" as never}>{d.pipeline.cancelled} cancelled</Link>
+              {" · "}
+              <Link className="font-medium text-ink hover:underline" href={"/kits?status=closed" as never}>{d.pipeline.closed} closed out</Link>
             </p>
           ) : null}
         </CardBody>

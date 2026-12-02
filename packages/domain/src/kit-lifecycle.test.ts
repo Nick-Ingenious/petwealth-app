@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  CLOSABLE_STATUSES,
+  KIT_CLOSE_REASONS,
+  KIT_CLOSE_REASON_META,
   KIT_STATUSES,
+  OPEN_STATUSES,
+  PIPELINE_STATUSES,
   KitTransitionError,
   allowedNextStatuses,
   assertKitTransition,
@@ -53,6 +58,38 @@ describe("kit lifecycle", () => {
     expect(canTransitionKit("in_transit", "completed")).toBe(false);
     expect(() => assertKitTransition("received_at_lab", "received_at_lab")).toThrow(/already/);
     expect(() => assertKitTransition("completed", "received_at_lab")).toThrow(KitTransitionError);
+  });
+
+  it("lets staff close out a kit from every open status", () => {
+    for (const from of ["ordered", "shipped", "activated", "assigned", "sample_collected", "in_transit", "received_at_lab", "processing", "rerun"] as const) {
+      expect(canTransitionKit(from, "closed")).toBe(true);
+    }
+    expect(CLOSABLE_STATUSES).toEqual(OPEN_STATUSES);
+  });
+
+  it("never closes out a completed or cancelled kit, and a closed kit is final", () => {
+    expect(canTransitionKit("completed", "closed")).toBe(false);
+    expect(canTransitionKit("cancelled", "closed")).toBe(false);
+    expect(allowedNextStatuses("closed")).toHaveLength(0);
+    expect(() => assertKitTransition("closed", "closed")).toThrow(/already/);
+    expect(() => assertKitTransition("closed", "completed")).toThrow(KitTransitionError);
+  });
+
+  it("keeps closed kits out of the open pipeline", () => {
+    expect(OPEN_STATUSES).not.toContain("closed");
+    expect(PIPELINE_STATUSES).not.toContain("closed");
+    expect(notificationForStatus("closed")).toBeNull();
+  });
+
+  it("describes every close-out reason for staff and customers", () => {
+    expect(KIT_CLOSE_REASONS).toEqual(["damaged_in_transit", "lost_in_transit", "unable_to_process"]);
+    for (const r of KIT_CLOSE_REASONS) {
+      const m = KIT_CLOSE_REASON_META[r];
+      for (const text of [m.label, m.description, m.customerTitle, m.customerMessage]) {
+        expect(text.length).toBeGreaterThan(0);
+        expect(text).not.toMatch(/[\u2013\u2014]/);
+      }
+    }
   });
 
   it("treats cancelled as terminal", () => {

@@ -20,12 +20,13 @@ export const KIT_STATUSES = [
   "completed",
   "rerun",
   "cancelled",
+  "closed",
 ] as const;
 export type KitStatus = (typeof KIT_STATUSES)[number];
 
 /** Statuses shown, in order, in the dashboard "Order & Test Pipeline". */
 export const PIPELINE_STATUSES = KIT_STATUSES.filter(
-  (s): s is Exclude<KitStatus, "rerun" | "cancelled"> => s !== "rerun" && s !== "cancelled",
+  (s): s is Exclude<KitStatus, "rerun" | "cancelled" | "closed"> => s !== "rerun" && s !== "cancelled" && s !== "closed",
 );
 
 export const KIT_STATUS_META: Record<
@@ -44,7 +45,39 @@ export const KIT_STATUS_META: Record<
   processing: { label: "Processing", description: "Sample is being run by the lab.", tone: "progress" },
   completed: { label: "Completed", description: "Results released to the customer.", tone: "success" },
   rerun: { label: "Rerun", description: "Lab result held; sample queued for rerun.", tone: "warning" },
-  cancelled: { label: "Cancelled", description: "Kit voided (refund, lost, or replaced).", tone: "danger" },
+  cancelled: { label: "Cancelled", description: "Kit voided before anything happened to it (refund or cancelled order).", tone: "danger" },
+  closed: { label: "Closed Out", description: "Kit could not be completed (damaged, lost, or no result). See the close-out reason.", tone: "neutral" },
+};
+
+/**
+ * Why staff closed out a kit that can't be completed normally. A closed kit is
+ * final: it never shows as completed and never stays open in the pipeline.
+ */
+export const KIT_CLOSE_REASONS = ["damaged_in_transit", "lost_in_transit", "unable_to_process"] as const;
+export type KitCloseReason = (typeof KIT_CLOSE_REASONS)[number];
+
+export const KIT_CLOSE_REASON_META: Record<
+  KitCloseReason,
+  { label: string; description: string; customerTitle: string; customerMessage: string }
+> = {
+  damaged_in_transit: {
+    label: "Damaged in Transit",
+    description: "The sample arrived damaged and could not be tested.",
+    customerTitle: "This kit was damaged in the mail",
+    customerMessage: "Your sample was damaged on its way to our lab, so we weren't able to test it.",
+  },
+  lost_in_transit: {
+    label: "Lost in Transit",
+    description: "The sample never reached the lab.",
+    customerTitle: "This kit didn't reach our lab",
+    customerMessage: "Your sample was lost on its way to our lab, so we weren't able to test it.",
+  },
+  unable_to_process: {
+    label: "Unable to Process",
+    description: "The lab could not get a valid result (no internal control).",
+    customerTitle: "We couldn't get a result from this sample",
+    customerMessage: "Our lab wasn't able to get a reliable reading from this sample, so there is no result for this kit.",
+  },
 };
 
 /**
@@ -52,7 +85,7 @@ export const KIT_STATUS_META: Record<
  * never tap "sample collected"), so the lab can receive a kit from any
  * post-shipment state.
  */
-const TRANSITIONS: Record<KitStatus, readonly KitStatus[]> = {
+const BASE_TRANSITIONS: Record<KitStatus, readonly KitStatus[]> = {
   // A customer can scan + register a kit before we've recorded it as shipped
   // (e.g. outbound tracking not connected, or a kit bought at a vet).
   // ShipStation / Defender ship straight from the Shopify order, so a kit can
@@ -70,7 +103,16 @@ const TRANSITIONS: Record<KitStatus, readonly KitStatus[]> = {
   rerun: ["processing", "cancelled"],
   completed: ["rerun"],
   cancelled: [],
+  closed: [],
 };
+
+/** Statuses a kit can be closed out from: every open one (not completed, cancelled or closed). */
+export const CLOSABLE_STATUSES: readonly KitStatus[] = KIT_STATUSES.filter((s) => !["completed", "cancelled", "closed"].includes(s));
+
+/** Any open kit can also be closed out (see `KIT_CLOSE_REASONS`); a closed kit is final. */
+const TRANSITIONS = Object.fromEntries(
+  KIT_STATUSES.map((s) => [s, CLOSABLE_STATUSES.includes(s) ? [...BASE_TRANSITIONS[s], "closed"] : BASE_TRANSITIONS[s]]),
+) as Record<KitStatus, readonly KitStatus[]>;
 
 /** Statuses counted as "in progress" on the dashboard (customer is waiting on us or the lab). */
 export const IN_PROGRESS_STATUSES: readonly KitStatus[] = [
@@ -80,9 +122,9 @@ export const IN_PROGRESS_STATUSES: readonly KitStatus[] = [
   "rerun",
 ];
 
-/** Statuses in which a kit is still open (not completed or cancelled). */
+/** Statuses in which a kit is still open (not completed, cancelled or closed out). */
 export const OPEN_STATUSES: readonly KitStatus[] = KIT_STATUSES.filter(
-  (s) => s !== "completed" && s !== "cancelled",
+  (s) => s !== "completed" && s !== "cancelled" && s !== "closed",
 );
 
 export function allowedNextStatuses(from: KitStatus): readonly KitStatus[] {
