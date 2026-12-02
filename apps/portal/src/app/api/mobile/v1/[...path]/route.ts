@@ -1,0 +1,153 @@
+import { after } from "next/server";
+import {
+  AppError,
+  checkKitCode,
+  completeOnboarding,
+  createPet,
+  deleteMyAccount,
+  deleteMyPet,
+  ensurePetBreedAvatar,
+  getMyKit,
+  getMyLabReport,
+  getMyPet,
+  getPortalHome,
+  getProfile,
+  listMyPets,
+  markSampleCollected,
+  previewBreedAvatar,
+  printableLabelsEnabled,
+  registerMyKits,
+  removeMyPetPhoto,
+  removePushToken,
+  savePushToken,
+  setMyPetPhoto,
+  switchMyMailerToPrintedLabel,
+  updateMyPet,
+  updateMyProfile,
+} from "@petwealth/api";
+import { CLERK_ENABLED } from "@/lib/env";
+import { createMobileApi, obj, route } from "@/lib/mobile-api";
+
+/** What the app shows on My Information and account setup; internal ids (Clerk, Shopify, old app) stay on the server. */
+function customerProfile(p: Awaited<ReturnType<typeof getProfile>>) {
+  return {
+    email: p.email,
+    firstName: p.firstName,
+    lastName: p.lastName,
+    phone: p.phone,
+    smsOptIn: p.smsOptIn,
+    customerType: p.customerType,
+    needsOnboarding: !p.onboardedAt,
+    addresses: p.addresses.map((a) => ({ id: a.id, line1: a.line1, line2: a.line2, city: a.city, region: a.region, postalCode: a.postalCode, isDefault: a.isDefault })),
+  };
+}
+
+/**
+ * Petwealth mobile app API. Each route mirrors a portal page or server action and calls the
+ * same service, so the app and app.petwealth.com always behave the same way.
+ * Binary files (pet photos, breed pictures, FedEx labels, report PDFs) keep their existing
+ * /api/... URLs, which accept the same bearer token.
+ */
+const handler = createMobileApi([
+  // Home: profile, pets, kits in progress and finished kits (the dashboard).
+  route("GET", "home", (ctx) => getPortalHome(ctx), { allowOnboarding: true }),
+
+  // Account setup ("Step 1 of 2") for new customers.
+  route("GET", "profile", async (ctx) => customerProfile(await getProfile(ctx)), { allowOnboarding: true }),
+  route(
+    "POST",
+    "onboarding",
+    async (ctx, { body }) => {
+      await completeOnboarding(ctx, obj(body));
+      return customerProfile(await getProfile(ctx));
+    },
+    { allowOnboarding: true },
+  ),
+  route("PUT", "profile", async (ctx, { body }) => {
+    await updateMyProfile(ctx, obj(body));
+    return customerProfile(await getProfile(ctx));
+  }),
+
+  // Pets.
+  route("GET", "pets", (ctx) => listMyPets(ctx)),
+  route("POST", "pets", async (ctx, { body }) => {
+    const { photo, ...fields } = obj(body);
+    const pet = await createPet(ctx, fields);
+    let hasPhoto = false;
+    if (typeof photo === "string" && photo) {
+      // The pet is saved either way; a photo that won't upload can be added from the pet's page.
+      try {
+        await setMyPetPhoto(ctx, pet.id, photo);
+        hasPhoto = true;
+      } catch (e) {
+        console.warn(`[mobile pets] photo for new pet ${pet.id} not saved: ${e instanceof Error ? e.message : String(e)}`);
+      }
+    }
+    if (!hasPhoto && !pet.photoUrl) after(() => ensurePetBreedAvatar(pet.id));
+    return getMyPet(ctx, pet.id);
+  }),
+  route("GET", "pets/:id", (ctx, { params }) => getMyPet(ctx, params.id!)),
+  route("PUT", "pets/:id", async (ctx, { params, body }) => {
+    const pet = await updateMyPet(ctx, params.id!, obj(body));
+    if (!pet.photoUrl) after(() => ensurePetBreedAvatar(pet.id));
+    return getMyPet(ctx, pet.id);
+  }),
+  route("DELETE", "pets/:id", async (ctx, { params }) => {
+    await deleteMyPet(ctx, params.id!);
+    return { ok: true };
+  }),
+  route("PUT", "pets/:id/photo", (ctx, { params, body }) => setMyPetPhoto(ctx, params.id!, obj(body).dataUrl)),
+  route("DELETE", "pets/:id/photo", (ctx, { params }) => removeMyPetPhoto(ctx, params.id!)),
+  route("POST", "breed-avatar", (ctx, { body }) => previewBreedAvatar(ctx, obj(body))),
+
+  // Kits: register, follow the steps, results.
+  route("POST", "kits/check", (ctx, { body }) => checkKitCode(ctx, String(obj(body).code ?? ""))),
+  route("POST", "kits/register", async (ctx, { body }) => {
+    const res = await registerMyKits(ctx, obj(body));
+    return { firstCode: res.kits[0]!.code, codes: res.kits.map((k) => k.code) };
+  }),
+  route("GET", "kits/:code", async (ctx, { params }) => {
+    const kit = await getMyKit(ctx, params.code!);
+    const hasReport = kit.status === "completed" && (await getMyLabReport(ctx, kit.code)) !== null;
+    return { ...kit, hasReport, printableLabels: printableLabelsEnabled() };
+  }),
+  route("POST", "kits/:code/collected", async (ctx, { params }) => {
+    await markSampleCollected(ctx, params.code!);
+    return { ok: true };
+  }),
+  route("GET", "kits/:code/report", async (ctx, { params }) => {
+    const report = await getMyLabReport(ctx, params.code!);
+    if (!report) throw new AppError(404, "not_found", "Results not found.");
+    return report;
+  }),
+  route("POST", "mailers/:id/printed-label", async (ctx, { params }) => {
+    await switchMyMailerToPrintedLabel(ctx, params.id!);
+    return { ok: true };
+  }),
+
+  // Push notifications: the app registers this device after sign-in and removes it on sign-out.
+  route("POST", "push-tokens", (ctx, { body }) => savePushToken(ctx, obj(body))),
+  route("POST", "push-tokens/remove", (ctx, { body }) => removePushToken(ctx, obj(body).token), { allowOnboarding: true }),
+
+  // Delete account (App Store rule: accounts made in the app can be deleted in the app).
+  route(
+    "POST",
+    "account/delete",
+    async (ctx, { body }) => {
+      const result = await deleteMyAccount(ctx, { confirm: String(obj(body).confirm ?? "").trim() });
+      // Remove the login too, so the old session can't come back.
+      if (CLERK_ENABLED && result.clerkUserId) {
+        try {
+          const { clerkClient } = await import("@clerk/nextjs/server");
+          await (await clerkClient()).users.deleteUser(result.clerkUserId);
+        } catch (e) {
+          console.error("[mobile delete-account] Clerk user deletion failed", e instanceof Error ? e.message : e);
+        }
+      }
+      return { ok: true };
+    },
+    { allowOnboarding: true },
+  ),
+]);
+
+export { handler as GET, handler as POST, handler as PUT, handler as DELETE };

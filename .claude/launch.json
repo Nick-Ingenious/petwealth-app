@@ -26,6 +26,18 @@
       "port": 3011
     },
     {
+      "name": "portal-alt-port",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@petwealth/portal", "exec", "next", "dev", "--port", "3012"],
+      "port": 3012
+    },
+    {
+      "name": "mobile-metro",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": ["--filter", "@petwealth/mobile", "exec", "expo", "start", "--port", "8081"],
+      "port": 8081
+    },
+    {
       "name": "portal",
       "runtimeExecutable": "pnpm",
       "runtimeArgs": [

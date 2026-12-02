@@ -20,6 +20,7 @@ import { recordEvent, type AuditActor } from "../audit";
 import { actorFields, requirePermission, type StaffContext } from "../context";
 import { AppError, conflict, notFound } from "../errors";
 import { likePattern, offsetOf, toPage } from "../pagination";
+import { queuePush } from "./push";
 import { queueText } from "./texts";
 
 export async function listKits(ctx: StaffContext, input: unknown) {
@@ -141,13 +142,14 @@ export async function changeKitStatus(
     payload: { from: kit.status, to, ...payload },
   });
 
-  // Queue the customer email (and a text, if they get texts). The notifications
-  // cron sends them a few minutes later, combining kits that changed together
-  // (e.g. one mailer) into one email and one text.
+  // Queue the customer email (and a text and an app push, if they get those). The
+  // notifications cron sends them a few minutes later, combining kits that changed
+  // together (e.g. one mailer) into one email, one text and one push.
   const template = notificationForStatus(to);
   if (template && kit.customerId) {
     await tx.insert(s.notifications).values({ customerId: kit.customerId, kitId: kit.id, channel: "email", template });
     await queueText(tx, { customerId: kit.customerId, kitId: kit.id, template });
+    await queuePush(tx, { customerId: kit.customerId, kitId: kit.id, template });
   }
   return updated;
 }

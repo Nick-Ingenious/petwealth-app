@@ -1,0 +1,82 @@
+{
+  "expo": {
+    "name": "Petwealth",
+    "slug": "petwealth",
+    "scheme": "petwealth",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FBF8F4",
+    "ios": {
+      "bundleIdentifier": "com.petwealth.app",
+      "supportsTablet": false,
+      "associatedDomains": ["applinks:app.petwealth.com"],
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.petwealth.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#19242B",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            { "scheme": "https", "host": "app.petwealth.com", "pathPrefix": "/register" },
+            { "scheme": "https", "host": "app.petwealth.com", "pathPrefix": "/activate" }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "@clerk/expo",
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        { "image": "./assets/splash-icon.png", "imageWidth": 160, "backgroundColor": "#19242B" }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Petwealth uses the camera to scan the QR code on your test kit.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Petwealth uses your photos so you can add a picture of your pet.",
+          "cameraPermission": "Petwealth uses the camera so you can take a picture of your pet.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Petwealth saves your FedEx return code to your photos.",
+          "savePhotosPermission": "Petwealth saves your FedEx return code to your photos.",
+          "isAccessMediaLocationEnabled": false
+        }
+      ],
+      ["expo-notifications", { "icon": "./assets/notification-icon.png", "color": "#19242B" }],
+      "@react-native-community/datetimepicker"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {}
+    }
+  }
+}

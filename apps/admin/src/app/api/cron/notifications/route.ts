@@ -1,7 +1,8 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { deliverQueuedEmails, deliverQueuedTexts, queueMailSampleReminders } from "@petwealth/api";
+import { deliverQueuedEmails, deliverQueuedPushes, deliverQueuedTexts, queueMailSampleReminders } from "@petwealth/api";
 import { getEmailSender, type EmailSender } from "@petwealth/integrations/email";
+import { getPushSender } from "@petwealth/integrations/push";
 import { getSmsSender } from "@petwealth/integrations/sms";
 
 /**
@@ -37,18 +38,21 @@ export async function GET(req: NextRequest) {
   }
   // Twilio reports delivery back to the same deployment that sent the text.
   const sms = getSmsSender(process.env, { statusCallbackUrl: process.env.TWILIO_WEBHOOK_URL?.trim() || `${req.nextUrl.origin}/api/webhooks/twilio` });
-  if (!email && !sms) return NextResponse.json({ ok: true, skipped: "email_and_sms_not_configured" });
+  // App pushes need no setup (Expo's push service), so they always run.
+  const push = getPushSender();
 
   try {
     const reminders = await queueMailSampleReminders({ email: Boolean(email), sms: Boolean(sms) });
     const emails = email ? await deliverQueuedEmails({ sender: email, limit: 100 }) : null;
     const texts = sms ? await deliverQueuedTexts({ sender: sms, limit: 100 }) : null;
+    const pushes = await deliverQueuedPushes({ sender: push, limit: 100 });
     console.info(
       `[cron:notifications] reminders=${reminders.queued}` +
         (emails ? ` email sent=${emails.sent} waiting=${emails.waiting} retrying=${emails.retrying} failed=${emails.failed} skipped=${emails.skipped}` : " email=off") +
-        (texts ? ` sms sent=${texts.sent} waiting=${texts.waiting} retrying=${texts.retrying} failed=${texts.failed} skipped=${texts.skipped}` : " sms=off"),
+        (texts ? ` sms sent=${texts.sent} waiting=${texts.waiting} retrying=${texts.retrying} failed=${texts.failed} skipped=${texts.skipped}` : " sms=off") +
+        ` push(${push.name}) sent=${pushes.sent} waiting=${pushes.waiting} retrying=${pushes.retrying} failed=${pushes.failed} skipped=${pushes.skipped}`,
     );
-    return NextResponse.json({ ok: true, remindersQueued: reminders.queued, email: emails, sms: texts });
+    return NextResponse.json({ ok: true, remindersQueued: reminders.queued, email: emails, sms: texts, push: pushes });
   } catch (e) {
     console.error("[cron:notifications] failed", e);
     return NextResponse.json({ error: "failed" }, { status: 500 });

@@ -8,6 +8,9 @@ allowBuilds:
   sharp: true
   "@tailwindcss/oxide": true
   unrs-resolver: true
+  # Pulled in by Clerk's mobile SDK; their install scripts aren't needed.
+  browser-tabs-lock: false
+  core-js: false
 
 minimumReleaseAgeExclude:
   - '@clerk/backend@3.31.4'
