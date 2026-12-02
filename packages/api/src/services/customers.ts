@@ -5,15 +5,28 @@ import { actorFields, requirePermission, type StaffContext } from "../context";
 import { conflict, notFound } from "../errors";
 import { likePattern, offsetOf, toPage } from "../pagination";
 
+/**
+ * The digits of a search that looks like a phone number, else null. Only
+ * phone-shaped input matches on phone: stripping an email such as
+ * "jane98@example.com" down to "98" would match every phone containing 98.
+ */
+export function phoneDigits(q: string): string | null {
+  if (!/^[\d\s()+.-]+$/.test(q)) return null;
+  const digits = q.replace(/\D/g, "");
+  return digits.length >= 3 ? digits : null;
+}
+
 export async function listCustomers(ctx: StaffContext, input: unknown) {
   requirePermission(ctx, "customers.view");
   const q = listQuerySchema.parse(input ?? {});
   const db = getDb();
+  const digits = q.q ? phoneDigits(q.q) : null;
   const where = q.q
     ? or(
         ilike(s.customers.email, likePattern(q.q)),
         ilike(sql`${s.customers.firstName} || ' ' || ${s.customers.lastName}`, likePattern(q.q)),
-        ilike(s.customers.phone, likePattern(q.q.replace(/[^\d]/g, "") || q.q)),
+        // Digits against digits, so "555-010-0199" finds "+1 (555) 010-0199".
+        digits ? sql`regexp_replace(coalesce(${s.customers.phone}, ''), '\\D', '', 'g') like ${likePattern(digits)}` : undefined,
         sql`${s.customers.number}::text = ${q.q.replace(/^CUS-?/i, "")}`,
       )
     : undefined;
