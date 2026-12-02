@@ -7,7 +7,10 @@
     "base": {
       "node": "22.20.0",
       "pnpm": "11.1.3",
-      "env": { "EXPO_PUBLIC_API_URL": "https://app.petwealth.com" }
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.petwealth.com",
+        "EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuYXBwLXYyLnBldHdlYWx0aC5jb20k"
+      }
     },
     "simulator": {
       "extends": "base",
