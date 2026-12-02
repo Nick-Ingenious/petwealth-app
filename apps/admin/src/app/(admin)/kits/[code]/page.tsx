@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { AppError, can, getKit, listKitMessages } from "@petwealth/api";
-import { allowedNextStatuses, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
+import { CLOSABLE_STATUSES, KIT_CLOSE_REASON_META, allowedNextStatuses, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { MessageList } from "@/components/message-list";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
@@ -11,6 +11,7 @@ import { Timeline } from "@/components/timeline";
 import { CustomerReportFrame } from "@/components/customer-report-frame";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, fullName, kitName, orderRef } from "@/lib/format";
+import { CloseOutForm } from "./close-out-form";
 import { DeleteKitButton } from "./delete-kit-button";
 import { StatusForm } from "./status-form";
 
@@ -34,10 +35,15 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
     throw e;
   });
   // Receiving is done from the scanner page; everything else needs kits.manage.
-  const next = can(staff, "kits.manage") ? allowedNextStatuses(kit.status) : [];
+  // Closing out has its own form, so the reason is always recorded.
+  const next = can(staff, "kits.manage") ? allowedNextStatuses(kit.status).filter((s) => s !== "closed") : [];
+  const canCloseOut = can(staff, "kits.manage") && CLOSABLE_STATUSES.includes(kit.status);
+  const kitLink = (k: { code: string | null }) =>
+    k.code ? <Link className="font-mono text-brand-700 hover:underline" href={`/kits/${k.code}` as Route}>{k.code}</Link> : <span className="text-ink-muted">Kit without an ID yet</span>;
   const released = kit.labResults.some((r) => r.status === "released");
   // Freeing the kit ID is for test or mistaken registrations; never once the lab has reported.
-  const canDelete = can(staff, "kits.manage") && kit.labResults.length === 0;
+  // A closed-out kit is kept for the record (reason, replacement link).
+  const canDelete = can(staff, "kits.manage") && kit.labResults.length === 0 && kit.status !== "closed";
   const messages = await listKitMessages(staff, kit.id);
 
   return (
@@ -58,6 +64,16 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                   { label: "Activated", value: formatDateTime(kit.activatedAt) },
                   { label: "Received at lab", value: formatDateTime(kit.receivedAt) },
                   { label: "Completed", value: formatDateTime(kit.completedAt) },
+                  ...(kit.status === "closed"
+                    ? [
+                        { label: "Closed out", value: formatDateTime(kit.closedAt) },
+                        { label: "Close-out reason", value: kit.closeReason ? KIT_CLOSE_REASON_META[kit.closeReason].label : null },
+                        { label: "Replacement kit", value: kit.replacedBy ? kitLink(kit.replacedBy) : <span className="text-ink-muted">None linked</span> },
+                      ]
+                    : []),
+                  ...(kit.replaces.length
+                    ? [{ label: kit.replaces.length > 1 ? "Replaces kits" : "Replaces kit", value: <span className="flex flex-wrap gap-x-2">{kit.replaces.map((r) => <span key={r.id}>{kitLink(r)}{r.closeReason ? <span className="text-ink-muted"> ({KIT_CLOSE_REASON_META[r.closeReason].label})</span> : null}</span>)}</span> }]
+                    : []),
                   { label: "Last update", value: formatDateTime(kit.statusChangedAt) },
                 ]}
               />
@@ -157,6 +173,12 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
             <Card>
               <CardHeader title="Change status" description="Only valid next steps are offered." />
               <CardBody><StatusForm kitCode={kit.code!} next={next} /></CardBody>
+            </Card>
+          ) : null}
+          {canCloseOut ? (
+            <Card>
+              <CardHeader title="Close out kit" description="For a kit that can't be completed: damaged or lost in transit, or no valid result. It won't show as completed and leaves the open pipeline." />
+              <CardBody><CloseOutForm kitCode={kit.code!} /></CardBody>
             </Card>
           ) : null}
           <Card>

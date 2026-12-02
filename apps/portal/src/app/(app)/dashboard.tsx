@@ -18,6 +18,8 @@ export interface TestRow {
   kitName: string;
   date: string | null;
   group: Exclude<TestTab, "all">;
+  /** Closed out by our team (damaged or lost in transit, or no result). Shown with the completed tests. */
+  closed: boolean;
   hasResults: boolean;
 }
 
@@ -31,6 +33,7 @@ const CHIP: Record<TestRow["group"], { label: string; className: string }> = {
   processing: { label: "Processing", className: "bg-[#FFF7ED] text-[#C2410C]" },
   completed: { label: "Results Ready", className: "bg-[#DCFCE7] text-[#065F46]" },
 };
+const CLOSED_CHIP = { label: "Closed", className: "bg-[#F1F5F9] text-[#64748B]" };
 
 const TABS: { key: TestTab; label: string }[] = [
   { key: "all", label: "All Tests" },
@@ -328,7 +331,7 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-2">
                               <span className="truncate text-[15px] font-bold text-[#101828]">{r.petName ?? "Your pet"}</span>
-                              <span className={cn("shrink-0 rounded-[7px] px-2 py-1 text-[11px] font-bold leading-[15px]", CHIP[r.group].className)}>{CHIP[r.group].label}</span>
+                              <span className={cn("shrink-0 rounded-[7px] px-2 py-1 text-[11px] font-bold leading-[15px]", (r.closed ? CLOSED_CHIP : CHIP[r.group]).className)}>{(r.closed ? CLOSED_CHIP : CHIP[r.group]).label}</span>
                             </span>
                             <span className="mt-1 block truncate text-[13px] text-[#4A5565]">{[r.date, r.kitName].filter(Boolean).join(" • ")}</span>
                           </span>

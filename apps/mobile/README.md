@@ -46,9 +46,15 @@ One-time setup:
    the certificates, provisioning profile and the push key on the first build.
 5. Google Play: create the app with package `com.petwealth.app`, upload the first build by hand
    (Play requires that), and add a service account key for `eas submit`.
-6. Universal links (QR codes on kits open the app): serve `/.well-known/apple-app-site-association`
-   and `/.well-known/assetlinks.json` from app.petwealth.com with the Apple Team ID and the
-   Android signing SHA-256.
+6. Universal links (QR codes on kits open the app): the portal serves
+   `/.well-known/apple-app-site-association` (Team ID 5XDN9783NA) and `/.well-known/assetlinks.json`.
+   For Android, set `ANDROID_APP_CERT_SHA256` on the portal's Vercel project to the app signing
+   certificate's SHA-256 from Play Console (App integrity).
+
+A kit QR link (`/activate?kit_id=…`, or the `/register?kit=…` the web redirects to) opens
+"Confirm your test kit" (`kits/confirm`). Signed out, the kit waits through sign-up or sign-in
+(and account setup), then that screen opens. Try it locally with
+`xcrun simctl openurl booted "petwealth://activate?kit_id=FRES-001-937"`.
 
 Each release:
 

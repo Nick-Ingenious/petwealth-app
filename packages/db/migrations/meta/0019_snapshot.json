@@ -1,202 +1,9 @@
 {
-  "id": "541785cc-a433-477f-9f76-9f588dda7aa9",
+  "id": "d7f0f355-3e41-4e38-8738-60668bf57dfe",
   "prevId": "82cd6ae7-77c8-4b62-b3cd-4bc2c821c1cb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.ad_spend_daily": {
-      "name": "ad_spend_daily",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "platform": {
-          "name": "platform",
-          "type": "ad_platform",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "campaign_id": {
-          "name": "campaign_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "campaign_name": {
-          "name": "campaign_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "date": {
-          "name": "date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "spend_cents": {
-          "name": "spend_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "impressions": {
-          "name": "impressions",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "clicks": {
-          "name": "clicks",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "platform_conversions": {
-          "name": "platform_conversions",
-          "type": "real",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "platform_conversion_value_cents": {
-          "name": "platform_conversion_value_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "currency": {
-          "name": "currency",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'USD'"
-        },
-        "synced_at": {
-          "name": "synced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "ad_spend_daily_campaign_day_idx": {
-          "name": "ad_spend_daily_campaign_day_idx",
-          "columns": [
-            {
-              "expression": "platform",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "account_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "campaign_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "ad_spend_daily_date_idx": {
-          "name": "ad_spend_daily_date_idx",
-          "columns": [
-            {
-              "expression": "date",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.ad_sync_state": {
-      "name": "ad_sync_state",
-      "schema": "",
-      "columns": {
-        "platform": {
-          "name": "platform",
-          "type": "ad_platform",
-          "typeSchema": "public",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "last_attempt_at": {
-          "name": "last_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_success_at": {
-          "name": "last_success_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "rows": {
-          "name": "rows",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.addresses": {
       "name": "addresses",
       "schema": "",
@@ -1119,6 +926,25 @@
           "primaryKey": false,
           "notNull": false
         },
+        "close_reason": {
+          "name": "close_reason",
+          "type": "kit_close_reason",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "replaced_by_kit_id": {
+          "name": "replaced_by_kit_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "legacy_id": {
           "name": "legacy_id",
           "type": "text",
@@ -1146,6 +972,21 @@
           "columns": [
             {
               "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "kits_replaced_by_idx": {
+          "name": "kits_replaced_by_idx",
+          "columns": [
+            {
+              "expression": "replaced_by_kit_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1248,6 +1089,19 @@
           "tableTo": "pets",
           "columnsFrom": [
             "pet_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "kits_replaced_by_kit_id_kits_id_fk": {
+          "name": "kits_replaced_by_kit_id_kits_id_fk",
+          "tableFrom": "kits",
+          "tableTo": "kits",
+          "columnsFrom": [
+            "replaced_by_kit_id"
           ],
           "columnsTo": [
             "id"
@@ -2138,54 +1992,6 @@
         },
         "legacy_id": {
           "name": "legacy_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "acquisition_channel": {
-          "name": "acquisition_channel",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "landing_site": {
-          "name": "landing_site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "referring_site": {
-          "name": "referring_site",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "utm_source": {
-          "name": "utm_source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "utm_medium": {
-          "name": "utm_medium",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "utm_campaign": {
-          "name": "utm_campaign",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "gclid": {
-          "name": "gclid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "fbclid": {
-          "name": "fbclid",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -3589,14 +3395,6 @@
         "integration"
       ]
     },
-    "public.ad_platform": {
-      "name": "ad_platform",
-      "schema": "public",
-      "values": [
-        "google",
-        "meta"
-      ]
-    },
     "public.customer_status": {
       "name": "customer_status",
       "schema": "public",
@@ -3622,6 +3420,15 @@
         "critical"
       ]
     },
+    "public.kit_close_reason": {
+      "name": "kit_close_reason",
+      "schema": "public",
+      "values": [
+        "damaged_in_transit",
+        "lost_in_transit",
+        "unable_to_process"
+      ]
+    },
     "public.kit_status": {
       "name": "kit_status",
       "schema": "public",
@@ -3638,7 +3445,8 @@
         "processing",
         "completed",
         "rerun",
-        "cancelled"
+        "cancelled",
+        "closed"
       ]
     },
     "public.lab_batch_status": {

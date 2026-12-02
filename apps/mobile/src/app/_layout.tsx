@@ -95,6 +95,7 @@ function RootNavigator() {
         <Stack.Screen name="index" />
         <Stack.Screen name="account" options={{ presentation: "modal" }} />
         <Stack.Screen name="register" />
+        <Stack.Screen name="kits/confirm" options={{ animation: "fade" }} />
         <Stack.Screen name="kits/[code]/index" />
         <Stack.Screen name="kits/[code]/results" />
         <Stack.Screen name="pets/index" />

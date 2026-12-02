@@ -14,7 +14,7 @@
  */
 import { createHash } from "node:crypto";
 import { KIT_STATUS_EMAILS, type KitStatus, type NotificationTemplate } from "@petwealth/domain";
-import { and, asc, desc, eq, getDb, gte, inArray, isNull, lte, schema as s } from "@petwealth/db";
+import { and, asc, desc, eq, getDb, gte, inArray, isNull, lte, ne, schema as s } from "@petwealth/db";
 import { EmailError, getEmailSender, type EmailMessage, type EmailSender } from "@petwealth/integrations/email";
 import { kitStatusEmail } from "../emails/kit-status";
 import { mailSampleReminderEmail } from "../emails/mail-sample-reminder";
@@ -73,7 +73,8 @@ async function renderStatusEmail(template: NotificationTemplate, rows: Notificat
   const kitIds = [...new Set(rows.map((r) => r.kitId).filter((id): id is string => !!id))];
   if (!kitIds.length) return { skip: "No kit linked to this email" };
   const kits = (await db.query.kits.findMany({ where: inArray(s.kits.id, kitIds), with: { pet: true } }))
-    .filter((k) => k.code && (!STILL_IN[template] || k.status === STILL_IN[template]))
+    // A closed-out kit gets no further news (see closeOutKit).
+    .filter((k) => k.code && k.status !== "closed" && (!STILL_IN[template] || k.status === STILL_IN[template]))
     .sort((a, b) => a.code!.localeCompare(b.code!));
   if (!kits.length) return { skip: "The kit moved on before this email went out" };
 
@@ -149,7 +150,8 @@ async function renderMailSampleReminder(row: NotificationRow, now: number): Prom
       })
     : undefined;
   if (!shipment?.rmaNumber || !shipment.label) return { skip: "No mailer with a FedEx code for this reminder" };
-  if (shipment.status !== "label_created" || shipment.kits.some((sk) => !AWAITING_PICKUP.includes(sk.kit.status))) {
+  const open = shipment.kits.filter((sk) => sk.kit.status !== "closed");
+  if (shipment.status !== "label_created" || !open.length || open.some((sk) => !AWAITING_PICKUP.includes(sk.kit.status))) {
     return { skip: "The sample is already on its way" };
   }
   const earlier = await db
@@ -204,11 +206,12 @@ export async function queueMailSampleReminders(opts: { now?: () => number; email
 
   let queued = 0;
   for (const shipment of candidates) {
+    // Closed-out kits are ignored: no reminder about them, and they don't hold back the others in the mailer.
     const kits = await db
       .select({ id: s.kits.id, status: s.kits.status })
       .from(s.shipmentKits)
       .innerJoin(s.kits, eq(s.kits.id, s.shipmentKits.kitId))
-      .where(eq(s.shipmentKits.shipmentId, shipment.id));
+      .where(and(eq(s.shipmentKits.shipmentId, shipment.id), ne(s.kits.status, "closed")));
     if (!kits.length || kits.some((k) => !AWAITING_PICKUP.includes(k.status))) continue;
     // Reminders hang off the mailer's first kit (by id), so every run finds the same ones.
     const anchor = kits.map((k) => k.id).sort()[0]!;

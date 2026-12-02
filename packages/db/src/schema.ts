@@ -26,9 +26,11 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
   AD_PLATFORMS,
+  KIT_CLOSE_REASONS,
   KIT_STATUSES,
   type AcquisitionChannel,
   PANELS,
@@ -49,6 +51,7 @@ export const speciesEnum = pgEnum("species", SPECIES);
 export const panelEnum = pgEnum("panel", PANELS);
 export const testTypeEnum = pgEnum("test_type", TEST_TYPES);
 export const kitStatusEnum = pgEnum("kit_status", KIT_STATUSES);
+export const kitCloseReasonEnum = pgEnum("kit_close_reason", KIT_CLOSE_REASONS);
 export const roleKeyEnum = pgEnum("role_key", ROLE_KEYS);
 export const staffStatusEnum = pgEnum("staff_status", ["invited", "active", "disabled"]);
 export const customerStatusEnum = pgEnum("customer_status", ["active", "disabled"]);
@@ -287,11 +290,17 @@ export const kits = pgTable(
     activatedAt: timestamp({ withTimezone: true }),
     receivedAt: timestamp({ withTimezone: true }),
     completedAt: timestamp({ withTimezone: true }),
+    /** Set with status "closed": why staff closed the kit out instead of completing it. */
+    closeReason: kitCloseReasonEnum(),
+    closedAt: timestamp({ withTimezone: true }),
+    /** The kit sent to the customer in place of this closed-out one. */
+    replacedByKitId: uuid().references((): AnyPgColumn => kits.id, { onDelete: "set null" }),
     legacyId: text().unique(),
     ...timestamps,
   },
   (t) => [
     index("kits_status_idx").on(t.status),
+    index("kits_replaced_by_idx").on(t.replacedByKitId),
     index("kits_order_idx").on(t.orderId),
     index("kits_customer_idx").on(t.customerId),
     index("kits_pet_idx").on(t.petId),
@@ -719,6 +728,8 @@ export const kitsRelations = relations(kits, ({ one, many }) => ({
   pet: one(pets, { fields: [kits.petId], references: [pets.id] }),
   shipmentLinks: many(shipmentKits),
   labResults: many(labResults),
+  replacedBy: one(kits, { fields: [kits.replacedByKitId], references: [kits.id], relationName: "kit_replacement" }),
+  replaces: many(kits, { relationName: "kit_replacement" }),
 }));
 export const kitBatchesRelations = relations(kitBatches, ({ one, many }) => ({
   codes: many(kitCodes),

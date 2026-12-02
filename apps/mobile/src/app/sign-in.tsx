@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, View } from "react-native";
 import { Link } from "expo-router";
 import { useSignIn } from "@clerk/expo";
-import { AuthScreen, AuthTitle, clerkMessage } from "@/components/auth";
+import { AuthScreen, AuthTitle, PendingKitNote, clerkMessage } from "@/components/auth";
 import { SocialSignIn } from "@/components/social-sign-in";
 import { Button, ErrorBanner, Field, T } from "@/components/ui";
 import { colors } from "@/lib/theme";
@@ -68,6 +68,7 @@ export default function SignInScreen() {
       <T size={20} color={colors.zinc500} style={{ marginTop: 12 }}>
         Check on your kits and your pet&apos;s results.
       </T>
+      <PendingKitNote action="Sign in" />
       <View style={{ marginTop: 16, borderRadius: 16, backgroundColor: colors.zinc100, paddingHorizontal: 16, paddingVertical: 12 }}>
         <T size={16} color={colors.zinc700}>
           <T weight="semibold" size={16} color={colors.zinc700}>

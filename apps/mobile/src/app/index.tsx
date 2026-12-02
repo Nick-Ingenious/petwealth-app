@@ -10,6 +10,7 @@ import { ArrowRight, ArrowUpRight, ChevronRight, Menu, PencilLine, Search, X } f
 import { kitDisplayName, type KitStatus } from "@petwealth/domain";
 import { Display, PetAvatar, T } from "@/components/ui";
 import { keys, useApi, type Home, type HomeKit } from "@/lib/api";
+import { useOpenPendingKit } from "@/lib/pending-kit";
 import { colors, fonts, shadow } from "@/lib/theme";
 
 type Tab = "all" | "registered" | "processing" | "completed";
@@ -23,6 +24,9 @@ const CHIP: Record<Exclude<Tab, "all">, { label: string; bg: string; fg: string 
   processing: { label: "Processing", bg: "#FFF7ED", fg: "#C2410C" },
   completed: { label: "Results Ready", bg: colors.successBg, fg: colors.success },
 };
+/** Closed out by our team (damaged or lost in transit, or no result): listed with the completed tests. */
+const CLOSED_CHIP = { label: "Closed", bg: "#F1F5F9", fg: "#64748B" };
+const chipFor = (r: Row) => (r.closed ? CLOSED_CHIP : CHIP[r.group]);
 
 const TABS: { key: Tab; label: string }[] = [
   { key: "all", label: "All Tests" },
@@ -35,7 +39,7 @@ const dateFmt = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric
 
 /** Same buckets as the portal: registered until the lab has it, processing at the lab, completed when results are out. */
 function groupFor(status: KitStatus | string): Exclude<Tab, "all"> {
-  if (status === "completed") return "completed";
+  if (status === "completed" || status === "closed") return "completed";
   if (status === "received_at_lab" || status === "processing" || status === "rerun") return "processing";
   return "registered";
 }
@@ -56,11 +60,12 @@ interface Row {
   kitName: string;
   date: string;
   group: Exclude<Tab, "all">;
+  closed: boolean;
   hasResults: boolean;
 }
 
 function toRows(home: Home): Row[] {
-  return [...home.activeKits, ...home.completedKits]
+  return [...home.activeKits, ...home.completedKits, ...(home.closedKits ?? [])]
     .map((k: HomeKit) => ({
       code: k.code,
       href: (k.hasResults ? `/kits/${encodeURIComponent(k.code)}/results` : `/kits/${encodeURIComponent(k.code)}`) as Href,
@@ -70,6 +75,7 @@ function toRows(home: Home): Row[] {
       kitName: kitDisplayName(k.species, k.panel),
       registeredAt: k.activatedAt ?? k.statusChangedAt,
       group: groupFor(k.status),
+      closed: k.status === "closed",
       hasResults: k.hasResults,
     }))
     .sort((a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime())
@@ -196,6 +202,8 @@ export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const home = useQuery({ queryKey: keys.home, queryFn: () => api.get<Home>("home") });
+  // A kit scanned with the phone's camera (see /activate): confirm it now that they're in.
+  useOpenPendingKit();
   const [slide, setSlide] = useState(0);
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
@@ -318,16 +326,16 @@ export default function Dashboard() {
             {visible.length ? (
               <View style={{ gap: 4 }}>
                 {visible.map((r) => (
-                  <Pressable key={r.code} accessibilityRole="button" accessibilityLabel={`${r.petName ?? "Your pet"}, ${CHIP[r.group].label}, ${r.kitName}`} onPress={() => router.push(r.href)} style={styles.row}>
+                  <Pressable key={r.code} accessibilityRole="button" accessibilityLabel={`${r.petName ?? "Your pet"}, ${chipFor(r).label}, ${r.kitName}`} onPress={() => router.push(r.href)} style={styles.row}>
                     <PetAvatar name={r.petName} photoUrl={r.petPhoto} species={r.species} size={72} />
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                         <T weight="bold" size={15} color={colors.inkSoft} numberOfLines={1} style={{ flexShrink: 1 }}>
                           {r.petName ?? "Your pet"}
                         </T>
-                        <View style={{ borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: CHIP[r.group].bg }}>
-                          <T weight="bold" size={11} color={CHIP[r.group].fg} style={{ lineHeight: 15 }}>
-                            {CHIP[r.group].label}
+                        <View style={{ borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4, backgroundColor: chipFor(r).bg }}>
+                          <T weight="bold" size={11} color={chipFor(r).fg} style={{ lineHeight: 15 }}>
+                            {chipFor(r).label}
                           </T>
                         </View>
                       </View>
