@@ -13,6 +13,7 @@
     "generate": "drizzle-kit generate",
     "migrate": "tsx --env-file-if-exists=../../.env src/migrate.ts",
     "seed": "tsx --env-file-if-exists=../../.env src/seed.ts",
+    "demo:account": "tsx --env-file-if-exists=../../.env src/demo-account.ts",
     "studio": "drizzle-kit studio",
     "bootstrap": "tsx --env-file-if-exists=../../.env src/bootstrap.ts",
     "test": "vitest run",
