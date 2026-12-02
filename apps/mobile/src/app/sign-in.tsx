@@ -3,6 +3,7 @@ import { Pressable, View } from "react-native";
 import { Link } from "expo-router";
 import { useSignIn } from "@clerk/expo";
 import { AuthScreen, AuthTitle, clerkMessage } from "@/components/auth";
+import { SocialSignIn } from "@/components/social-sign-in";
 import { Button, ErrorBanner, Field, T } from "@/components/ui";
 import { colors } from "@/lib/theme";
 
@@ -75,7 +76,8 @@ export default function SignInScreen() {
           We moved to a new app. Tap &quot;Create an account&quot; below, enter the email you used before and create a new password. Your pets, kits and results will be right here.
         </T>
       </View>
-      <View style={{ gap: 16, marginTop: 28 }}>
+      <SocialSignIn onError={setError} />
+      <View style={{ gap: 16, marginTop: 16 }}>
         <ErrorBanner message={error} />
         <Field
           label="Email address"
