@@ -4,9 +4,12 @@
  * writes the audit event, and queues the customer email atomically.
  */
 import {
+  CLOSABLE_STATUSES,
+  KIT_CLOSE_REASON_META,
   KIT_STATUS_META,
   KitTransitionError,
   assertKitTransition,
+  kitCloseOutSchema,
   kitListQuerySchema,
   kitTransitionSchema,
   milestoneFieldFor,
@@ -88,6 +91,8 @@ export async function getKit(ctx: StaffContext, code: string) {
       order: true,
       shipmentLinks: { with: { shipment: true } },
       labResults: { orderBy: desc(s.labResults.reportedAt) },
+      replacedBy: { columns: { id: true, code: true, status: true } },
+      replaces: { columns: { id: true, code: true, status: true, closeReason: true } },
     },
   });
   if (!kit) throw notFound("Kit");
@@ -163,9 +168,72 @@ async function lockKitByCode(tx: DbOrTx, code: string): Promise<KitRow> {
 export async function transitionKit(ctx: StaffContext, input: z.input<typeof kitTransitionSchema>) {
   const { kitCode, to, note } = kitTransitionSchema.parse(input);
   requirePermission(ctx, to === "received_at_lab" ? "kits.receive" : "kits.manage");
+  // Closing out needs a reason (and may link a replacement), so it has its own call.
+  if (to === "closed") throw new AppError(400, "close_out_required", "Use Close out kit to close a kit, so the reason is recorded.");
   return getDb().transaction(async (tx) => {
     const kit = await lockKitByCode(tx, kitCode);
     return changeKitStatus(tx, kit, to, actorFields(ctx), { via: ctx.via, ...(note ? { note } : {}) });
+  });
+}
+
+/**
+ * Staff "Close out kit": ends a kit that can't be completed normally (damaged
+ * or lost in transit, or no valid result) without marking it completed or
+ * leaving it open. Optionally links the replacement kit sent to the customer.
+ *
+ * Goes through `changeKitStatus` like every other status change, so the
+ * `kit.status_changed` event records who, the reason, the note and the
+ * replacement. Unsent emails, texts and pushes about the kit are dropped.
+ */
+export async function closeOutKit(ctx: StaffContext, input: z.input<typeof kitCloseOutSchema>) {
+  requirePermission(ctx, "kits.manage");
+  const { kitCode, reason, note, replacementKitCode } = kitCloseOutSchema.parse(input);
+  if (replacementKitCode === kitCode) throw new AppError(400, "invalid_replacement", "A kit can't be its own replacement.");
+  return getDb().transaction(async (tx) => {
+    const kit = await lockKitByCode(tx, kitCode);
+    if (!CLOSABLE_STATUSES.includes(kit.status)) {
+      throw conflict(
+        kit.status === "closed"
+          ? `${kitCode} is already closed out.`
+          : `${kitCode} is ${KIT_STATUS_META[kit.status].label}, so it can't be closed out.`,
+      );
+    }
+    let replacement: KitRow | null = null;
+    if (replacementKitCode) {
+      const [found] = await tx.select().from(s.kits).where(eq(s.kits.code, replacementKitCode));
+      if (!found) throw new AppError(404, "kit_not_found", `No kit found with ID ${replacementKitCode}. Check the code and try again.`);
+      if (found.status === "closed" || found.status === "cancelled") {
+        throw conflict(`${replacementKitCode} is ${KIT_STATUS_META[found.status].label.toLowerCase()}, so it can't be the replacement.`);
+      }
+      if (kit.customerId && found.customerId && found.customerId !== kit.customerId) {
+        throw conflict(`${replacementKitCode} belongs to a different customer.`);
+      }
+      replacement = found;
+    }
+    const closed = await changeKitStatus(tx, kit, "closed", actorFields(ctx), {
+      via: ctx.via,
+      reason,
+      reasonLabel: KIT_CLOSE_REASON_META[reason].label,
+      ...(note ? { note } : {}),
+      ...(replacement ? { replacementKitId: replacement.id, replacementKitCode: replacement.code } : {}),
+    });
+    const [updated] = await tx
+      .update(s.kits)
+      .set({ closeReason: reason, closedAt: closed.statusChangedAt, replacedByKitId: replacement?.id ?? null })
+      .where(eq(s.kits.id, kit.id))
+      .returning();
+    if (replacement) {
+      // The replacement's own timeline shows where it came from.
+      await recordEvent(tx, {
+        entityType: "kit",
+        entityId: replacement.id,
+        type: "kit.replacement_linked",
+        ...actorFields(ctx),
+        payload: { replacesKitId: kit.id, replacesKitCode: kit.code, reason, reasonLabel: KIT_CLOSE_REASON_META[reason].label, via: ctx.via },
+      });
+    }
+    await tx.delete(s.notifications).where(and(eq(s.notifications.kitId, kit.id), eq(s.notifications.status, "queued")));
+    return { ...updated!, replacement: replacement ? { id: replacement.id, code: replacement.code } : null };
   });
 }
 
@@ -220,6 +288,7 @@ export async function deleteKit(ctx: StaffContext, code: string): Promise<Delete
     const kitCode = kit.code!;
     const [results] = await tx.select({ n: count() }).from(s.labResults).where(eq(s.labResults.kitId, kit.id));
     if (results!.n > 0) throw conflict(`${kitCode} has lab results, so it can't be deleted.`);
+    if (kit.status === "closed") throw conflict(`${kitCode} is closed out, so it's kept for the record and can't be deleted.`);
 
     const links = await tx
       .select({

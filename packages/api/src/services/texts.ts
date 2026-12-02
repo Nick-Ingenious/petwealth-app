@@ -84,12 +84,13 @@ async function render(rows: Row[]): Promise<{ body: string } | { skip: string }>
     if (!link || link.status !== "label_created") return { skip: "The sample is already on its way" };
     printedLabel = link.labelFormat === "pdf";
     const all = await db.select({ kitId: s.shipmentKits.kitId }).from(s.shipmentKits).where(eq(s.shipmentKits.shipmentId, link.shipmentId));
-    kits = await db.query.kits.findMany({ where: inArray(s.kits.id, all.map((k) => k.kitId)), with: { pet: true } });
+    kits = (await db.query.kits.findMany({ where: inArray(s.kits.id, all.map((k) => k.kitId)), with: { pet: true } })).filter((k) => k.status !== "closed");
     if (kits.some((k) => !STILL_IN.mail_sample_reminder!.includes(k.status))) return { skip: "The sample is already on its way" };
   } else if (STILL_IN[template]) {
     kits = kits.filter((k) => STILL_IN[template]!.includes(k.status));
   }
-  kits = kits.filter((k) => k.code).sort((a, b) => a.code!.localeCompare(b.code!));
+  // A closed-out kit gets no further news (see closeOutKit).
+  kits = kits.filter((k) => k.code && k.status !== "closed").sort((a, b) => a.code!.localeCompare(b.code!));
   if (!kits.length) return { skip: "The kit moved on before this text went out" };
   const url = `${portalUrl()}/kits/${encodeURIComponent(kits[0]!.code!)}`;
   return { body: kitText(template, { kits: kits.map((k) => ({ petName: k.pet?.name ?? null })), url, printedLabel }) };

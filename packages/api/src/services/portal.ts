@@ -4,6 +4,7 @@
  * customer can only ever see or change their own pets, kits and labels.
  */
 import {
+  KIT_CLOSE_REASON_META,
   KIT_STATUS_META,
   onboardingSchema,
   parseKitCode,
@@ -347,11 +348,12 @@ export async function getPortalHome(ctx: CustomerContext) {
     getProfile(ctx),
     listMyPets(ctx),
     db.query.kits.findMany({
-      where: and(eq(s.kits.customerId, ctx.customerId), sql`${s.kits.code} is not null`, inArray(s.kits.status, [...ACTIVE, "completed"])),
+      where: and(eq(s.kits.customerId, ctx.customerId), sql`${s.kits.code} is not null`, inArray(s.kits.status, [...ACTIVE, "completed", "closed"])),
       orderBy: desc(s.kits.statusChangedAt),
       with: {
         pet: { columns: { id: true, name: true, species: true, photoUrl: true } },
         shipmentLinks: { with: { shipment: { columns: { id: true, direction: true, rmaNumber: true, status: true, labelFormat: true, createdAt: true } } } },
+        replacedBy: { columns: { code: true, customerId: true } },
       },
     }),
   ]);
@@ -381,12 +383,26 @@ export async function getPortalHome(ctx: CustomerContext) {
     pet: k.pet,
     journey: journeyStepFor(k.status),
     mailer: k.shipmentLinks.map((l) => l.shipment).filter((x) => x.direction === "return").sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())[0] ?? null,
+    /** Set when staff closed the kit out (damaged, lost, or no result): what to tell the customer, calmly. */
+    closeOut:
+      k.status === "closed" && k.closeReason
+        ? {
+            reason: k.closeReason,
+            title: KIT_CLOSE_REASON_META[k.closeReason].customerTitle,
+            message: KIT_CLOSE_REASON_META[k.closeReason].customerMessage,
+            closedAt: k.closedAt,
+            // Only a replacement that is this customer's own, registered kit.
+            replacementCode: k.replacedBy?.code && k.replacedBy.customerId === ctx.customerId ? k.replacedBy.code : null,
+          }
+        : null,
   });
   return {
     profile: { firstName: profile.firstName, email: profile.email, needsOnboarding: !profile.onboardedAt, hasAddress: profile.addresses.length > 0 },
     pets,
-    activeKits: kits.filter((k) => k.status !== "completed").map(shape),
+    activeKits: kits.filter((k) => k.status !== "completed" && k.status !== "closed").map(shape),
     completedKits: kits.filter((k) => k.status === "completed").map(shape),
+    /** Kits staff closed out (damaged or lost in transit, or no result). A separate list so older app builds never show them as in progress. */
+    closedKits: kits.filter((k) => k.status === "closed").map(shape),
   };
 }
 
@@ -394,7 +410,7 @@ export async function getMyKit(ctx: CustomerContext, rawCode: string) {
   const parsed = parseKitCode(rawCode);
   if (!parsed) throw notFound("Kit");
   const home = await getPortalHome(ctx);
-  const kit = [...home.activeKits, ...home.completedKits].find((k) => k.code === parsed.code);
+  const kit = [...home.activeKits, ...home.completedKits, ...home.closedKits].find((k) => k.code === parsed.code);
   if (!kit) throw notFound("Kit");
   const siblings = kit.mailer
     ? (
@@ -421,6 +437,7 @@ export async function markSampleCollected(ctx: CustomerContext, rawCode: string)
       .for("update");
     if (!kit) throw notFound("Kit");
     if (kit.status === "sample_collected") return kit;
+    if (kit.status === "closed") throw conflict("This kit has been closed, so there's nothing more to do with it.");
     if (kit.status !== "assigned") throw conflict("This kit is already on its way to the lab.");
     return changeKitStatus(tx, kit, "sample_collected", customerActor(ctx));
   });

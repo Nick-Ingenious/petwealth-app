@@ -129,7 +129,8 @@ async function render(rows: Row[]): Promise<{ title: string; body: string; path:
     kits = await db.query.kits.findMany({ where: inArray(s.kits.id, all.map((k) => k.kitId)), with: { pet: true } });
   }
   if (STILL_IN[template]) kits = kits.filter((k) => STILL_IN[template]!.includes(k.status));
-  kits = kits.filter((k) => k.code).sort((a, b) => a.code!.localeCompare(b.code!));
+  // A closed-out kit gets no further news (see closeOutKit).
+  kits = kits.filter((k) => k.code && k.status !== "closed").sort((a, b) => a.code!.localeCompare(b.code!));
   if (!kits.length) return { skip: "The kit moved on before this push went out" };
   const code = encodeURIComponent(kits[0]!.code!);
   const path = template === "results_ready" ? `/kits/${code}/results` : `/kits/${code}`;

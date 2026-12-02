@@ -1,4 +1,4 @@
-import { KIT_STATUS_META, KIT_STATUSES, type KitStatus } from "@petwealth/domain";
+import { KIT_CLOSE_REASON_META, KIT_CLOSE_REASONS, KIT_STATUS_META, KIT_STATUSES, type KitCloseReason, type KitStatus } from "@petwealth/domain";
 import { formatDateTime } from "@/lib/format";
 
 export interface EventRow {
@@ -12,6 +12,7 @@ export interface EventRow {
 }
 
 const isStatus = (v: unknown): v is KitStatus => typeof v === "string" && (KIT_STATUSES as readonly string[]).includes(v);
+const isCloseReason = (v: unknown): v is KitCloseReason => typeof v === "string" && (KIT_CLOSE_REASONS as readonly string[]).includes(v);
 
 const LABELS: Record<string, string> = {
   "order.created": "Order placed",
@@ -36,6 +37,14 @@ const LABELS: Record<string, string> = {
 };
 
 export function describeEvent(e: EventRow): string {
+  if (e.type === "kit.status_changed" && e.payload.to === "closed") {
+    const reason = isCloseReason(e.payload.reason) ? `: ${KIT_CLOSE_REASON_META[e.payload.reason].label}` : "";
+    const replacement = typeof e.payload.replacementKitCode === "string" ? `, replaced by ${e.payload.replacementKitCode}` : "";
+    return `Closed out${reason}${replacement}`;
+  }
+  if (e.type === "kit.replacement_linked") {
+    return typeof e.payload.replacesKitCode === "string" ? `Sent as a replacement for ${e.payload.replacesKitCode}` : "Sent as a replacement kit";
+  }
   if (e.type === "kit.status_changed" && isStatus(e.payload.to)) {
     const pet = typeof e.payload.petName === "string" ? ` (${e.payload.petName})` : "";
     return `${KIT_STATUS_META[e.payload.to].label}${pet}`;

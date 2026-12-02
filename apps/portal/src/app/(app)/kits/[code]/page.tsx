@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowRight, BookOpen, Lightbulb, TestTube2, TriangleAlert } from "lucide-react";
+import { ArrowRight, BookOpen, Info, Lightbulb, TestTube2, TriangleAlert } from "lucide-react";
 import { AppError, getMyKit, getMyLabReport, printableLabelsEnabled, type JourneyStep } from "@petwealth/api";
 import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
 import { Header, KitImage, Screen } from "@/components/brand";
@@ -158,92 +158,127 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
 
         </div>
         <div>
-          <ol className="mt-10 lg:mt-4">
-            <Step title="Activate kit" state="done">
-              <p className="text-lg text-zinc-700">
-                Your Petwealth health test kit is linked to <strong>{petName}</strong>
-              </p>
-              <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-xl bg-lilac-100 px-3 py-1.5 font-mono text-lg">
+          {kit.closeOut ? (
+            // Closed out by our team: no steps left to do, just what happened and what's next.
+            <section className="mt-10 space-y-5 rounded-3xl border border-zinc-200 bg-white p-5 sm:p-6 lg:mt-4">
+              <p className="inline-flex flex-wrap items-center gap-x-2 rounded-xl bg-lilac-100 px-3 py-1.5 font-mono text-lg">
                 <TestTube2 className="size-4 text-violet-500" aria-hidden /> <span className="whitespace-nowrap">ID: {kit.code}</span> <span className="font-sans text-zinc-500">({PANEL_LABEL[kit.panel]})</span>
               </p>
-            </Step>
-
-            <Step n={2} title="Collect sample" state={state("collect")}>
-              {state("collect") === "current" ? (
-                <div className="space-y-5 rounded-3xl border border-zinc-200 bg-white p-4 sm:p-5">
-                  <div className="space-y-2">
-                    <h3 className="text-2xl font-semibold">{guide.title}</h3>
-                    <BookletRef pages="p.12-15" />
-                  </div>
-                  {guide.intro ? <p className="text-lg text-zinc-500">{guide.intro}</p> : null}
-                  <Rows rows={guide.rows} />
-                  <CollectedButton code={kit.code} petName={petName} />
+              <div className="flex gap-3">
+                <Info className="mt-1 size-6 shrink-0 text-zinc-400" aria-hidden />
+                <div>
+                  <h2 className="text-2xl font-semibold">{kit.closeOut.title}</h2>
+                  <p className="mt-2 text-lg text-zinc-600">{kit.closeOut.message}</p>
                 </div>
-              ) : (
-                <p className="text-lg text-zinc-500">{state("collect") === "done" ? "Sample collected" : "Not collected yet"}</p>
-              )}
-            </Step>
-
-            {kit.journey.step === "ship" ? (
-              <PackGate
-                code={kit.code}
-                pack={
-                  <>
-                    <ScrollToHere code={kit.code} />
-                    <BookletRef pages="p.16-18" />
-                    <Rows rows={PACK} />
-                    {kit.mailerKits.length ? (
-                      <p className="text-lg text-zinc-700">
-                        Include your other tubes in the same mailer: {kit.mailerKits.map((k) => `${k.code}${k.petName ? ` (${k.petName})` : ""}`).join(", ")}.
-                      </p>
-                    ) : null}
-                  </>
-                }
-                ship={shipDetails}
-              />
-            ) : (
-              <>
-                <Step n={3} title="Pack the mailer" state={shipState}>
-                  {shipState === "done" ? <p className="text-lg text-zinc-500">Packed</p> : <Locked>Opens after you collect</Locked>}
-                </Step>
-                <Step n={4} title="Ship to the lab" state={shipState}>
-                  {shipState === "todo" ? <Locked>Your FedEx code appears here</Locked> : shipDetails}
-                </Step>
-              </>
-            )}
-
-            <Step title="Sample mailed" state={kit.journey.done.includes("results") ? "done" : kit.journey.step === "results" ? "current" : "todo"}>
-              <h3 className="text-2xl font-semibold">{kit.status === "completed" ? `${petName}'s results are ready` : `Awaiting ${petName}'s test results`}</h3>
-              <p className="mt-1 text-lg text-zinc-600">
-                {kit.status === "completed"
-                  ? "Your report is ready to view."
-                  : `${petName.charAt(0).toUpperCase()}${petName.slice(1)}'s report will appear in your dashboard.`}
-              </p>
-              {kit.status === "rerun" ? (
+              </div>
+              {kit.closeOut.replacementCode ? (
                 <>
-                  <p className="mt-2 text-zinc-500">Current status: Rerunning {petName}&apos;s sample</p>
-                  {/* Shown only in the app; we don't email or text customers about reruns. */}
-                  <div className="mt-4 flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
-                    <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
-                    <p>
-                      Rerunning is very common for ensuring high-quality assurance on your results. This typically does not delay your results,
-                      but since we are a tightly integrated lab, you see in real time how things are moving forward.
-                    </p>
-                  </div>
+                  <p className="text-lg text-zinc-700">
+                    We&apos;ve sent you a replacement kit, <span className="whitespace-nowrap font-mono">{kit.closeOut.replacementCode}</span>, so {petName} can
+                    still be tested.
+                  </p>
+                  <Link href={`/kits/${kit.closeOut.replacementCode}`} className="flex h-14 items-center justify-center gap-2 rounded-full bg-lilac-300 text-lg font-semibold">
+                    Open replacement kit <ArrowRight className="size-5" aria-hidden />
+                  </Link>
                 </>
-              ) : kit.journey.step === "results" && kit.status !== "completed" ? (
-                <p className="mt-2 text-zinc-500">Current status: {kit.statusLabel}</p>
-              ) : null}
-              {hasReport ? (
-                <Link
-                  href={`/kits/${kit.code}/results`}
-                  className="mt-4 flex h-14 items-center justify-center gap-2 rounded-full bg-lilac-300 text-lg font-semibold"
-                >
-                  View results <ArrowRight className="size-5" aria-hidden />
-                </Link>
-              ) : null}
-            </Step>
-          </ol>
+              ) : (
+                <p className="text-lg text-zinc-700">
+                  Our team will be in touch about next steps. Questions? Email{" "}
+                  <a href={`mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(`Kit ${kit.code}`)}`} className="font-semibold underline underline-offset-2">
+                    {SUPPORT_EMAIL}
+                  </a>{" "}
+                  with your kit ID.
+                </p>
+              )}
+            </section>
+          ) : (
+            <ol className="mt-10 lg:mt-4">
+              <Step title="Activate kit" state="done">
+                <p className="text-lg text-zinc-700">
+                  Your Petwealth health test kit is linked to <strong>{petName}</strong>
+                </p>
+                <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-xl bg-lilac-100 px-3 py-1.5 font-mono text-lg">
+                  <TestTube2 className="size-4 text-violet-500" aria-hidden /> <span className="whitespace-nowrap">ID: {kit.code}</span> <span className="font-sans text-zinc-500">({PANEL_LABEL[kit.panel]})</span>
+                </p>
+              </Step>
+
+              <Step n={2} title="Collect sample" state={state("collect")}>
+                {state("collect") === "current" ? (
+                  <div className="space-y-5 rounded-3xl border border-zinc-200 bg-white p-4 sm:p-5">
+                    <div className="space-y-2">
+                      <h3 className="text-2xl font-semibold">{guide.title}</h3>
+                      <BookletRef pages="p.12-15" />
+                    </div>
+                    {guide.intro ? <p className="text-lg text-zinc-500">{guide.intro}</p> : null}
+                    <Rows rows={guide.rows} />
+                    <CollectedButton code={kit.code} petName={petName} />
+                  </div>
+                ) : (
+                  <p className="text-lg text-zinc-500">{state("collect") === "done" ? "Sample collected" : "Not collected yet"}</p>
+                )}
+              </Step>
+
+              {kit.journey.step === "ship" ? (
+                <PackGate
+                  code={kit.code}
+                  pack={
+                    <>
+                      <ScrollToHere code={kit.code} />
+                      <BookletRef pages="p.16-18" />
+                      <Rows rows={PACK} />
+                      {kit.mailerKits.length ? (
+                        <p className="text-lg text-zinc-700">
+                          Include your other tubes in the same mailer: {kit.mailerKits.map((k) => `${k.code}${k.petName ? ` (${k.petName})` : ""}`).join(", ")}.
+                        </p>
+                      ) : null}
+                    </>
+                  }
+                  ship={shipDetails}
+                />
+              ) : (
+                <>
+                  <Step n={3} title="Pack the mailer" state={shipState}>
+                    {shipState === "done" ? <p className="text-lg text-zinc-500">Packed</p> : <Locked>Opens after you collect</Locked>}
+                  </Step>
+                  <Step n={4} title="Ship to the lab" state={shipState}>
+                    {shipState === "todo" ? <Locked>Your FedEx code appears here</Locked> : shipDetails}
+                  </Step>
+                </>
+              )}
+
+              <Step title="Sample mailed" state={kit.journey.done.includes("results") ? "done" : kit.journey.step === "results" ? "current" : "todo"}>
+                <h3 className="text-2xl font-semibold">{kit.status === "completed" ? `${petName}'s results are ready` : `Awaiting ${petName}'s test results`}</h3>
+                <p className="mt-1 text-lg text-zinc-600">
+                  {kit.status === "completed"
+                    ? "Your report is ready to view."
+                    : `${petName.charAt(0).toUpperCase()}${petName.slice(1)}'s report will appear in your dashboard.`}
+                </p>
+                {kit.status === "rerun" ? (
+                  <>
+                    <p className="mt-2 text-zinc-500">Current status: Rerunning {petName}&apos;s sample</p>
+                    {/* Shown only in the app; we don't email or text customers about reruns. */}
+                    <div className="mt-4 flex gap-3 rounded-3xl bg-sun-50 p-5 text-lg text-zinc-700">
+                      <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
+                      <p>
+                        Rerunning is very common for ensuring high-quality assurance on your results. This typically does not delay your results,
+                        but since we are a tightly integrated lab, you see in real time how things are moving forward.
+                      </p>
+                    </div>
+                  </>
+                ) : kit.journey.step === "results" && kit.status !== "completed" ? (
+                  <p className="mt-2 text-zinc-500">Current status: {kit.statusLabel}</p>
+                ) : null}
+                {hasReport ? (
+                  <Link
+                    href={`/kits/${kit.code}/results`}
+                    className="mt-4 flex h-14 items-center justify-center gap-2 rounded-full bg-lilac-300 text-lg font-semibold"
+                  >
+                    View results <ArrowRight className="size-5" aria-hidden />
+                  </Link>
+                ) : null}
+              </Step>
+            </ol>
+          )}
 
           <Link href="/" className="mt-12 flex h-16 items-center justify-center gap-2 rounded-full bg-ink text-xl font-semibold text-white">
             Go to Dashboard <ArrowRight className="size-5" aria-hidden />
