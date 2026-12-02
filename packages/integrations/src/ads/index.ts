@@ -13,7 +13,7 @@ const list = (v: string | undefined) =>
     .map((s) => s.trim())
     .filter(Boolean);
 
-export const GOOGLE_ADS_ENV = ["GOOGLE_ADS_DEVELOPER_TOKEN", "GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_IDS"] as const;
+export const GOOGLE_ADS_ENV = ["GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_IDS"] as const;
 export const META_ADS_ENV = ["META_ADS_ACCESS_TOKEN", "META_ADS_ACCOUNT_IDS"] as const;
 
 /**
@@ -32,7 +32,7 @@ export function adSourcesFromEnv(env: Record<string, string | undefined> = proce
   if (gMissing.length === 0) {
     sources.push(
       googleAdsSource({
-        developerToken: env.GOOGLE_ADS_DEVELOPER_TOKEN!,
+        developerToken: env.GOOGLE_ADS_DEVELOPER_TOKEN || null,
         clientId: env.GOOGLE_ADS_CLIENT_ID!,
         clientSecret: env.GOOGLE_ADS_CLIENT_SECRET!,
         refreshToken: env.GOOGLE_ADS_REFRESH_TOKEN!,

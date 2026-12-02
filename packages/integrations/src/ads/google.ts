@@ -1,10 +1,14 @@
 /**
  * Google Ads API (REST): daily spend per campaign via GAQL searchStream.
  *
- * Needs a developer token with Basic access (a test-access token cannot read
- * live accounts), an OAuth client and a refresh token for a user who can see
- * the accounts, and the account ids. When the accounts sit under a manager
- * (MCC) account, its id goes in `loginCustomerId`.
+ * Needs an OAuth client and a refresh token for a user who can see the
+ * accounts, and the account ids. API access belongs to the Google Cloud
+ * project that owns the OAuth client: it needs Explorer access or higher to
+ * read live accounts (Test access only reads test accounts). When the accounts
+ * sit under a manager (MCC) account, its id goes in `loginCustomerId`.
+ *
+ * Google stopped issuing developer tokens on 9 Sept 2026 and now ignores the
+ * header, so `developerToken` is optional and only sent when set.
  */
 import { AdsApiError, errorMessage, toCents, toInt, type AdSpendRow, type AdSpendSource } from "./types";
 
@@ -12,7 +16,8 @@ import { AdsApiError, errorMessage, toCents, toInt, type AdSpendRow, type AdSpen
 export const GOOGLE_ADS_API_VERSION = "v26";
 
 export interface GoogleAdsConfig {
-  developerToken: string;
+  /** Legacy and ignored by Google since Sept 2026; sent only when set. */
+  developerToken?: string | null;
   clientId: string;
   clientSecret: string;
   refreshToken: string;
@@ -94,9 +99,9 @@ export function googleAdsSource(cfg: GoogleAdsConfig): AdSpendSource {
         const id = digits(raw);
         const headers: Record<string, string> = {
           authorization: `Bearer ${token}`,
-          "developer-token": cfg.developerToken,
           "content-type": "application/json",
         };
+        if (cfg.developerToken) headers["developer-token"] = cfg.developerToken;
         if (cfg.loginCustomerId) headers["login-customer-id"] = digits(cfg.loginCustomerId);
         const res = await f(`https://googleads.googleapis.com/${version}/customers/${id}/googleAds:searchStream`, {
           method: "POST",

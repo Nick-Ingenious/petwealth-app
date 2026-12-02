@@ -59,14 +59,24 @@ describe("Google Ads", () => {
     expect(init.headers).toMatchObject({ authorization: "Bearer at", "developer-token": "dev", "login-customer-id": "9990001111" });
   });
 
+  it("works without a developer token and leaves the header off", async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request) =>
+      String(url).includes("oauth2") ? json({ access_token: "at" }) : json([{ results: [] }]),
+    );
+    const src = googleAdsSource({ clientId: "c", clientSecret: "s", refreshToken: "r", customerIds: ["1"], fetchImpl: fetchImpl as typeof fetch });
+    await src.fetchDaily("2026-12-01", "2026-12-01");
+    const [, init] = fetchImpl.mock.calls[1]! as unknown as [string, RequestInit];
+    expect(init.headers).not.toHaveProperty("developer-token");
+  });
+
   it("reports the API's own error message", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
       String(url).includes("oauth2")
         ? json({ access_token: "at" })
-        : json([{ error: { message: "Request failed", details: [{ errors: [{ message: "The developer token is only approved for test accounts." }] }] } }], 403),
+        : json([{ error: { message: "Request failed", details: [{ errors: [{ message: "The Google Cloud project is not approved for production access." }] }] } }], 403),
     );
     const src = googleAdsSource({ developerToken: "d", clientId: "c", clientSecret: "s", refreshToken: "r", customerIds: ["1"], fetchImpl: fetchImpl as typeof fetch });
-    await expect(src.fetchDaily("2026-12-01", "2026-12-01")).rejects.toThrow("only approved for test accounts");
+    await expect(src.fetchDaily("2026-12-01", "2026-12-01")).rejects.toThrow("not approved for production access");
   });
 });
 
@@ -110,8 +120,14 @@ describe("Meta Ads", () => {
 describe("adSourcesFromEnv", () => {
   it("leaves out platforms with nothing set and flags half-set ones", () => {
     expect(adSourcesFromEnv({})).toEqual({ sources: [], incomplete: [] });
-    const r = adSourcesFromEnv({ META_ADS_ACCESS_TOKEN: "t", META_ADS_ACCOUNT_IDS: "1,2", GOOGLE_ADS_DEVELOPER_TOKEN: "d" });
+    const r = adSourcesFromEnv({ META_ADS_ACCESS_TOKEN: "t", META_ADS_ACCOUNT_IDS: "1,2", GOOGLE_ADS_CLIENT_ID: "c" });
     expect(r.sources.map((s) => s.platform)).toEqual(["meta"]);
-    expect(r.incomplete).toEqual([{ platform: "google", missing: ["GOOGLE_ADS_CLIENT_ID", "GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_IDS"] }]);
+    expect(r.incomplete).toEqual([{ platform: "google", missing: ["GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_IDS"] }]);
+  });
+
+  it("enables Google without a developer token", () => {
+    const r = adSourcesFromEnv({ GOOGLE_ADS_CLIENT_ID: "c", GOOGLE_ADS_CLIENT_SECRET: "s", GOOGLE_ADS_REFRESH_TOKEN: "r", GOOGLE_ADS_CUSTOMER_IDS: "1" });
+    expect(r).toMatchObject({ incomplete: [] });
+    expect(r.sources.map((s) => s.platform)).toEqual(["google"]);
   });
 });
