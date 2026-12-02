@@ -567,6 +567,27 @@ export const notifications = pgTable(
   ],
 );
 
+/**
+ * Devices signed in to the Petwealth mobile app, for push notifications. A token
+ * belongs to whoever signed in on that device last; tokens Expo reports as no
+ * longer registered (app deleted) are removed when a push to them fails.
+ */
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    /** Expo push token, e.g. ExponentPushToken[xxxxxxxx]. */
+    token: text().notNull().unique(),
+    platform: text().notNull(),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    ...timestamps,
+  },
+  (t) => [index("push_tokens_customer_idx").on(t.customerId)],
+);
+
 /** Append-only audit log. Never update or delete rows. */
 export const events = pgTable(
   "events",

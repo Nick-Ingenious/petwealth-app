@@ -15,6 +15,7 @@ export * from "./services/lab-review";
 export * from "./services/messages";
 export * from "./services/notifications";
 export * from "./services/texts";
+export * from "./services/push";
 export * from "./sms/kit-texts";
 export * from "./sms/quiet-hours";
 export * from "./services/orders";

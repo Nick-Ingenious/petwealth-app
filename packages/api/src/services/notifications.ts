@@ -21,6 +21,7 @@ import { mailSampleReminderEmail } from "../emails/mail-sample-reminder";
 import { returnLabelReadyEmail } from "../emails/return-label-ready";
 import { importedShipmentsActive } from "../config";
 import { portalUrl } from "../portal-url";
+import { queuePush } from "./push";
 import { queueText } from "./texts";
 
 /** Give up on temporary failures after a day; the email would be stale by then. */
@@ -229,6 +230,7 @@ export async function queueMailSampleReminders(opts: { now?: () => number; email
       any = true;
     }
     if (wantSms) any = (await queueText(db, row)) || any;
+    any = (await queuePush(db, row)) || any;
     if (any) queued++;
   }
   return { queued };
