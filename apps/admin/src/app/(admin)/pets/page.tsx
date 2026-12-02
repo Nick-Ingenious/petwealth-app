@@ -4,6 +4,7 @@ import { listPets } from "@petwealth/api";
 import { SPECIES_LABEL } from "@petwealth/domain";
 import { Card, EmptyState, PageHeader, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { SearchBox, Segmented } from "@/components/list-controls";
+import { RowLink } from "@/components/row-link";
 import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, fullName, petAge, petRef } from "@/lib/format";
@@ -29,9 +30,9 @@ export default async function PetsPage({ searchParams }: PageProps<"/pets">) {
             <THead><tr><TH>Pet</TH><TH>Breed</TH><TH>Age</TH><TH>Owner</TH><TH className="text-right">Tests</TH><TH>Registered</TH></tr></THead>
             <TBody>
               {page.items.map((p) => (
-                <TR key={p.id} className="relative">
+                <RowLink key={p.id} href={`/pets/${p.id}`}>
                   <TD>
-                    <Link href={`/pets/${p.id}`} className="font-medium text-ink after:absolute after:inset-0">{p.name}</Link>
+                    <Link href={`/pets/${p.id}`} className="font-medium text-ink">{p.name}</Link>
                     <p className="text-xs text-ink-subtle">{petRef(p.number)} · {SPECIES_LABEL[p.species].noun}</p>
                   </TD>
                   <TD>{p.breed ?? "–"}</TD>
@@ -42,7 +43,7 @@ export default async function PetsPage({ searchParams }: PageProps<"/pets">) {
                   <TD>{fullName(p.owner)}</TD>
                   <TD className="text-right tabular-nums">{p.kitCount}</TD>
                   <TD className="whitespace-nowrap text-ink-muted">{formatDate(p.createdAt)}</TD>
-                </TR>
+                </RowLink>
               ))}
             </TBody>
           </Table>

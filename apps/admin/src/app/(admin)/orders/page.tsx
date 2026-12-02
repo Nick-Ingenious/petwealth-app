@@ -4,6 +4,7 @@ import { can, listOrders } from "@petwealth/api";
 import { KIT_STATUS_META, KIT_STATUSES } from "@petwealth/domain";
 import { Badge, Card, EmptyState, KitStatusBadge, PageHeader, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { FilterSelect, SearchBox } from "@/components/list-controls";
+import { RowLink } from "@/components/row-link";
 import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth";
 import { formatCents, formatDate, fullName, orderRef } from "@/lib/format";
@@ -57,9 +58,9 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
             </THead>
             <TBody>
               {page.items.map((o) => (
-                <TR key={o.id} className="relative">
+                <RowLink key={o.id} href={`/orders/${o.id}`}>
                   <TD>
-                    <Link href={`/orders/${o.id}`} className="whitespace-nowrap font-semibold text-ink after:absolute after:inset-0">
+                    <Link href={`/orders/${o.id}`} className="whitespace-nowrap font-semibold text-ink">
                       {orderRef(o.number)}
                     </Link>
                     <p className="text-xs text-ink-subtle">
@@ -89,7 +90,7 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
                     {o.status === "refunded" || o.status === "cancelled" ? <p className="text-xs capitalize text-red-600">{o.status}</p> : null}
                   </TD>
                   <TD className="w-8 text-ink-subtle"><ChevronRight className="size-4" /></TD>
-                </TR>
+                </RowLink>
               ))}
             </TBody>
           </Table>

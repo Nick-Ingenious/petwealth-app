@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RowLink } from "@/components/row-link";
 import { notFound } from "next/navigation";
 import { Download, QrCode } from "lucide-react";
 import { AppError, getKitBatch, listKitBatchCodes } from "@petwealth/api";
@@ -63,15 +64,15 @@ export default async function KitBatchPage({ params, searchParams }: PageProps<"
                 </THead>
                 <TBody>
                   {codes.items.map((c) => (
-                    <TR key={c.code} className={c.kit ? "relative" : undefined}>
+                    <RowLink key={c.code} href={c.kit ? `/kits/${c.code}` : undefined}>
                       <TD className="whitespace-nowrap font-mono">
-                        {c.kit ? <Link href={`/kits/${c.code}`} className="font-medium text-brand-700 after:absolute after:inset-0">{c.code}</Link> : c.code}
+                        {c.kit ? <Link href={`/kits/${c.code}`} className="font-medium text-brand-700">{c.code}</Link> : c.code}
                       </TD>
                       <TD>
                         {c.voidedAt ? <Badge tone="danger">Void</Badge> : c.kit ? <KitStatusBadge status={c.kit.status} /> : <span className="text-ink-subtle">Not registered</span>}
                       </TD>
                       <TD className="whitespace-nowrap text-ink-muted">{c.kit ? formatDate(c.kit.activatedAt) : "–"}</TD>
-                    </TR>
+                    </RowLink>
                   ))}
                 </TBody>
               </Table>

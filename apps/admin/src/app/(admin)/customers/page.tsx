@@ -3,6 +3,7 @@ import { Users } from "lucide-react";
 import { listCustomers } from "@petwealth/api";
 import { Badge, Card, EmptyState, PageHeader, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { SearchBox } from "@/components/list-controls";
+import { RowLink } from "@/components/row-link";
 import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth";
 import { customerRef, formatCents, formatDate, fullName } from "@/lib/format";
@@ -27,9 +28,9 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
             </THead>
             <TBody>
               {page.items.map((c) => (
-                <TR key={c.id} className="relative">
+                <RowLink key={c.id} href={`/customers/${c.id}`}>
                   <TD>
-                    <Link href={`/customers/${c.id}`} className="font-medium text-ink after:absolute after:inset-0">{fullName(c)}</Link>
+                    <Link href={`/customers/${c.id}`} className="font-medium text-ink">{fullName(c)}</Link>
                     <p className="text-xs text-ink-subtle">{customerRef(c.number)}{c.status === "disabled" ? " · disabled" : ""}</p>
                   </TD>
                   <TD>
@@ -41,7 +42,7 @@ export default async function CustomersPage({ searchParams }: PageProps<"/custom
                   <TD className="text-right tabular-nums">{c.orderCount}</TD>
                   <TD className="text-right tabular-nums">{formatCents(c.totalSpentCents)}</TD>
                   <TD className="whitespace-nowrap text-ink-muted">{formatDate(c.createdAt)}</TD>
-                </TR>
+                </RowLink>
               ))}
             </TBody>
           </Table>

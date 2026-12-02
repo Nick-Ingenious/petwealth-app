@@ -4,6 +4,7 @@ import { listKits } from "@petwealth/api";
 import { KIT_STATUS_META, KIT_STATUSES } from "@petwealth/domain";
 import { Card, EmptyState, KitStatusBadge, PageHeader, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { FilterSelect, SearchBox } from "@/components/list-controls";
+import { RowLink } from "@/components/row-link";
 import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, fullName, kitName } from "@/lib/format";
@@ -31,10 +32,10 @@ export default async function KitsPage({ searchParams }: PageProps<"/kits">) {
             </THead>
             <TBody>
               {page.items.map((k) => (
-                <TR key={k.id} className="relative">
+                <RowLink key={k.id} href={`/kits/${k.code}`}>
                   <TD>
                     {k.code ? (
-                      <Link href={`/kits/${k.code}`} className="font-mono font-medium text-brand-700 after:absolute after:inset-0">{k.code}</Link>
+                      <Link href={`/kits/${k.code}`} className="font-mono font-medium text-brand-700">{k.code}</Link>
                     ) : (
                       <span className="text-ink-subtle">Not allocated</span>
                     )}
@@ -48,7 +49,7 @@ export default async function KitsPage({ searchParams }: PageProps<"/kits">) {
                   <TD className="whitespace-nowrap text-ink-muted">{formatDate(k.createdAt)}</TD>
                   <TD className="whitespace-nowrap text-ink-muted">{formatDate(k.statusChangedAt)}</TD>
                   <TD><KitStatusBadge status={k.status} /></TD>
-                </TR>
+                </RowLink>
               ))}
             </TBody>
           </Table>

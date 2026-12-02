@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Plus, QrCode } from "lucide-react";
 import { can, listKitBatches } from "@petwealth/api";
 import { buttonClasses, Card, EmptyState, PageHeader, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
+import { RowLink } from "@/components/row-link";
 import { Pagination } from "@/components/pagination";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, kitName } from "@/lib/format";
@@ -44,9 +45,9 @@ export default async function KitIdsPage({ searchParams }: PageProps<"/kit-ids">
               </THead>
               <TBody>
                 {page.items.map((b) => (
-                  <TR key={b.id} className="relative">
+                  <RowLink key={b.id} href={`/kit-ids/${b.id}`}>
                     <TD className="whitespace-nowrap">
-                      <Link href={`/kit-ids/${b.id}`} className="font-medium text-brand-700 after:absolute after:inset-0">{batchRef(b.number)}</Link>
+                      <Link href={`/kit-ids/${b.id}`} className="font-medium text-brand-700">{batchRef(b.number)}</Link>
                     </TD>
                     <TD className="whitespace-nowrap">{kitName(b)}</TD>
                     <TD className="whitespace-nowrap font-mono text-xs">{b.firstCode} to {b.lastCode}</TD>
@@ -58,7 +59,7 @@ export default async function KitIdsPage({ searchParams }: PageProps<"/kit-ids">
                       <p>{formatDate(b.createdAt)}</p>
                       <p className="text-xs text-ink-subtle">{b.createdByLabel}</p>
                     </TD>
-                  </TR>
+                  </RowLink>
                 ))}
               </TBody>
             </Table>
