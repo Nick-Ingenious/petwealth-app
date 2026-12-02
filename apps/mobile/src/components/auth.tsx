@@ -1,8 +1,26 @@
 import { useState, type ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, View, type LayoutChangeEvent } from "react-native";
 import { Image } from "expo-image";
+import { usePendingKit } from "@/lib/pending-kit";
 import { colors, fonts } from "@/lib/theme";
 import { Screen, T } from "./ui";
+
+/** On sign-in and sign-up after scanning a kit with the camera: the kit is waiting for them. */
+export function PendingKitNote({ action }: { action: string }) {
+  const code = usePendingKit();
+  if (!code) return null;
+  return (
+    <View style={{ marginTop: 16, borderRadius: 16, backgroundColor: colors.lilac100, paddingHorizontal: 16, paddingVertical: 12 }}>
+      <T size={16} color={colors.zinc700}>
+        {action} to activate kit{" "}
+        <T weight="semibold" size={16} color={colors.ink}>
+          {code}
+        </T>
+        . We&apos;ll take you straight to it.
+      </T>
+    </View>
+  );
+}
 
 /** Clerk's error for one field (or the form), already in plain words. */
 export function clerkMessage(error: unknown): string | null {

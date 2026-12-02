@@ -10,6 +10,7 @@ import { ArrowRight, ArrowUpRight, ChevronRight, Menu, PencilLine, Search, X } f
 import { kitDisplayName, type KitStatus } from "@petwealth/domain";
 import { Display, PetAvatar, T } from "@/components/ui";
 import { keys, useApi, type Home, type HomeKit } from "@/lib/api";
+import { useOpenPendingKit } from "@/lib/pending-kit";
 import { colors, fonts, shadow } from "@/lib/theme";
 
 type Tab = "all" | "registered" | "processing" | "completed";
@@ -196,6 +197,8 @@ export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const home = useQuery({ queryKey: keys.home, queryFn: () => api.get<Home>("home") });
+  // A kit scanned with the phone's camera (see /activate): confirm it now that they're in.
+  useOpenPendingKit();
   const [slide, setSlide] = useState(0);
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
