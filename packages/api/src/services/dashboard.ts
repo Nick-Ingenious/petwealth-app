@@ -20,6 +20,7 @@ export const dashboardRangeSchema = z.object({
 });
 
 const DAY = 86_400_000;
+const aov = (r: { revenue: number; paid: number } | undefined) => (r && Number(r.paid) > 0 ? Math.round(Number(r.revenue) / Number(r.paid)) : 0);
 const pctChange = (cur: number, prev: number) => (prev === 0 ? null : Math.round(((cur - prev) / prev) * 100));
 
 /** The period a range covers, and the one it is compared with. `to` is exclusive. */
@@ -70,7 +71,12 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
 
   const ordersIn = (a: Date, b: Date) =>
     db
-      .select({ n: count(), revenue: sql<number>`coalesce(sum(${s.orders.totalCents}), 0)::int` })
+      .select({
+        n: count(),
+        revenue: sql<number>`coalesce(sum(${s.orders.totalCents}), 0)::int`,
+        // Free orders (samples, $0 Faire) would drag the average down, so AOV counts paid orders only.
+        paid: sql<number>`count(*) filter (where ${s.orders.totalCents} > 0)::int`,
+      })
       .from(s.orders)
       .where(and(gte(s.orders.placedAt, a), lt(s.orders.placedAt, b), ne(s.orders.status, "refunded")));
   const customersIn = (a: Date, b: Date) =>
@@ -120,6 +126,8 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
     kpis: {
       orders: { value: cur?.n ?? 0, kits: kitsInRange, changePct: pctChange(cur?.n ?? 0, prev?.n ?? 0) },
       revenueCents: { value: cur?.revenue ?? 0, changePct: pctChange(cur?.revenue ?? 0, prev?.revenue ?? 0) },
+      /** Average order value: revenue / paid orders, in cents. */
+      aovCents: { value: aov(cur), paidOrders: Number(cur?.paid ?? 0), changePct: aov(prev) ? pctChange(aov(cur), aov(prev)) : null },
       customers: { value: allCust?.n ?? 0, newInRange: newCust?.n ?? 0, changePct: pctChange(newCust?.n ?? 0, prevCust?.n ?? 0) },
       inProgressKits: { value: inProgress?.n ?? 0 },
     },
