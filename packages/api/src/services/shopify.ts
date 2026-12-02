@@ -149,6 +149,21 @@ async function upsertAddress(tx: DbOrTx, customerId: string, a: NonNullable<Norm
 
 // ── Orders ─────────────────────────────────────────────────────────────
 
+/** First-visit attribution columns. Orders with nothing recorded keep a null channel. */
+function attributionColumns(order: NormalizedOrder) {
+  const a = order.attribution;
+  return {
+    acquisitionChannel: a.channel === "unknown" ? null : a.channel,
+    landingSite: a.landingSite,
+    referringSite: a.referringSite,
+    utmSource: a.utmSource,
+    utmMedium: a.utmMedium,
+    utmCampaign: a.utmCampaign,
+    gclid: a.gclid,
+    fbclid: a.fbclid,
+  };
+}
+
 export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIntakeOptions): Promise<IntakeResult> {
   if (order.isTest && !opts.acceptTestOrders) return { status: "ignored", reason: "Shopify test order" };
   if (order.cancelledAt) return { status: "ignored", reason: "Order is already cancelled in Shopify" };
@@ -183,6 +198,7 @@ export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
         totalCents: order.totalCents,
         shippingAddressId: address?.id ?? null,
         placedAt: order.placedAt,
+        ...attributionColumns(order),
       })
       // orders/create and orders/paid can arrive together for the same order.
       .onConflictDoNothing({ target: s.orders.shopifyOrderId })
@@ -322,10 +338,17 @@ export async function refundShopifyOrder(order: NormalizedOrder): Promise<Intake
 
 /** orders/updated: refunds for orders we have; an order we never got comes in as for orders/create. */
 export async function updateShopifyOrder(order: NormalizedOrder, opts: ShopifyIntakeOptions): Promise<IntakeResult> {
-  const known = await getDb().query.orders.findFirst({ where: eq(s.orders.shopifyOrderId, order.shopifyOrderId), columns: { id: true } });
+  const known = await getDb().query.orders.findFirst({
+    where: eq(s.orders.shopifyOrderId, order.shopifyOrderId),
+    columns: { id: true, acquisitionChannel: true },
+  });
   if (!known) {
     if (order.cancelledAt || order.financialStatus === "refunded") return { status: "ignored", reason: "Never imported, and cancelled or refunded" };
     return ingestCreatedShopifyOrder(order, opts);
+  }
+  // Orders that came in through the catch-up sync have no landing page; a later webhook fills it in.
+  if (known.acquisitionChannel == null && order.attribution.channel !== "unknown") {
+    await getDb().update(s.orders).set(attributionColumns(order)).where(eq(s.orders.id, known.id));
   }
   if (order.financialStatus === "refunded") return refundShopifyOrder(order);
   return { status: "ignored", reason: "No change we track" };

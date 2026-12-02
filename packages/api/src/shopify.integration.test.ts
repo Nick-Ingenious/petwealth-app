@@ -61,6 +61,13 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     expect(kitEvents).toHaveLength(1);
   });
 
+  it("stores first-visit attribution from the landing page", async () => {
+    const out = await deliver(makeOrder((o) => Object.assign(o, { landing_site: "/products/dog-fecal?gclid=Cj0KTEST&utm_campaign=search-fecal", referring_site: "https://www.google.com/" })));
+    if (out.result?.status !== "created") throw new Error("expected created");
+    const order = await getDb().query.orders.findFirst({ where: eq(s.orders.id, out.result.orderId) });
+    expect(order).toMatchObject({ acquisitionChannel: "google_ads", gclid: "Cj0KTEST", utmCampaign: "search-fecal", referringSite: "https://www.google.com/" });
+  });
+
   it("is idempotent across redeliveries and duplicate events", async () => {
     const payload = makeOrder();
     const webhookId = randomUUID();

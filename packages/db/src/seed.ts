@@ -13,6 +13,7 @@ import {
   ROLE_LABEL,
   ROLE_KEYS,
   SPECIES_LABEL,
+  attributeOrder,
   formatKitCode,
   milestoneFieldFor,
   notificationForStatus,
@@ -53,11 +54,65 @@ function targetStatusForAge(ageDays: number): KitStatus {
 
 const trackingNumber = () => faker.string.numeric(12);
 
+/**
+ * A plausible first visit for a seeded order. Orders older than ~45 days have
+ * none, like real orders from before landing pages were saved.
+ */
+function sampleVisit(ageDays: number): { landingSite: string | null; referringSite: string | null } {
+  if (ageDays > 45 && faker.number.float() < 0.85) return { landingSite: null, referringSite: null };
+  const page = faker.helpers.arrayElement(["/", "/products/dog-fecal-test", "/products/cat-complete-health-kit", "/collections/all"]);
+  return faker.helpers.weightedArrayElement([
+    { weight: 30, value: { landingSite: `${page}?utm_source=facebook&utm_medium=paid_social&utm_campaign=bf-prospecting&fbclid=IwAR${faker.string.alphanumeric(8)}`, referringSite: "https://l.facebook.com/" } },
+    { weight: 25, value: { landingSite: `${page}?gclid=Cj0K${faker.string.alphanumeric(10)}`, referringSite: "https://www.google.com/" } },
+    { weight: 12, value: { landingSite: page, referringSite: "https://www.google.com/" } },
+    { weight: 10, value: { landingSite: `${page}?utm_source=klaviyo&utm_medium=email&utm_campaign=welcome`, referringSite: null } },
+    { weight: 8, value: { landingSite: `${page}?fbclid=IwAR${faker.string.alphanumeric(8)}`, referringSite: "https://l.instagram.com/" } },
+    { weight: 15, value: { landingSite: page, referringSite: null } },
+  ]);
+}
+
+const SEED_CAMPAIGNS = [
+  { platform: "google" as const, accountId: "1234567890", campaignId: "g-search-brand", campaignName: "Search · Brand", daily: [200, 600], cpc: 120 },
+  { platform: "google" as const, accountId: "1234567890", campaignId: "g-search-fecal", campaignName: "Search · Fecal test", daily: [800, 2_200], cpc: 310 },
+  { platform: "google" as const, accountId: "1234567890", campaignId: "g-pmax", campaignName: "PMax · All kits", daily: [600, 1_800], cpc: 180 },
+  { platform: "meta" as const, accountId: "555000111", campaignId: "m-prospecting", campaignName: "Prospecting · Dog parents", daily: [1_500, 4_000], cpc: 140 },
+  { platform: "meta" as const, accountId: "555000111", campaignId: "m-retargeting", campaignName: "Retargeting · Site visitors", daily: [400, 1_200], cpc: 90 },
+  { platform: "meta" as const, accountId: "555000111", campaignId: "m-cat-video", campaignName: "Cat parents · Video", daily: [500, 1_500], cpc: 160 },
+];
+
+/** ~120 days of daily campaign spend, ending today, with the platforms' usual over-claiming. */
+function sampleAdSpend() {
+  const rows: (typeof s.adSpendDaily.$inferInsert)[] = [];
+  for (let back = 0; back < 120; back++) {
+    // Eastern-ish calendar day; exactness doesn't matter for seed data.
+    const date = new Date(NOW - back * DAY - 5 * 3_600_000).toISOString().slice(0, 10);
+    const dayShare = back === 0 ? 0.55 : 1; // today is part-way through
+    for (const c of SEED_CAMPAIGNS) {
+      const spendCents = Math.round(faker.number.int({ min: c.daily[0]!, max: c.daily[1]! }) * dayShare);
+      const clicks = Math.round(spendCents / c.cpc);
+      const conversions = Math.round(clicks * faker.number.float({ min: 0.015, max: 0.045 }) * 10) / 10;
+      rows.push({
+        platform: c.platform,
+        accountId: c.accountId,
+        campaignId: c.campaignId,
+        campaignName: c.campaignName,
+        date,
+        spendCents,
+        impressions: clicks * faker.number.int({ min: 40, max: 90 }),
+        clicks,
+        platformConversions: conversions,
+        platformConversionValueCents: Math.round(conversions * faker.number.int({ min: 15_000, max: 22_000 })),
+      });
+    }
+  }
+  return rows;
+}
+
 async function main() {
   console.log("Clearing tables…");
   await db.execute(
     sql.raw(
-      "TRUNCATE events, notifications, rerun_queue, ai_reports, lab_results, lab_batches, shipment_labels, shipment_kits, shipments, webhook_events, kits, order_items, orders, products, pets, addresses, customers, staff_users, role_permissions, roles RESTART IDENTITY CASCADE",
+      "TRUNCATE events, notifications, rerun_queue, ai_reports, lab_results, lab_batches, shipment_labels, shipment_kits, shipments, webhook_events, kits, order_items, orders, products, pets, addresses, customers, staff_users, role_permissions, roles, ad_spend_daily, ad_sync_state RESTART IDENTITY CASCADE",
     ),
   );
 
@@ -217,6 +272,19 @@ async function main() {
           shippingAddressId: addressByCustomer.get(customer.id),
           placedAt,
           createdAt: placedAt,
+          ...(() => {
+            const a = attributeOrder(sampleVisit(ageDays));
+            return {
+              acquisitionChannel: a.channel === "unknown" ? null : a.channel,
+              landingSite: a.landingSite,
+              referringSite: a.referringSite,
+              utmSource: a.utmSource,
+              utmMedium: a.utmMedium,
+              utmCampaign: a.utmCampaign,
+              gclid: a.gclid,
+              fbclid: a.fbclid,
+            };
+          })(),
         })
         .returning();
       const [item] = await db
@@ -375,8 +443,16 @@ async function main() {
     }
   }
 
+  console.log("Ad spend…");
+  const spend = sampleAdSpend();
+  for (let i = 0; i < spend.length; i += 500) await db.insert(s.adSpendDaily).values(spend.slice(i, i + 500));
+  await db.insert(s.adSyncState).values([
+    { platform: "google", lastAttemptAt: new Date(NOW - 20 * 60_000), lastSuccessAt: new Date(NOW - 20 * 60_000), rows: 6 },
+    { platform: "meta", lastAttemptAt: new Date(NOW - 20 * 60_000), lastSuccessAt: new Date(NOW - 20 * 60_000), rows: 9 },
+  ]);
+
   console.log(
-    `✔ seeded ${customers.length} customers, ${pets.length} pets, ${orderCount} orders, ${kitCount} kits, ${staff.length} staff`,
+    `✔ seeded ${customers.length} customers, ${pets.length} pets, ${orderCount} orders, ${kitCount} kits, ${staff.length} staff, ${spend.length} ad spend rows`,
   );
   console.log(`  super admin: ${superAdminEmail}`);
 }

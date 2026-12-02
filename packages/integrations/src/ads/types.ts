@@ -1,0 +1,64 @@
+import type { AdPlatform } from "@petwealth/domain";
+
+/** One campaign's numbers for one day, in the ad account's currency and time zone. */
+export interface AdSpendRow {
+  platform: AdPlatform;
+  accountId: string;
+  campaignId: string;
+  campaignName: string;
+  /** YYYY-MM-DD, the ad account's day. */
+  date: string;
+  spendCents: number;
+  impressions: number;
+  clicks: number;
+  /** Purchases the platform attributes to itself. */
+  conversions: number;
+  conversionValueCents: number;
+  currency: string;
+}
+
+export interface AdSpendSource {
+  platform: AdPlatform;
+  /** Daily campaign rows for every configured account, `from` and `to` inclusive (YYYY-MM-DD). */
+  fetchDaily(from: string, to: string): Promise<AdSpendRow[]>;
+}
+
+export class AdsApiError extends Error {
+  override name = "AdsApiError";
+  constructor(
+    readonly platform: AdPlatform,
+    readonly status: number,
+    message: string,
+  ) {
+    super(`${platform === "google" ? "Google Ads" : "Meta"} API ${status}: ${message}`);
+  }
+}
+
+type ErrBody = {
+  error?: string | { message?: string; details?: { errors?: { message?: string }[] }[] };
+  error_description?: string;
+};
+
+/** A short, credential-free error message from a provider's JSON error body. */
+export async function errorMessage(res: Response): Promise<string> {
+  const body = await res.text().catch(() => "");
+  try {
+    const parsed = JSON.parse(body) as ErrBody | ErrBody[];
+    const first = Array.isArray(parsed) ? parsed[0] : parsed;
+    const err = first?.error;
+    if (typeof err === "string") return (first?.error_description || err).slice(0, 300);
+    const detail = err?.details?.[0]?.errors?.[0]?.message;
+    return (detail ?? err?.message ?? res.statusText).slice(0, 300);
+  } catch {
+    return (body || res.statusText).slice(0, 300);
+  }
+}
+
+export const toCents = (amount: string | number | null | undefined) => {
+  const n = Number(amount ?? 0);
+  return Number.isFinite(n) ? Math.round(n * 100) : 0;
+};
+export const toInt = (v: string | number | null | undefined) => {
+  const n = Number(v ?? 0);
+  return Number.isFinite(n) ? Math.round(n) : 0;
+};

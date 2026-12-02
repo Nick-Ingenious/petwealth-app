@@ -26,6 +26,16 @@ describe("verifyShopifyHmac", () => {
 describe("normalizeShopifyOrder", () => {
   const order = normalizeShopifyOrder(JSON.parse(fixture));
 
+  it("reads first-visit attribution from the landing page", () => {
+    expect(order.attribution.channel).toBe("unknown");
+    const paid = normalizeShopifyOrder({
+      ...JSON.parse(fixture),
+      landing_site: "/products/dog-fecal?utm_source=facebook&utm_medium=paid_social&utm_campaign=bf&fbclid=IwAR1",
+      referring_site: "https://l.facebook.com/",
+    });
+    expect(paid.attribution).toMatchObject({ channel: "meta_ads", utmCampaign: "bf", fbclid: "IwAR1" });
+  });
+
   it("maps money to integer cents", () => {
     expect(order).toMatchObject({ subtotalCents: 37800, discountCents: 3780, taxCents: 2466, totalCents: 36486, shippingCents: 0 });
   });

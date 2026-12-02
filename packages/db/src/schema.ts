@@ -29,8 +29,10 @@ import {
   type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
+  AD_PLATFORMS,
   KIT_CLOSE_REASONS,
   KIT_STATUSES,
+  type AcquisitionChannel,
   PANELS,
   ROLE_KEYS,
   SPECIES,
@@ -76,6 +78,7 @@ export const notificationChannelEnum = pgEnum("notification_channel", ["sms", "e
 export const notificationStatusEnum = pgEnum("notification_status", ["queued", "sent", "delivered", "failed", "skipped"]);
 export const actorTypeEnum = pgEnum("actor_type", ["staff", "customer", "system", "integration"]);
 export const webhookStatusEnum = pgEnum("webhook_status", ["received", "processed", "ignored", "failed"]);
+export const adPlatformEnum = pgEnum("ad_platform", AD_PLATFORMS);
 
 const id = () => uuid().primaryKey().default(sql`gen_random_uuid()`);
 const timestamps = {
@@ -232,6 +235,18 @@ export const orders = pgTable(
     /** The old app's order number, e.g. ORDER-GCS-123456-789. Customers may still quote it. */
     legacyOrderNumber: text().unique(),
     legacyId: text().unique(),
+    /**
+     * First-visit attribution from Shopify (landing page and referrer), set when
+     * the order comes in. Null on orders from before it was recorded.
+     */
+    acquisitionChannel: text().$type<AcquisitionChannel>(),
+    landingSite: text(),
+    referringSite: text(),
+    utmSource: text(),
+    utmMedium: text(),
+    utmCampaign: text(),
+    gclid: text(),
+    fbclid: text(),
     ...timestamps,
   },
   (t) => [index("orders_customer_idx").on(t.customerId), index("orders_placed_at_idx").on(t.placedAt)],
@@ -644,6 +659,47 @@ export const webhookEvents = pgTable(
     index("webhook_events_status_idx").on(t.status, t.receivedAt),
   ],
 );
+
+// ── Ad spend ───────────────────────────────────────────────────────────
+
+/**
+ * Daily spend per campaign, pulled from Google Ads and Meta by the hourly
+ * cron. Re-pulled days are upserted, because both platforms revise recent
+ * days. Dates are the ad account's own day (set accounts to US Eastern).
+ */
+export const adSpendDaily = pgTable(
+  "ad_spend_daily",
+  {
+    id: id(),
+    platform: adPlatformEnum().notNull(),
+    accountId: text().notNull(),
+    campaignId: text().notNull(),
+    campaignName: text().notNull(),
+    date: date({ mode: "string" }).notNull(),
+    spendCents: integer().notNull(),
+    impressions: integer().notNull().default(0),
+    clicks: integer().notNull().default(0),
+    /** What the platform claims; shown only beside our own Shopify numbers. */
+    platformConversions: real().notNull().default(0),
+    platformConversionValueCents: integer().notNull().default(0),
+    currency: text().notNull().default("USD"),
+    syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("ad_spend_daily_campaign_day_idx").on(t.platform, t.accountId, t.campaignId, t.date),
+    index("ad_spend_daily_date_idx").on(t.date),
+  ],
+);
+
+/** Last sync per platform, so the page can say how fresh the numbers are. */
+export const adSyncState = pgTable("ad_sync_state", {
+  platform: adPlatformEnum().primaryKey(),
+  lastAttemptAt: timestamp({ withTimezone: true }),
+  lastSuccessAt: timestamp({ withTimezone: true }),
+  lastError: text(),
+  /** Rows written by the last successful sync. */
+  rows: integer().notNull().default(0),
+});
 
 // ── Relations (for the relational query API) ──────────────────────────
 export const customersRelations = relations(customers, ({ many }) => ({
