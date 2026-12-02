@@ -59,6 +59,12 @@ describe("Google Ads", () => {
     expect(init.headers).toMatchObject({ authorization: "Bearer at", "developer-token": "dev", "login-customer-id": "9990001111" });
   });
 
+  it("keeps the OAuth error code when the token refresh is refused", async () => {
+    const fetchImpl = vi.fn(async () => json({ error: "invalid_client", error_description: "Unauthorized" }, 401));
+    const src = googleAdsSource({ clientId: "c", clientSecret: "s", refreshToken: "r", customerIds: ["1"], fetchImpl: fetchImpl as typeof fetch });
+    await expect(src.fetchDaily("2026-12-01", "2026-12-01")).rejects.toThrow("Google Ads API 401: OAuth refresh failed: invalid_client: Unauthorized");
+  });
+
   it("works without a developer token and leaves the header off", async () => {
     const fetchImpl = vi.fn(async (url: string | URL | Request) =>
       String(url).includes("oauth2") ? json({ access_token: "at" }) : json([{ results: [] }]),
@@ -123,6 +129,24 @@ describe("adSourcesFromEnv", () => {
     const r = adSourcesFromEnv({ META_ADS_ACCESS_TOKEN: "t", META_ADS_ACCOUNT_IDS: "1,2", GOOGLE_ADS_CLIENT_ID: "c" });
     expect(r.sources.map((s) => s.platform)).toEqual(["meta"]);
     expect(r.incomplete).toEqual([{ platform: "google", missing: ["GOOGLE_ADS_CLIENT_SECRET", "GOOGLE_ADS_REFRESH_TOKEN", "GOOGLE_ADS_CUSTOMER_IDS"] }]);
+  });
+
+  it("ignores spaces, line breaks and quotes pasted around credentials", async () => {
+    const fetchImpl = vi.fn(async (url: string | URL | Request, _init?: RequestInit) =>
+      String(url).includes("oauth2") ? json({ access_token: "at" }) : json([{ results: [] }]),
+    );
+    const env = { GOOGLE_ADS_CLIENT_ID: " cid\n", GOOGLE_ADS_CLIENT_SECRET: '"sec"', GOOGLE_ADS_REFRESH_TOKEN: "'1//rt' ", GOOGLE_ADS_CUSTOMER_IDS: " 133-895-9194 " };
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetchImpl as typeof fetch;
+    try {
+      const [src] = adSourcesFromEnv(env).sources;
+      await src!.fetchDaily("2026-12-01", "2026-12-01");
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+    const body = String(fetchImpl.mock.calls[0]![1]!.body);
+    expect(Object.fromEntries(new URLSearchParams(body))).toMatchObject({ client_id: "cid", client_secret: "sec", refresh_token: "1//rt" });
+    expect(String(fetchImpl.mock.calls[1]![0])).toContain("/customers/1338959194/");
   });
 
   it("enables Google without a developer token", () => {

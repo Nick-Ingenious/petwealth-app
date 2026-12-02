@@ -46,7 +46,9 @@ export async function errorMessage(res: Response): Promise<string> {
     const parsed = JSON.parse(body) as ErrBody | ErrBody[];
     const first = Array.isArray(parsed) ? parsed[0] : parsed;
     const err = first?.error;
-    if (typeof err === "string") return (first?.error_description || err).slice(0, 300);
+    // OAuth errors: keep the code (invalid_client, unauthorized_client, invalid_grant), since the
+    // description alone is often just "Unauthorized".
+    if (typeof err === "string") return (first?.error_description ? `${err}: ${first.error_description}` : err).slice(0, 300);
     const detail = err?.details?.[0]?.errors?.[0]?.message;
     return (detail ?? err?.message ?? res.statusText).slice(0, 300);
   } catch {
