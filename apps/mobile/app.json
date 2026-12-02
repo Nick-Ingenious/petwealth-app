@@ -2,6 +2,7 @@
   "expo": {
     "name": "Petwealth",
     "slug": "petwealth",
+    "owner": "petwealth-v2",
     "scheme": "petwealth",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -40,6 +41,7 @@
     "plugins": [
       "expo-router",
       "@clerk/expo",
+      "expo-apple-authentication",
       "expo-secure-store",
       [
         "expo-splash-screen",
@@ -76,7 +78,7 @@
       "typedRoutes": true
     },
     "extra": {
-      "eas": {}
+      "eas": { "projectId": "d2b6f294-6691-4664-a05c-9d80459d7d92" }
     }
   }
 }
