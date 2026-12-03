@@ -30,9 +30,9 @@ export const PANEL_LABEL: Record<Panel, string> = {
   oral: "Oral",
 };
 
-/** e.g. "Feline Fecal Kit" */
+/** e.g. "Cat Fecal Health Kit" (species first, as on the site). */
 export function kitDisplayName(species: Species, panel: Panel): string {
-  return `${SPECIES_LABEL[species].adjective} ${PANEL_LABEL[panel]} Kit`;
+  return `${SPECIES_LABEL[species].noun} ${PANEL_LABEL[panel]} Health Kit`;
 }
 
 const SPECIES_WORDS: Record<Species, RegExp> = {

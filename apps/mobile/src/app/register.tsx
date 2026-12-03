@@ -228,7 +228,7 @@ function RegisterForm({ pets, initialCodes, newPetId }: { pets: Home["pets"]; in
               <>
                 <KitImage species={row.species} panel={row.panel} style={{ marginTop: 16, alignSelf: "center", maxWidth: 320 }} />
                 <T size={14} color={colors.zinc500} style={{ marginTop: 8 }}>
-                  {SPECIES_LABEL[row.species].adjective} {PANEL_LABEL[row.panel]} Health Test
+                  {SPECIES_LABEL[row.species].noun} {PANEL_LABEL[row.panel]} Health Kit
                 </T>
               </>
             ) : null}
