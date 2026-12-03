@@ -4,11 +4,12 @@ import Image from "next/image";
 import { useActionState } from "react";
 import { ArrowRight } from "lucide-react";
 import { Choice, PrimaryButton, TextField } from "@/components/fields";
+import { SmsConsentText } from "@/components/sms-consent";
 import type { ActionResult } from "@/lib/action";
 import { onboardingAction } from "./actions";
 
 interface Props {
-  initial: { firstName: string; lastName: string; phone: string; customerType: string; smsOptIn: boolean };
+  initial: { firstName: string; lastName: string; phone: string; customerType: string };
   needsAddress: boolean;
   next: string;
 }
@@ -61,8 +62,11 @@ export function OnboardingForm({ initial, needsAddress, next }: Props) {
       </div>
 
       <label className="flex items-start gap-3 rounded-2xl bg-white p-4 text-sm text-zinc-600">
-        <input type="checkbox" name="smsOptIn" defaultChecked={initial.smsOptIn} className="mt-0.5 size-5 accent-violet-600" />
-        <span>Text me a reminder to mail my sample, and when it&apos;s on the way to the lab, arrives, and when results are ready. Message frequency varies. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help.</span>
+        {/* Always starts unticked: carriers reject a pre-selected opt-in. */}
+        <input type="checkbox" name="smsOptIn" className="mt-0.5 size-5 accent-violet-600" />
+        <span>
+          <SmsConsentText />
+        </span>
       </label>
 
       {state && !state.ok && !state.fieldErrors ? <p role="alert" className="text-sm text-red-600">{state.error}</p> : null}

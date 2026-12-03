@@ -36,7 +36,8 @@ function OnboardingForm({ profile }: { profile: Profile }) {
   const [lastName, setLastName] = useState(profile.lastName ?? "");
   const [phone, setPhone] = useState(profile.phone?.replace(/^\+1/, "") ?? "");
   const [customerType, setCustomerType] = useState<CustomerType | null>((profile.customerType as CustomerType | null) ?? null);
-  const [smsOptIn, setSmsOptIn] = useState(profile.smsOptIn);
+  // Always starts unticked: carriers reject a pre-selected opt-in.
+  const [smsOptIn, setSmsOptIn] = useState(false);
   const [address, setAddress] = useState<AddressValues>(emptyAddress);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<unknown>(null);

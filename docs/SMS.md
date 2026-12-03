@@ -29,6 +29,10 @@ We text from a **toll-free number**, which needs toll-free verification (not A2P
    - `https://app-v2.petwealth.com/sms/opt-in-1-sign-up-phone.png`
    - `https://app-v2.petwealth.com/sms/opt-in-2-text-alerts-consent.png`
 
+   Opt-in text (as on the checkbox, `apps/portal/src/components/sms-consent.tsx`): "Text me updates about my Petwealth kit: a reminder to mail my sample, and when it's on the way to the lab, arrives, and when results are ready. Kit updates only, no marketing. Optional. Message frequency varies. Message & data rates may apply. Reply STOP to opt out, HELP for help. Terms & Privacy Policy."
+
+   The checkbox always starts unticked on sign-up and is its own opt-in for this one use case. On 2026-12-03 Twilio rejected the first submission for "Single Opt-In for Multiple Use Cases Is Not Allowed" and "Opt-In Checkbox is Pre-selected" (the old screenshot showed the box ticked); the wording and screenshot were updated for the resubmission.
+
    Terms: `https://petwealth.com/pages/terms`. Privacy policy: `https://petwealth.com/pages/privacy-policy`, which should say mobile information isn't shared with third parties for marketing. Review usually takes a few days to two weeks.
 2. **Replies:** on the number (Configure your number > Messaging), set "A message comes in" to *Webhook*, `https://admin-v2.petwealth.com/api/webhooks/twilio`, **HTTP POST**. Twilio sends the STOP, START and HELP confirmation texts itself (built in for toll-free numbers); the app records the change on the customer.
 3. **Vercel**, project **petwealth-admin**, Production, each marked **Sensitive**:
