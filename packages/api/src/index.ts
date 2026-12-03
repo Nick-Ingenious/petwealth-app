@@ -9,6 +9,8 @@ export * from "./services/dashboard";
 export * from "./services/detections";
 export * from "./services/reports";
 export * from "./services/ad-spend";
+export * from "./services/ad-connections";
+export * from "./secret-box";
 export * from "./services/kits";
 export * from "./services/kit-batches";
 export * from "./services/lab";

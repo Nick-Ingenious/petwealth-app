@@ -37,6 +37,16 @@ export const ACQUISITION_CHANNEL_LABEL: Record<AcquisitionChannel, string> = {
 /** The paid channel each ad platform's spend is matched against. */
 export const PLATFORM_CHANNEL: Record<AdPlatform, AcquisitionChannel> = { google: "google_ads", meta: "meta_ads" };
 
+/**
+ * An ad account a connected sign-in can reach. `loginCustomerId` is the
+ * manager (MCC) account it is reached through, or null for direct access.
+ */
+export interface AdAccountOption {
+  id: string;
+  name: string;
+  loginCustomerId: string | null;
+}
+
 export interface OrderAttribution {
   landingSite: string | null;
   referringSite: string | null;
