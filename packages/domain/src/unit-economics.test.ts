@@ -58,6 +58,12 @@ describe("orderProfit", () => {
     expect(lost).toMatchObject({ returnShipCents: 0, labCents: 0, pendingCents: 0, productCents: 3500, shipToCustomerCents: 1500 });
   });
 
+  it("counts return shipping once the mailer ships, before the kit reaches the lab", () => {
+    // On its way back in one $9.00 mailer: shipping is a cost now, lab work is still to come.
+    const p = orderProfit(order({ kits: [kit("fecal", "pending"), kit("oral", "pending"), kit("respiratory", "pending")].map((k) => ({ ...k, returnShipCents: 300 })) }), book());
+    expect(p).toMatchObject({ returnShipCents: 900, labCents: 0, pendingCents: 6500, actualShipCents: 900 });
+  });
+
   it("charges the lab again for each rerun, and return shipping once per unit", () => {
     const p = orderProfit(
       order({
