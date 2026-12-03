@@ -55,6 +55,10 @@ export const shopifyOrderPayloadSchema = z.object({
   /** First-visit landing page (path plus query, so UTMs and click ids) and referrer. */
   landing_site: text,
   referring_site: text,
+  /** Not sent by webhooks: the catch-up sync fills them from Shopify's parsed first-visit UTMs. */
+  utm_source: text,
+  utm_medium: text,
+  utm_campaign: text,
   customer: z
     .object({
       id,
@@ -166,7 +170,13 @@ export function normalizeShopifyOrder(payload: unknown): NormalizedOrder {
     shippingCents: o.total_shipping_price_set?.shop_money.amount ?? 0,
     taxCents: o.total_tax,
     totalCents: o.total_price,
-    attribution: attributeOrder({ landingSite: o.landing_site, referringSite: o.referring_site }),
+    attribution: attributeOrder({
+      landingSite: o.landing_site,
+      referringSite: o.referring_site,
+      utmSource: o.utm_source,
+      utmMedium: o.utm_medium,
+      utmCampaign: o.utm_campaign,
+    }),
     customer: {
       shopifyCustomerId: o.customer?.id ?? null,
       email,
