@@ -3,7 +3,7 @@ import { and, count, getDb, gte, inArray, lt, ne, schema as s, sql } from "@petw
 import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
 import { kitsOrderedByPanel } from "./kits-ordered";
-import { REPORT_TIME_ZONE, monthKey, resolvePeriod } from "./report-periods";
+import { REPORT_TIME_ZONE, easternMidnight, easternWallClock, monthKey, resolvePeriod } from "./report-periods";
 
 export const DASHBOARD_RANGES = ["this_month", "last_month", "7", "30", "90", "365"] as const;
 export type DashboardRange = (typeof DASHBOARD_RANGES)[number];
@@ -55,6 +55,18 @@ export function dashboardPeriod(range: DashboardRange, now: Date) {
     bucket: days <= 7 ? ("day" as const) : days <= 90 ? ("week" as const) : ("month" as const),
   };
 }
+/**
+ * Today so far (Eastern calendar day, up to now), compared with yesterday up
+ * to the same time of day, so a morning never reads as "down" against a full day.
+ */
+export function todayWindow(now: Date) {
+  const w = easternWallClock(now);
+  const from = easternMidnight(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate());
+  const prevFrom = easternMidnight(w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate() - 1);
+  // Days can be 23 or 25 hours long around daylight saving, so offset by the time elapsed today.
+  return { from, to: now, prevFrom, prevTo: new Date(prevFrom.getTime() + (now.getTime() - from.getTime())) };
+}
+
 const dayLabel = (d: Date) => d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: REPORT_TIME_ZONE });
 
 /**
@@ -82,10 +94,13 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
   const customersIn = (a: Date, b: Date) =>
     db.select({ n: count() }).from(s.customers).where(and(gte(s.customers.createdAt, a), lt(s.customers.createdAt, b)));
 
-  const [[cur], [prev], [newCust], [prevCust], [allCust], [inProgress], pipelineRows, series, byPanel] =
+  const today = todayWindow(now);
+  const [[cur], [prev], [todayRow], [yesterdayRow], [newCust], [prevCust], [allCust], [inProgress], pipelineRows, series, byPanel] =
     await Promise.all([
       ordersIn(from, to),
       ordersIn(prevFrom, prevTo),
+      ordersIn(today.from, today.to),
+      ordersIn(today.prevFrom, today.prevTo),
       customersIn(from, to),
       customersIn(prevFrom, prevTo),
       db.select({ n: count() }).from(s.customers),
@@ -126,6 +141,13 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
     kpis: {
       orders: { value: cur?.n ?? 0, kits: kitsInRange, changePct: pctChange(cur?.n ?? 0, prev?.n ?? 0) },
       revenueCents: { value: cur?.revenue ?? 0, changePct: pctChange(cur?.revenue ?? 0, prev?.revenue ?? 0) },
+      /** Today so far (US Eastern), whatever the range; compared with yesterday up to the same time. */
+      todayRevenueCents: {
+        value: todayRow?.revenue ?? 0,
+        orders: todayRow?.n ?? 0,
+        yesterdaySoFar: yesterdayRow?.revenue ?? 0,
+        changePct: pctChange(todayRow?.revenue ?? 0, yesterdayRow?.revenue ?? 0),
+      },
       /** Average order value: revenue / paid orders, in cents. */
       aovCents: { value: aov(cur), paidOrders: Number(cur?.paid ?? 0), changePct: aov(prev) ? pctChange(aov(cur), aov(prev)) : null },
       customers: { value: allCust?.n ?? 0, newInRange: newCust?.n ?? 0, changePct: pctChange(newCust?.n ?? 0, prevCust?.n ?? 0) },

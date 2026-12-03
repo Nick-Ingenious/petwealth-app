@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DollarSign, FlaskConical, LayoutGrid, Package, Receipt, Users } from "lucide-react";
+import { CalendarDays, DollarSign, FlaskConical, LayoutGrid, Package, Receipt, Users } from "lucide-react";
 import { getDashboard } from "@petwealth/api";
 import { KIT_STATUS_META, PANEL_LABEL, PANELS, PIPELINE_STATUSES, SPECIES_LABEL, formatCents } from "@petwealth/domain";
 import { Card, CardBody, CardHeader, PageHeader, StatCard } from "@petwealth/ui";
@@ -37,7 +37,14 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         actions={<FilterSelect name="range" label="This month" options={RANGES.filter((r) => r.value !== "this_month")} />}
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        <StatCard
+          icon={<CalendarDays className="size-5" />}
+          label="Revenue · Today"
+          value={formatCents(d.kpis.todayRevenueCents.value)}
+          change={d.kpis.todayRevenueCents.changePct}
+          hint={`${plural(d.kpis.todayRevenueCents.orders, "order")} so far · yesterday by now ${formatCents(d.kpis.todayRevenueCents.yesterdaySoFar)}`}
+        />
         <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total · change ${vs}`} />
         <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint={`Excludes refunded orders · change ${vs}`} />
         <StatCard icon={<Receipt className="size-5" />} label={`Avg order value · ${label}`} value={formatCents(d.kpis.aovCents.value)} change={d.kpis.aovCents.changePct} hint={`${plural(d.kpis.aovCents.paidOrders, "paid order")} · change ${vs}`} />

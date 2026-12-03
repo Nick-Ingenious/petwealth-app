@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardPeriod } from "./services/dashboard";
+import { dashboardPeriod, todayWindow } from "./services/dashboard";
 import { binTurnarounds, median, recentMonths, resolvePeriod, weekBuckets, weekIndex } from "./services/report-periods";
 
 const at = (iso: string) => new Date(iso);
@@ -102,5 +102,34 @@ describe("dashboard ranges", () => {
     expect(p).toMatchObject({ label: "Last 30 days", compareLabel: "previous 30 days", bucket: "week" });
     expect(p.to).toEqual(now);
     expect(p.prevTo).toEqual(p.from);
+  });
+});
+
+describe("todayWindow", () => {
+  it("is today so far in Eastern time, against yesterday up to the same time", () => {
+    // 10:30am Eastern (EST, UTC-5) on Dec 2.
+    expect(todayWindow(at("2026-12-02T15:30:00Z"))).toEqual({
+      from: at("2026-12-02T05:00:00Z"),
+      to: at("2026-12-02T15:30:00Z"),
+      prevFrom: at("2026-12-01T05:00:00Z"),
+      prevTo: at("2026-12-01T15:30:00Z"),
+    });
+  });
+
+  it("uses the Eastern date, not UTC, just after midnight UTC", () => {
+    // 8pm Eastern on Dec 1 is already Dec 2 in UTC.
+    expect(todayWindow(at("2026-12-02T01:00:00Z"))).toMatchObject({ from: at("2026-12-01T05:00:00Z"), prevFrom: at("2026-11-30T05:00:00Z") });
+  });
+
+  it("handles the first of the month and daylight saving changes", () => {
+    // Nov 2, 2026, 9am EST; Nov 1 started in EDT (UTC-4) and was 25 hours long.
+    expect(todayWindow(at("2026-11-02T14:00:00Z"))).toEqual({
+      from: at("2026-11-02T05:00:00Z"),
+      to: at("2026-11-02T14:00:00Z"),
+      prevFrom: at("2026-11-01T04:00:00Z"),
+      prevTo: at("2026-11-01T13:00:00Z"),
+    });
+    // Jan 1 compares with Dec 31.
+    expect(todayWindow(at("2027-01-01T12:00:00Z")).prevFrom).toEqual(at("2026-12-31T05:00:00Z"));
   });
 });
