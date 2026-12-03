@@ -35,7 +35,19 @@ export class AdsApiError extends Error {
 }
 
 type ErrBody = {
-  error?: string | { message?: string; details?: { errors?: { message?: string }[] }[] };
+  error?:
+    | string
+    | {
+        message?: string;
+        details?: { errors?: { message?: string }[] }[];
+        // Meta Graph API extras.
+        type?: string;
+        code?: number;
+        error_subcode?: number;
+        error_user_title?: string;
+        error_user_msg?: string;
+        fbtrace_id?: string;
+      };
   error_description?: string;
 };
 
@@ -50,7 +62,20 @@ export async function errorMessage(res: Response): Promise<string> {
     // description alone is often just "Unauthorized".
     if (typeof err === "string") return (first?.error_description ? `${err}: ${first.error_description}` : err).slice(0, 300);
     const detail = err?.details?.[0]?.errors?.[0]?.message;
-    return (detail ?? err?.message ?? res.statusText).slice(0, 300);
+    const base = detail ?? err?.message ?? res.statusText;
+    // Meta's message alone ("API access blocked.") can mean several things; the code, subcode and
+    // user message say which, and the trace id lets Meta support find the request.
+    if (err && (err.fbtrace_id || err.error_subcode != null || err.type)) {
+      const meta = [
+        err.code != null ? `code ${err.code}` : null,
+        err.error_subcode != null ? `subcode ${err.error_subcode}` : null,
+        err.type ?? null,
+        err.fbtrace_id ? `trace ${err.fbtrace_id}` : null,
+      ].filter(Boolean);
+      const user = [err.error_user_title, err.error_user_msg].filter(Boolean).join(": ");
+      return `${base}${user ? ` ${user}` : ""}${meta.length ? ` (${meta.join(", ")})` : ""}`.slice(0, 500);
+    }
+    return base.slice(0, 300);
   } catch {
     return (body || res.statusText).slice(0, 300);
   }
