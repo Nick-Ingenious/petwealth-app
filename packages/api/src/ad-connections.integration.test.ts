@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { eq, getDb, schema as s } from "@petwealth/db";
 import { ALL_PERMISSIONS } from "@petwealth/domain";
 import type { StaffContext } from "./context";
-import { disconnectGoogle, getAdConnections, loadAdSources, saveGoogleConnection, selectGoogleAccounts } from "./services/ad-connections";
+import { backfillAdSpend, disconnectGoogle, getAdConnections, loadAdSources, saveGoogleConnection, selectGoogleAccounts } from "./services/ad-connections";
 
 const run = process.env.RUN_DB_TESTS === "1";
 const env = {
@@ -81,6 +81,11 @@ describe.skipIf(!run)("ad connections (db)", () => {
   it("keeps the picked accounts on reconnect", async () => {
     const { selected } = await saveGoogleConnection(admin, { refreshToken: "1//new", email: "ads@petwealth.com", accounts });
     expect(selected.map((a) => a.id)).toEqual(["3333333333"]);
+  });
+
+  it("backfill needs acquisition.manage and a connected platform", async () => {
+    await expect(backfillAdSpend(support, { env })).rejects.toThrow();
+    await expect(backfillAdSpend(admin, { env: {} })).rejects.toThrow(/No ad platform is connected/);
   });
 
   it("treats client id and secret alone as ready to connect, not half set up", async () => {

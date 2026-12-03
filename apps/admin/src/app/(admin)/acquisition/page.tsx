@@ -6,9 +6,11 @@ import { Card, CardTitle, Empty, Eyebrow, NoWrap, Section, StatLabel, StatTile, 
 import { requireStaff } from "@/lib/auth";
 import { FLASH_COOKIE } from "@/lib/google-ads-oauth";
 import { MonthPicker } from "../reports/report-controls";
-import { DisconnectGoogleButton, GoogleAccountPicker, RefreshAccountsButton } from "./ad-accounts";
+import { BackfillButton, DisconnectGoogleButton, GoogleAccountPicker, RefreshAccountsButton } from "./ad-accounts";
 
 export const metadata = { title: "Acquisition" };
+// "Pull the last 90 days" runs as a server action on this page and can take a while.
+export const maxDuration = 300;
 
 // ── Formatting ─────────────────────────────────────────────────────────
 const num = (v: number) => v.toLocaleString("en-US");
@@ -310,6 +312,11 @@ function AdAccounts({ r, conn, canManage }: { r: AcquisitionReport; conn: AdConn
           </p>
         ) : null}
       </Card>
+      {canManage && (c?.selected.length || conn.meta.configured) ? (
+        <div className="basis-full">
+          <BackfillButton />
+        </div>
+      ) : null}
     </div>
   );
 }

@@ -205,3 +205,14 @@ export async function syncGoogleNow(opts: { days: number; env?: Env }) {
   if (!google.length) return null;
   return syncAdSpend({ sources: google, days: opts.days });
 }
+
+/**
+ * "Pull the last 90 days" on the Acquisition page: re-sync every connected
+ * platform, to fill gaps (a platform connected mid-month, a missed night).
+ */
+export async function backfillAdSpend(ctx: StaffContext, opts: { days?: number; env?: Env } = {}) {
+  requirePermission(ctx, "acquisition.manage");
+  const { sources } = await loadAdSources(opts.env ?? process.env);
+  if (!sources.length) throw invalid("No ad platform is connected yet.");
+  return syncAdSpend({ sources, days: opts.days ?? 90 });
+}
