@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizeShopifyOrder } from "./order";
 import { fetchOrdersCreatedBetween, graphqlOrderToWebhookPayload, ORDERS_CREATED_QUERY, pageOrdersCreatedBetween } from "./orders-query";
 
-type FirstVisit = { landingPage?: string | null; referrerUrl?: string | null; utmParameters?: { source?: string | null; medium?: string | null; campaign?: string | null } | null };
+type FirstVisit = { landingPage?: string | null; referrerUrl?: string | null; source?: string | null; utmParameters?: { source?: string | null; medium?: string | null; campaign?: string | null } | null };
 
 function node(id: number, firstVisit?: FirstVisit | null) {
   return {
@@ -33,7 +33,7 @@ const attribution = (n: ReturnType<typeof node>) => normalizeShopifyOrder(graphq
 
 describe("ORDERS_CREATED_QUERY", () => {
   it("asks for the first visit from the customer journey, and still no customer or product fields", () => {
-    expect(ORDERS_CREATED_QUERY).toMatch(/customerJourneySummary \{\s*firstVisit \{ landingPage referrerUrl utmParameters \{ source medium campaign \} \}/);
+    expect(ORDERS_CREATED_QUERY).toMatch(/customerJourneySummary \{\s*firstVisit \{ landingPage referrerUrl source utmParameters \{ source medium campaign \} \}/);
     expect(ORDERS_CREATED_QUERY).not.toMatch(/customer \{|variant \{|product \{/);
   });
 });
@@ -44,6 +44,7 @@ describe("graphqlOrderToWebhookPayload first visit", () => {
       node(1, {
         landingPage: "https://petwealth.com/products/dog-fecal?gclid=Cj0KTEST&utm_campaign=search-fecal",
         referrerUrl: "https://www.google.com/",
+        source: "Google",
         utmParameters: { source: "google", medium: "cpc", campaign: "search-fecal" },
       }),
     );
@@ -53,6 +54,7 @@ describe("graphqlOrderToWebhookPayload first visit", () => {
       utm_source: "google",
       utm_medium: "cpc",
       utm_campaign: "search-fecal",
+      first_visit_source: "Google",
     });
   });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attributeOrder, costPer } from "./acquisition";
+import { attributeOrder, costPer, isUnresolvedGoogleVisit } from "./acquisition";
 
 describe("attributeOrder", () => {
   it("treats a gclid as Google Ads even without UTMs", () => {
@@ -45,5 +45,30 @@ describe("costPer", () => {
   it("divides and rounds, and is null with nothing acquired", () => {
     expect(costPer(10_000, 3)).toBe(3333);
     expect(costPer(10_000, 0)).toBeNull();
+  });
+});
+
+describe("isUnresolvedGoogleVisit", () => {
+  const visit = (landingSite: string, referringSite: string | null, utm: { utmSource?: string; utmMedium?: string } = {}) =>
+    attributeOrder({ landingSite, referringSite, ...utm });
+
+  it("flags Google visits that weren't attributed to Google Ads", () => {
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/products/dog-fecal-health-kit", "https://www.google.com/"))).toBe(true);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", "https://www.google.co.uk/"))).toBe(true);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", "android-app://com.google.android.googlequicksearchbox/"))).toBe(true);
+    // The Google & YouTube app's product feed tag covers both Shopping ads and free listings.
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", null, { utmSource: "google", utmMedium: "product_sync" }))).toBe(true);
+    // Shopify's own label, when the referrer is missing.
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", null), "Google")).toBe(true);
+  });
+
+  it("keeps Google Ads, other search engines, Gmail and everything else", () => {
+    expect(isUnresolvedGoogleVisit(visit("/?gclid=Cj0K", "https://www.google.com/"))).toBe(false);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", null, { utmSource: "google", utmMedium: "cpc" }))).toBe(false);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", "https://www.bing.com/"))).toBe(false);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", "android-app://com.google.android.gm/"))).toBe(false);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", "https://l.facebook.com/", { utmSource: "facebook", utmMedium: "paid" }))).toBe(false);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", null), "direct")).toBe(false);
+    expect(isUnresolvedGoogleVisit(visit("https://petwealth.com/", "https://notgoogle.example/"))).toBe(false);
   });
 });

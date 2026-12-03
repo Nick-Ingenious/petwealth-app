@@ -13,7 +13,9 @@
  * environment, then the repo's root .env. Variables already set win.
  *
  * Only orders with no landing page and no channel are updated, so recorded
- * values are never overwritten and running it again changes nothing.
+ * values are never overwritten and running it again changes nothing. Visits
+ * from Google with no click id or paid UTM stay blank: Shopify drops gclid
+ * from the stored landing page, so paid and organic Google look the same.
  */
 import { pathToFileURL } from "node:url";
 import { getDb } from "@petwealth/db";
@@ -34,7 +36,7 @@ export function parseArgs(argv: string[], now = new Date()) {
 }
 
 const summary = (r: OrderAttributionBackfillResult) =>
-  `checked ${r.checked}, filled ${r.updated}, already recorded ${r.alreadyRecorded}, no first visit in Shopify ${r.nothingRecorded}, not in our database ${r.notHere}, errors ${r.errors.length}`;
+  `checked ${r.checked}, filled ${r.updated}, already recorded ${r.alreadyRecorded}, no first visit in Shopify ${r.nothingRecorded}, Google paid or organic unclear (left blank) ${r.googleUnclear}, not in our database ${r.notHere}, errors ${r.errors.length}`;
 
 export async function run(argv: string[], env: NodeJS.ProcessEnv = process.env, fetchImpl?: typeof fetch) {
   const { from, to, apply } = parseArgs(argv);

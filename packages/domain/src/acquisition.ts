@@ -150,6 +150,26 @@ export function attributeOrder(input: {
   return { landingSite, referringSite, utmSource, utmMedium, utmCampaign, gclid, fbclid, channel };
 }
 
+const GOOGLE_HOST = /^(?:[a-z0-9-]+\.)*google\.(?:com|[a-z]{2,3}(?:\.[a-z]{2})?)$/;
+
+/**
+ * A visit from Google that wasn't attributed to Google Ads. Shopify's stored
+ * customer journey drops the landing page's query string, so a Google Ads click
+ * (auto-tagged with gclid only) looks the same as an organic search visit.
+ * Backfills leave these orders unrecorded instead of calling them organic.
+ * `shopifySource` is the journey's own label ("Google").
+ */
+export function isUnresolvedGoogleVisit(a: OrderAttribution, shopifySource?: string | null): boolean {
+  if (a.channel === "google_ads") return false;
+  const host = hostOf(a.referringSite);
+  const source = a.utmSource?.toLowerCase().replace(/\s+/g, "") ?? null;
+  return (
+    (host != null && (GOOGLE_HOST.test(host) || host.includes("googlequicksearchbox"))) ||
+    (source != null && GOOGLE_SOURCES.has(source)) ||
+    shopifySource?.trim().toLowerCase() === "google"
+  );
+}
+
 /** Cost per acquisition in cents, or null when nothing was acquired. */
 export function costPer(spendCents: number, acquired: number): number | null {
   return acquired > 0 ? Math.round(spendCents / acquired) : null;
