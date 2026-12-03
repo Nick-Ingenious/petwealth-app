@@ -7,6 +7,11 @@
  * more: the customer comes from the order's email and shipping address
  * (matched by email), and products from each line item's SKU or title.
  * Synced orders therefore never opt a customer in to texts.
+ *
+ * First-visit attribution comes from `customerJourneySummary`, which also needs
+ * only read_orders. It is mapped to the webhook's `landing_site` and
+ * `referring_site`, plus Shopify's parsed UTMs (`utm_source`, `utm_medium`,
+ * `utm_campaign`), which `normalizeShopifyOrder` prefers over the landing URL.
  */
 import { fromGid, SHOPIFY_API_VERSION } from "./fulfillment";
 import { ShopifyPayloadError } from "./order";
@@ -32,6 +37,9 @@ export const ORDERS_CREATED_QUERY = /* GraphQL */ `
         totalTaxSet { shopMoney { amount } }
         totalPriceSet { shopMoney { amount } }
         totalShippingPriceSet { shopMoney { amount } }
+        customerJourneySummary {
+          firstVisit { landingPage referrerUrl utmParameters { source medium campaign } }
+        }
         shippingAddress { firstName lastName address1 address2 city provinceCode province zip countryCodeV2 phone }
         billingAddress { firstName lastName phone }
         lineItems(first: 100) {
@@ -57,6 +65,13 @@ type Gql = Record<string, unknown> & {
   customer?: (Record<string, unknown> & { id: string; smsMarketingConsent?: { marketingState?: string | null } | null }) | null;
   shippingAddress?: Record<string, unknown> | null;
   billingAddress?: Record<string, unknown> | null;
+  customerJourneySummary?: {
+    firstVisit?: {
+      landingPage?: string | null;
+      referrerUrl?: string | null;
+      utmParameters?: { source?: string | null; medium?: string | null; campaign?: string | null } | null;
+    } | null;
+  } | null;
 };
 
 const amount = (m: Money) => m?.shopMoney.amount ?? "0";
@@ -65,6 +80,7 @@ const amount = (m: Money) => m?.shopMoney.amount ?? "0";
 export function graphqlOrderToWebhookPayload(o: Gql): Record<string, unknown> {
   const ship = o.shippingAddress;
   const bill = o.billingAddress;
+  const visit = o.customerJourneySummary?.firstVisit;
   return {
     id: fromGid(o.id),
     name: o.name,
@@ -82,6 +98,11 @@ export function graphqlOrderToWebhookPayload(o: Gql): Record<string, unknown> {
     total_tax: amount(o.totalTaxSet as Money),
     total_price: amount(o.totalPriceSet as Money),
     total_shipping_price_set: { shop_money: { amount: amount(o.totalShippingPriceSet as Money) } },
+    landing_site: visit?.landingPage ?? null,
+    referring_site: visit?.referrerUrl ?? null,
+    utm_source: visit?.utmParameters?.source ?? null,
+    utm_medium: visit?.utmParameters?.medium ?? null,
+    utm_campaign: visit?.utmParameters?.campaign ?? null,
     customer: o.customer
       ? {
           id: fromGid(o.customer.id),
@@ -120,18 +141,15 @@ export function graphqlOrderToWebhookPayload(o: Gql): Record<string, unknown> {
   };
 }
 
+type OrdersApi = { shopDomain: string; accessToken: string; apiVersion?: string; fetchImpl?: typeof fetch };
+
 /**
- * Every order created in [from, to), as webhook-shaped payloads. Plain dates
- * (YYYY-MM-DD) are read in the shop's time zone, as in the Shopify admin search.
+ * Pages of orders created in [from, to), oldest first, as webhook-shaped
+ * payloads. Plain dates (YYYY-MM-DD) are read in the shop's time zone, as in
+ * the Shopify admin search.
  */
-export async function fetchOrdersCreatedBetween(
-  opts: { shopDomain: string; accessToken: string; apiVersion?: string; fetchImpl?: typeof fetch; maxOrders?: number },
-  from: string,
-  to: string,
-): Promise<Record<string, unknown>[]> {
-  const out: Record<string, unknown>[] = [];
+export async function* pageOrdersCreatedBetween(opts: OrdersApi, from: string, to: string): AsyncGenerator<Record<string, unknown>[]> {
   let after: string | null = null;
-  const max = opts.maxOrders ?? 2000;
   do {
     const res = await (opts.fetchImpl ?? fetch)(`https://${opts.shopDomain}/admin/api/${opts.apiVersion ?? SHOPIFY_API_VERSION}/graphql.json`, {
       method: "POST",
@@ -149,8 +167,18 @@ export async function fetchOrdersCreatedBetween(
     if (json.errors?.length) throw new ShopifyPayloadError(`Shopify: ${[...new Set(json.errors.map((e) => e.message))].join(" ")}`);
     const page = json.data?.orders;
     if (!page) throw new ShopifyPayloadError("Shopify returned no orders data.");
-    out.push(...page.nodes.map(graphqlOrderToWebhookPayload));
+    yield page.nodes.map(graphqlOrderToWebhookPayload);
     after = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-  } while (after && out.length < max);
+  } while (after);
+}
+
+/** Every order created in [from, to) (see `pageOrdersCreatedBetween`), up to `maxOrders`. */
+export async function fetchOrdersCreatedBetween(opts: OrdersApi & { maxOrders?: number }, from: string, to: string): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  const max = opts.maxOrders ?? 2000;
+  for await (const page of pageOrdersCreatedBetween(opts, from, to)) {
+    out.push(...page);
+    if (out.length >= max) break;
+  }
   return out;
 }

@@ -20,12 +20,13 @@
  * event twice, so re-processing an already-handled order is a no-op.
  */
 import { panelsForTestType, parseKitProductTitle, type KitStatus } from "@petwealth/domain";
-import { and, asc, eq, getDb, inArray, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import {
   ShopifyPayloadError,
   fetchOrderFulfillments,
   fetchOrdersCreatedBetween,
   getClientCredentialsToken,
+  pageOrdersCreatedBetween,
   normalizeShopifyFulfillment,
   normalizeShopifyOrder,
   type NormalizedFulfillment,
@@ -150,7 +151,7 @@ async function upsertAddress(tx: DbOrTx, customerId: string, a: NonNullable<Norm
 // ── Orders ─────────────────────────────────────────────────────────────
 
 /** First-visit attribution columns. Orders with nothing recorded keep a null channel. */
-function attributionColumns(order: NormalizedOrder) {
+export function attributionColumns(order: NormalizedOrder) {
   const a = order.attribution;
   return {
     acquisitionChannel: a.channel === "unknown" ? null : a.channel,
@@ -657,6 +658,103 @@ export async function syncShopifyOrders(
     } catch (e) {
       result.errors.push(`${name}: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+  return result;
+}
+
+export interface OrderAttributionBackfillResult {
+  /** Orders Shopify returned for the date range. */
+  checked: number;
+  /** Not in our database (test, unpaid or cancelled orders, or not synced yet). */
+  notHere: number;
+  /** Already had a landing page or channel; left as they are. */
+  alreadyRecorded: number;
+  /** Shopify has no first visit for them (draft, POS and many app orders). */
+  nothingRecorded: number;
+  /** Filled in (or, on a dry run, would be). */
+  updated: number;
+  byChannel: Record<string, number>;
+  errors: string[];
+}
+
+/**
+ * Fill first-visit attribution on orders we already have, from Shopify's
+ * customer journey summary, for orders created from `from` up to `to`
+ * (YYYY-MM-DD, `to` exclusive, shop time zone). Only orders with no landing
+ * page and no channel are touched, and the update re-checks that in SQL, so
+ * recorded values are never overwritten and running it again is a no-op.
+ * Run once after deploying, from `pnpm --filter @petwealth/api attribution:backfill`.
+ */
+export async function backfillOrderAttribution(opts: {
+  from: string;
+  to: string;
+  dryRun?: boolean;
+  shopDomain?: string | null;
+  clientId?: string | null;
+  clientSecret?: string | null;
+  accessToken?: string | null;
+  apiVersion?: string;
+  fetchImpl?: typeof fetch;
+  onPage?: (soFar: OrderAttributionBackfillResult) => void;
+}): Promise<OrderAttributionBackfillResult> {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!day.test(opts.from) || !day.test(opts.to) || opts.from >= opts.to) throw invalid("Choose a start date before the end date.");
+  const accessToken = await adminToken(opts);
+  const api = { shopDomain: opts.shopDomain!, accessToken, apiVersion: opts.apiVersion, fetchImpl: opts.fetchImpl };
+  const db = getDb();
+  const result: OrderAttributionBackfillResult = { checked: 0, notHere: 0, alreadyRecorded: 0, nothingRecorded: 0, updated: 0, byChannel: {}, errors: [] };
+
+  try {
+    for await (const payloads of pageOrdersCreatedBetween(api, opts.from, opts.to)) {
+      result.checked += payloads.length;
+      const ids = payloads.map((p) => String(p.id));
+      const rows = ids.length
+        ? await db
+            .select({ id: s.orders.id, shopifyOrderId: s.orders.shopifyOrderId, landingSite: s.orders.landingSite, channel: s.orders.acquisitionChannel })
+            .from(s.orders)
+            .where(inArray(s.orders.shopifyOrderId, ids))
+        : [];
+      const here = new Map(rows.map((r) => [r.shopifyOrderId!, r]));
+      for (const payload of payloads) {
+        const mine = here.get(String(payload.id));
+        if (!mine) {
+          result.notHere++;
+          continue;
+        }
+        if (mine.landingSite != null || mine.channel != null) {
+          result.alreadyRecorded++;
+          continue;
+        }
+        try {
+          const cols = attributionColumns(normalizeShopifyOrder(payload));
+          if (cols.landingSite == null && cols.referringSite == null && cols.acquisitionChannel == null) {
+            result.nothingRecorded++;
+            continue;
+          }
+          if (!opts.dryRun) {
+            const done = await db
+              .update(s.orders)
+              .set(cols)
+              .where(and(eq(s.orders.id, mine.id), isNull(s.orders.landingSite), isNull(s.orders.acquisitionChannel)))
+              .returning({ id: s.orders.id });
+            // A webhook recorded it between our read and this write.
+            if (!done.length) {
+              result.alreadyRecorded++;
+              continue;
+            }
+          }
+          result.updated++;
+          const channel = cols.acquisitionChannel ?? "unknown";
+          result.byChannel[channel] = (result.byChannel[channel] ?? 0) + 1;
+        } catch (e) {
+          result.errors.push(`${String(payload.name)}: ${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      opts.onPage?.(result);
+    }
+  } catch (e) {
+    if (e instanceof ShopifyPayloadError) throw invalid(e.message);
+    throw e;
   }
   return result;
 }

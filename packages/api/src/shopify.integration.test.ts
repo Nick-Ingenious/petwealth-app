@@ -10,7 +10,7 @@ import { and, eq, getDb, schema as s } from "@petwealth/db";
 import type { ShopifyTopic } from "@petwealth/integrations/shopify";
 import { ALL_PERMISSIONS } from "@petwealth/domain";
 import type { StaffContext } from "./context";
-import { backfillShopifyFulfillments, processShopifyWebhook, syncShopifyOrders, type ShopifyIntakeOptions } from "./services/shopify";
+import { backfillOrderAttribution, backfillShopifyFulfillments, processShopifyWebhook, syncShopifyOrders, type ShopifyIntakeOptions } from "./services/shopify";
 
 const run = process.env.RUN_DB_TESTS === "1";
 const opts: ShopifyIntakeOptions = { acceptTestOrders: false, smsConsentMode: "marketing_consent" };
@@ -350,5 +350,68 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     const again = await syncShopifyOrders(staff, args);
     expect(again).toMatchObject({ alreadyHere: 3, created: [], refunded: [] });
     await expect(syncShopifyOrders(staff, { ...args, to: "2026-11-01" })).rejects.toThrow(/start date/);
+  });
+
+  it("backfills first-visit attribution only on orders with none recorded, and is safe to run again", async () => {
+    const blank = makeOrder();
+    const recorded = makeOrder((o) => Object.assign(o, { landing_site: "/?utm_source=klaviyo&utm_medium=email", referring_site: null }));
+    const noVisit = makeOrder();
+    const meta = makeOrder();
+    for (const o of [blank, recorded, noVisit, meta]) await deliver(o);
+    const notHere = makeOrder();
+    const visits: Record<string, unknown> = {
+      [blank.id]: { landingPage: "https://petwealth.com/products/dog-fecal?gclid=Cj0KBACK", referrerUrl: "https://www.google.com/", utmParameters: { source: "google", medium: "cpc", campaign: "search-fecal" } },
+      // Shopify shows a different first visit; ours came from the webhook and must stay.
+      [recorded.id]: { landingPage: "https://petwealth.com/?gclid=OVERWRITE", referrerUrl: null, utmParameters: null },
+      [noVisit.id]: null,
+      [meta.id]: { landingPage: "https://petwealth.com/", referrerUrl: "https://l.facebook.com/", utmParameters: { source: "facebook", medium: "paid", campaign: "bf" } },
+      [notHere.id]: { landingPage: "https://petwealth.com/?gclid=X", referrerUrl: null, utmParameters: null },
+    };
+    const orders = [blank, recorded, noVisit, meta, notHere];
+    const gql = (o: Record<string, any>) => ({
+      id: `gid://shopify/Order/${o.id}`,
+      name: o.name,
+      email: o.email,
+      createdAt: o.created_at,
+      displayFinancialStatus: "PAID",
+      totalPriceSet: { shopMoney: { amount: o.total_price } },
+      customerJourneySummary: visits[o.id] === null ? null : { firstVisit: visits[o.id] },
+      lineItems: { nodes: [] },
+    });
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      if (String(url).endsWith("/admin/oauth/access_token")) return new Response(JSON.stringify({ access_token: "shpat_test" }), { status: 200 });
+      const { query, variables } = JSON.parse(String(init.body)) as { query: string; variables: { after: string | null; query: string } };
+      expect(query).toContain("OrdersCreated");
+      expect(variables.query).toBe("created_at:>='2026-11-01' created_at:<'2026-12-01'");
+      // Two pages, to exercise the cursor.
+      const first = variables.after == null;
+      return Response.json({ data: { orders: { pageInfo: { hasNextPage: first, endCursor: first ? "p2" : null }, nodes: (first ? orders.slice(0, 3) : orders.slice(3)).map(gql) } } });
+    }) as unknown as typeof fetch;
+    const args = { from: "2026-11-01", to: "2026-12-01", shopDomain: "petwealth-test.myshopify.com", clientId: "id", clientSecret: "secret", fetchImpl };
+    const row = async (o: Record<string, any>) => (await getDb().select().from(s.orders).where(eq(s.orders.shopifyOrderId, String(o.id))))[0];
+
+    const dry = await backfillOrderAttribution({ ...args, dryRun: true });
+    expect(dry).toMatchObject({ checked: 5, notHere: 1, alreadyRecorded: 1, nothingRecorded: 1, updated: 2, byChannel: { google_ads: 1, meta_ads: 1 }, errors: [] });
+    expect(await row(blank)).toMatchObject({ landingSite: null, acquisitionChannel: null });
+
+    const out = await backfillOrderAttribution(args);
+    expect(out).toMatchObject({ checked: 5, notHere: 1, alreadyRecorded: 1, nothingRecorded: 1, updated: 2, byChannel: { google_ads: 1, meta_ads: 1 }, errors: [] });
+    expect(await row(blank)).toMatchObject({
+      acquisitionChannel: "google_ads",
+      landingSite: "https://petwealth.com/products/dog-fecal?gclid=Cj0KBACK",
+      referringSite: "https://www.google.com/",
+      utmSource: "google",
+      utmMedium: "cpc",
+      utmCampaign: "search-fecal",
+      gclid: "Cj0KBACK",
+      fbclid: null,
+    });
+    expect(await row(meta)).toMatchObject({ acquisitionChannel: "meta_ads", utmCampaign: "bf", referringSite: "https://l.facebook.com/" });
+    expect(await row(recorded)).toMatchObject({ acquisitionChannel: "email", landingSite: "/?utm_source=klaviyo&utm_medium=email", gclid: null });
+    expect(await row(noVisit)).toMatchObject({ acquisitionChannel: null, landingSite: null });
+
+    const again = await backfillOrderAttribution(args);
+    expect(again).toMatchObject({ updated: 0, alreadyRecorded: 3, nothingRecorded: 1, notHere: 1 });
+    await expect(backfillOrderAttribution({ ...args, to: "2026-11-01" })).rejects.toThrow(/start date/);
   });
 });
