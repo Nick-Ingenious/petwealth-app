@@ -148,6 +148,13 @@
       "when": 1796244877894,
       "tag": "0020_ad_spend_and_attribution",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796255687204,
+      "tag": "0021_ad_connections",
+      "breakpoints": true
     }
   ]
 }

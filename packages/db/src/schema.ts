@@ -30,6 +30,7 @@ import {
 } from "drizzle-orm/pg-core";
 import {
   AD_PLATFORMS,
+  type AdAccountOption,
   KIT_CLOSE_REASONS,
   KIT_STATUSES,
   type AcquisitionChannel,
@@ -699,6 +700,25 @@ export const adSyncState = pgTable("ad_sync_state", {
   lastError: text(),
   /** Rows written by the last successful sync. */
   rows: integer().notNull().default(0),
+});
+
+/**
+ * An ad platform connected from the admin ("Connect Google Ads") rather than
+ * with credentials pasted into env vars. The refresh token is encrypted with
+ * AD_TOKEN_ENCRYPTION_KEY (packages/api/src/secret-box.ts).
+ */
+export const adConnections = pgTable("ad_connections", {
+  platform: adPlatformEnum().primaryKey(),
+  refreshTokenEnc: text().notNull(),
+  /** The Google account that signed in. */
+  accountEmail: text(),
+  /** Every ad account that sign-in can reach, as of the last refresh. */
+  availableAccounts: jsonb().$type<AdAccountOption[]>().notNull().default([]),
+  /** The accounts the sync reads. */
+  selectedAccounts: jsonb().$type<AdAccountOption[]>().notNull().default([]),
+  connectedByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+  connectedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  ...timestamps,
 });
 
 // ── Relations (for the relational query API) ──────────────────────────

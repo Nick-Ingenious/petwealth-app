@@ -1,9 +1,12 @@
-import { getAcquisitionReport, type AcquisitionReport } from "@petwealth/api";
+import { cookies } from "next/headers";
+import { can, getAcquisitionReport, getAdConnections, type AcquisitionReport, type AdConnections } from "@petwealth/api";
 import { formatCents } from "@petwealth/domain";
-import { cn } from "@petwealth/ui";
+import { buttonClasses, cn } from "@petwealth/ui";
 import { Card, CardTitle, Empty, Eyebrow, NoWrap, Section, StatLabel, StatTile, Swatch } from "@/components/report-ui";
 import { requireStaff } from "@/lib/auth";
+import { FLASH_COOKIE } from "@/lib/google-ads-oauth";
 import { MonthPicker } from "../reports/report-controls";
+import { DisconnectGoogleButton, GoogleAccountPicker, RefreshAccountsButton } from "./ad-accounts";
 
 export const metadata = { title: "Acquisition" };
 
@@ -21,7 +24,13 @@ const PLATFORM_DOT = { google: "bg-pw-blue", meta: "bg-[#9C7BE6]" } as const;
 export default async function AcquisitionPage({ searchParams }: PageProps<"/acquisition">) {
   const staff = await requireStaff("acquisition.view");
   const sp = await searchParams;
-  const r = await getAcquisitionReport(staff, { month: typeof sp.month === "string" ? sp.month : undefined });
+  const [r, conn] = await Promise.all([
+    getAcquisitionReport(staff, { month: typeof sp.month === "string" ? sp.month : undefined }),
+    getAdConnections(staff),
+  ]);
+  const canManage = can(staff, "acquisition.manage");
+  const outcome = sp.google === "connected" || sp.google === "error" ? sp.google : null;
+  const flash = outcome ? (await cookies()).get(FLASH_COOKIE)?.value : undefined;
 
   return (
     <div className="rounded-[20px] border border-pw-line bg-pw-stone text-pw-slate tabular-nums">
@@ -51,7 +60,8 @@ export default async function AcquisitionPage({ searchParams }: PageProps<"/acqu
           </div>
         </section>
 
-        {!r.connected ? <NotConnected r={r} /> : null}
+        {outcome ? <ConnectOutcome outcome={outcome} message={flash} conn={conn} /> : null}
+        {!r.connected && !outcome ? <NotConnected r={r} canManage={canManage} /> : null}
 
         <Section
           id="channels"
@@ -73,6 +83,10 @@ export default async function AcquisitionPage({ searchParams }: PageProps<"/acqu
           <Campaigns r={r} />
         </Section>
 
+        <Section id="accounts" title="Ad accounts" sub="Where the spend comes from. Google Ads connects with a Google sign-in; the hourly sync reads the accounts picked here.">
+          <AdAccounts r={r} conn={conn} canManage={canManage} />
+        </Section>
+
         <Footer r={r} />
       </div>
     </div>
@@ -85,6 +99,7 @@ const TABS = [
   ["channels", "Paid channels"],
   ["daily", "Day by day"],
   ["campaigns", "Campaigns"],
+  ["accounts", "Ad accounts"],
 ] as const;
 
 function Header({ r }: { r: AcquisitionReport }) {
@@ -148,14 +163,20 @@ function Summary({ r }: { r: AcquisitionReport }) {
 }
 
 // ── Not connected ──────────────────────────────────────────────────────
-function NotConnected({ r }: { r: AcquisitionReport }) {
+function NotConnected({ r, canManage }: { r: AcquisitionReport; canManage: boolean }) {
   const failing = r.sync.filter((p) => p.lastError);
   return (
     <Card className="border-pw-warn/60 bg-[#FBF3E1]">
       <CardTitle>Ad spend is not connected yet</CardTitle>
       <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-pw-ink-2">
-        New customers and revenue already come from Shopify. Spend, CAC and MER fill in once the Google Ads and Meta credentials are set in Vercel. The sync then runs hourly and backfills the
-        last 28 days overnight.
+        New customers and revenue already come from Shopify. Spend, CAC and MER fill in once an ad account is connected.{" "}
+        {canManage ? (
+          <a href="#accounts" className="font-semibold text-pw-teal underline underline-offset-2">
+            Connect one under Ad accounts.
+          </a>
+        ) : (
+          "Ask a manager to connect one under Ad accounts."
+        )}
       </p>
       {failing.length ? (
         <ul className="mt-3 flex flex-col gap-1.5 text-[13px]">
@@ -167,6 +188,129 @@ function NotConnected({ r }: { r: AcquisitionReport }) {
         </ul>
       ) : null}
     </Card>
+  );
+}
+
+function ConnectOutcome({ outcome, message, conn }: { outcome: "connected" | "error"; message?: string; conn: AdConnections }) {
+  const c = conn.google.connection;
+  if (outcome === "connected" && c) {
+    const picked = c.selected.length;
+    return (
+      <Card className="border-pw-good/40">
+        <CardTitle>Google Ads connected</CardTitle>
+        <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-pw-ink-2">
+          {picked
+            ? `Signed in as ${c.accountEmail ?? "your Google account"}. The last 90 days are syncing now and the page fills in within a minute or two.`
+            : `Signed in as ${c.accountEmail ?? "your Google account"}. Pick the accounts to sync under Ad accounts and the last 90 days will pull in.`}
+        </p>
+      </Card>
+    );
+  }
+  return (
+    <Card className="border-pw-bad/40">
+      <CardTitle>Google Ads didn't connect</CardTitle>
+      <p className="mt-2 max-w-3xl text-[13px] leading-relaxed text-pw-ink-2">{message ?? "Something went wrong signing in. Try again."}</p>
+    </Card>
+  );
+}
+
+// ── Ad accounts ────────────────────────────────────────────────────────
+const NEEDS_RECONNECT = /invalid_grant|unauthorized_client|OAuth refresh failed/i;
+
+function AdAccounts({ r, conn, canManage }: { r: AcquisitionReport; conn: AdConnections; canManage: boolean }) {
+  const g = conn.google;
+  const c = g.connection;
+  const gSync = r.sync.find((p) => p.platform === "google");
+  const mSync = r.sync.find((p) => p.platform === "meta");
+  const reconnect = !!c && !!gSync?.lastError && NEEDS_RECONNECT.test(gSync.lastError);
+  const connectLink = (label: string, variant: "primary" | "secondary" = "primary") => (
+    <a href="/api/integrations/google-ads/connect" className={buttonClasses(variant, "sm", "inline-flex items-center")}>
+      {label}
+    </a>
+  );
+
+  return (
+    <div className="flex flex-wrap gap-4">
+      <Card className="min-w-0 flex-[2_1_480px]">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <span className="flex items-center gap-2">
+              <span aria-hidden className={cn("size-2 rounded-full", PLATFORM_DOT.google)} />
+              <CardTitle>Google Ads</CardTitle>
+            </span>
+            <p className="mt-1.5 text-[13px] text-pw-ink-2">
+              {c
+                ? `Connected as ${c.accountEmail ?? "a Google account"}${c.connectedBy && c.connectedBy !== c.accountEmail ? ` by ${c.connectedBy}` : ""} on ${etTime(new Date(c.connectedAt).toISOString())} ET`
+                : "Not connected"}
+            </p>
+          </div>
+          {canManage && c ? <DisconnectGoogleButton /> : null}
+        </div>
+
+        {reconnect ? (
+          <div className="mt-4 rounded-xl border border-pw-bad/30 bg-white p-3.5 text-[13px]">
+            <p className="font-semibold">Google stopped accepting this sign-in.</p>
+            <p className="mt-1 text-pw-ink-2">{gSync?.lastError}</p>
+            {canManage ? <div className="mt-3">{connectLink("Reconnect Google Ads")}</div> : null}
+          </div>
+        ) : gSync?.lastError && c ? (
+          <p className="mt-4 text-[13px] text-pw-ink-2">
+            <strong className="text-pw-slate">Last sync failed:</strong> {gSync.lastError}
+          </p>
+        ) : null}
+
+        {!c ? (
+          <div className="mt-4 flex flex-col gap-3 text-[13px] text-pw-ink-2">
+            <p className="max-w-xl leading-relaxed">
+              Sign in with a Google account that can see the Petwealth ad account. You&apos;ll pick which accounts to sync next. Nothing to copy or paste.
+            </p>
+            {!canManage ? (
+              <p>Ask a manager to connect it.</p>
+            ) : g.missing.length ? (
+              <p>
+                Sign-in isn&apos;t set up on this deployment yet. Missing in Vercel: <span className="font-mono text-xs">{g.missing.join(", ")}</span>
+              </p>
+            ) : (
+              <div>{connectLink("Connect Google Ads")}</div>
+            )}
+          </div>
+        ) : canManage ? (
+          <div className="mt-5 flex flex-col gap-4">
+            {c.available.length ? (
+              <GoogleAccountPicker available={c.available} selected={c.selected} />
+            ) : (
+              <p className="text-[13px] text-pw-ink-2">
+                This sign-in can&apos;t see any Google Ads accounts. Ask an account admin to invite {c.accountEmail ?? "it"}, then check again.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-pw-line-2 pt-4">
+              <RefreshAccountsButton />
+              {connectLink("Sign in with a different account", "secondary")}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-4 text-[13px] text-pw-ink-2">
+            Syncing {c.selected.length ? c.selected.map((a) => a.name).join(", ") : "no accounts yet"}.
+          </p>
+        )}
+      </Card>
+
+      <Card className="min-w-0 flex-[1_1_280px]">
+        <span className="flex items-center gap-2">
+          <span aria-hidden className={cn("size-2 rounded-full", PLATFORM_DOT.meta)} />
+          <CardTitle>Meta Ads</CardTitle>
+        </span>
+        <p className="mt-1.5 text-[13px] text-pw-ink-2">
+          {conn.meta.configured ? "Connected with a system user token set in Vercel." : "Not connected. Needs META_ADS_ACCESS_TOKEN and META_ADS_ACCOUNT_IDS in Vercel."}
+        </p>
+        {mSync?.lastSuccessAt ? <p className="mt-3 text-[13px] text-pw-ink-2">Last synced {etTime(mSync.lastSuccessAt)} ET</p> : null}
+        {mSync?.lastError ? (
+          <p className="mt-3 text-[13px] text-pw-ink-2">
+            <strong className="text-pw-slate">Last sync failed:</strong> {mSync.lastError}
+          </p>
+        ) : null}
+      </Card>
+    </div>
   );
 }
 
