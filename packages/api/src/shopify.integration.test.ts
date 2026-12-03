@@ -357,7 +357,9 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     const recorded = makeOrder((o) => Object.assign(o, { landing_site: "/?utm_source=klaviyo&utm_medium=email", referring_site: null }));
     const noVisit = makeOrder();
     const meta = makeOrder();
-    for (const o of [blank, recorded, noVisit, meta]) await deliver(o);
+    const googleOrganicOrPaid = makeOrder();
+    const googleFeed = makeOrder();
+    for (const o of [blank, recorded, noVisit, meta, googleOrganicOrPaid, googleFeed]) await deliver(o);
     const notHere = makeOrder();
     const visits: Record<string, unknown> = {
       [blank.id]: { landingPage: "https://petwealth.com/products/dog-fecal?gclid=Cj0KBACK", referrerUrl: "https://www.google.com/", utmParameters: { source: "google", medium: "cpc", campaign: "search-fecal" } },
@@ -366,8 +368,11 @@ describe.skipIf(!run)("shopify intake (db)", () => {
       [noVisit.id]: null,
       [meta.id]: { landingPage: "https://petwealth.com/", referrerUrl: "https://l.facebook.com/", utmParameters: { source: "facebook", medium: "paid", campaign: "bf" } },
       [notHere.id]: { landingPage: "https://petwealth.com/?gclid=X", referrerUrl: null, utmParameters: null },
+      // Shopify drops gclid from the stored landing page, so these can't be split into paid and organic.
+      [googleOrganicOrPaid.id]: { landingPage: "https://petwealth.com/products/dog-fecal-health-kit", referrerUrl: "https://www.google.com/", source: "Google", utmParameters: null },
+      [googleFeed.id]: { landingPage: "https://petwealth.com/", referrerUrl: null, source: "Google", utmParameters: { source: "google", medium: "product_sync", campaign: null } },
     };
-    const orders = [blank, recorded, noVisit, meta, notHere];
+    const orders = [blank, recorded, noVisit, meta, notHere, googleOrganicOrPaid, googleFeed];
     const gql = (o: Record<string, any>) => ({
       id: `gid://shopify/Order/${o.id}`,
       name: o.name,
@@ -385,17 +390,17 @@ describe.skipIf(!run)("shopify intake (db)", () => {
       expect(variables.query).toBe("created_at:>='2026-11-01' created_at:<'2026-12-01'");
       // Two pages, to exercise the cursor.
       const first = variables.after == null;
-      return Response.json({ data: { orders: { pageInfo: { hasNextPage: first, endCursor: first ? "p2" : null }, nodes: (first ? orders.slice(0, 3) : orders.slice(3)).map(gql) } } });
+      return Response.json({ data: { orders: { pageInfo: { hasNextPage: first, endCursor: first ? "p2" : null }, nodes: (first ? orders.slice(0, 4) : orders.slice(4)).map(gql) } } });
     }) as unknown as typeof fetch;
     const args = { from: "2026-11-01", to: "2026-12-01", shopDomain: "petwealth-test.myshopify.com", clientId: "id", clientSecret: "secret", fetchImpl };
     const row = async (o: Record<string, any>) => (await getDb().select().from(s.orders).where(eq(s.orders.shopifyOrderId, String(o.id))))[0];
 
     const dry = await backfillOrderAttribution({ ...args, dryRun: true });
-    expect(dry).toMatchObject({ checked: 5, notHere: 1, alreadyRecorded: 1, nothingRecorded: 1, updated: 2, byChannel: { google_ads: 1, meta_ads: 1 }, errors: [] });
+    expect(dry).toMatchObject({ checked: 7, notHere: 1, alreadyRecorded: 1, nothingRecorded: 1, googleUnclear: 2, updated: 2, byChannel: { google_ads: 1, meta_ads: 1 }, errors: [] });
     expect(await row(blank)).toMatchObject({ landingSite: null, acquisitionChannel: null });
 
     const out = await backfillOrderAttribution(args);
-    expect(out).toMatchObject({ checked: 5, notHere: 1, alreadyRecorded: 1, nothingRecorded: 1, updated: 2, byChannel: { google_ads: 1, meta_ads: 1 }, errors: [] });
+    expect(out).toMatchObject({ checked: 7, notHere: 1, alreadyRecorded: 1, nothingRecorded: 1, googleUnclear: 2, updated: 2, byChannel: { google_ads: 1, meta_ads: 1 }, errors: [] });
     expect(await row(blank)).toMatchObject({
       acquisitionChannel: "google_ads",
       landingSite: "https://petwealth.com/products/dog-fecal?gclid=Cj0KBACK",
@@ -409,9 +414,11 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     expect(await row(meta)).toMatchObject({ acquisitionChannel: "meta_ads", utmCampaign: "bf", referringSite: "https://l.facebook.com/" });
     expect(await row(recorded)).toMatchObject({ acquisitionChannel: "email", landingSite: "/?utm_source=klaviyo&utm_medium=email", gclid: null });
     expect(await row(noVisit)).toMatchObject({ acquisitionChannel: null, landingSite: null });
+    expect(await row(googleOrganicOrPaid)).toMatchObject({ acquisitionChannel: null, landingSite: null });
+    expect(await row(googleFeed)).toMatchObject({ acquisitionChannel: null, landingSite: null });
 
     const again = await backfillOrderAttribution(args);
-    expect(again).toMatchObject({ updated: 0, alreadyRecorded: 3, nothingRecorded: 1, notHere: 1 });
+    expect(again).toMatchObject({ updated: 0, alreadyRecorded: 3, nothingRecorded: 1, googleUnclear: 2, notHere: 1 });
     await expect(backfillOrderAttribution({ ...args, to: "2026-11-01" })).rejects.toThrow(/start date/);
   });
 });

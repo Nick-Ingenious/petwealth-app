@@ -12,6 +12,8 @@
  * only read_orders. It is mapped to the webhook's `landing_site` and
  * `referring_site`, plus Shopify's parsed UTMs (`utm_source`, `utm_medium`,
  * `utm_campaign`), which `normalizeShopifyOrder` prefers over the landing URL.
+ * Shopify stores the landing page without its query string, so click ids
+ * (gclid, fbclid) never come through this path; UTMs do.
  */
 import { fromGid, SHOPIFY_API_VERSION } from "./fulfillment";
 import { ShopifyPayloadError } from "./order";
@@ -38,7 +40,7 @@ export const ORDERS_CREATED_QUERY = /* GraphQL */ `
         totalPriceSet { shopMoney { amount } }
         totalShippingPriceSet { shopMoney { amount } }
         customerJourneySummary {
-          firstVisit { landingPage referrerUrl utmParameters { source medium campaign } }
+          firstVisit { landingPage referrerUrl source utmParameters { source medium campaign } }
         }
         shippingAddress { firstName lastName address1 address2 city provinceCode province zip countryCodeV2 phone }
         billingAddress { firstName lastName phone }
@@ -69,6 +71,7 @@ type Gql = Record<string, unknown> & {
     firstVisit?: {
       landingPage?: string | null;
       referrerUrl?: string | null;
+      source?: string | null;
       utmParameters?: { source?: string | null; medium?: string | null; campaign?: string | null } | null;
     } | null;
   } | null;
@@ -103,6 +106,8 @@ export function graphqlOrderToWebhookPayload(o: Gql): Record<string, unknown> {
     utm_source: visit?.utmParameters?.source ?? null,
     utm_medium: visit?.utmParameters?.medium ?? null,
     utm_campaign: visit?.utmParameters?.campaign ?? null,
+    /** Shopify's own label for the first visit ("Google", "Facebook", "direct"). Not a webhook field. */
+    first_visit_source: visit?.source ?? null,
     customer: o.customer
       ? {
           id: fromGid(o.customer.id),

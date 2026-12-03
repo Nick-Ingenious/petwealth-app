@@ -19,7 +19,7 @@
  * Every path is idempotent: Shopify retries deliveries and can send the same
  * event twice, so re-processing an already-handled order is a no-op.
  */
-import { panelsForTestType, parseKitProductTitle, type KitStatus } from "@petwealth/domain";
+import { isUnresolvedGoogleVisit, panelsForTestType, parseKitProductTitle, type KitStatus } from "@petwealth/domain";
 import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import {
   ShopifyPayloadError,
@@ -671,6 +671,8 @@ export interface OrderAttributionBackfillResult {
   alreadyRecorded: number;
   /** Shopify has no first visit for them (draft, POS and many app orders). */
   nothingRecorded: number;
+  /** From Google with no click id or paid UTM: paid and organic can't be told apart, so left unrecorded. */
+  googleUnclear: number;
   /** Filled in (or, on a dry run, would be). */
   updated: number;
   byChannel: Record<string, number>;
@@ -683,6 +685,8 @@ export interface OrderAttributionBackfillResult {
  * (YYYY-MM-DD, `to` exclusive, shop time zone). Only orders with no landing
  * page and no channel are touched, and the update re-checks that in SQL, so
  * recorded values are never overwritten and running it again is a no-op.
+ * Visits from Google without a click id or paid UTM are skipped (see
+ * `isUnresolvedGoogleVisit`), so they show as not recorded rather than organic.
  * Run once after deploying, from `pnpm --filter @petwealth/api attribution:backfill`.
  */
 export async function backfillOrderAttribution(opts: {
@@ -702,7 +706,7 @@ export async function backfillOrderAttribution(opts: {
   const accessToken = await adminToken(opts);
   const api = { shopDomain: opts.shopDomain!, accessToken, apiVersion: opts.apiVersion, fetchImpl: opts.fetchImpl };
   const db = getDb();
-  const result: OrderAttributionBackfillResult = { checked: 0, notHere: 0, alreadyRecorded: 0, nothingRecorded: 0, updated: 0, byChannel: {}, errors: [] };
+  const result: OrderAttributionBackfillResult = { checked: 0, notHere: 0, alreadyRecorded: 0, nothingRecorded: 0, googleUnclear: 0, updated: 0, byChannel: {}, errors: [] };
 
   try {
     for await (const payloads of pageOrdersCreatedBetween(api, opts.from, opts.to)) {
@@ -726,9 +730,15 @@ export async function backfillOrderAttribution(opts: {
           continue;
         }
         try {
-          const cols = attributionColumns(normalizeShopifyOrder(payload));
+          const order = normalizeShopifyOrder(payload);
+          const cols = attributionColumns(order);
           if (cols.landingSite == null && cols.referringSite == null && cols.acquisitionChannel == null) {
             result.nothingRecorded++;
+            continue;
+          }
+          // Shopify's journey drops gclid, so a Google Ads click reads as organic search. Leave it blank.
+          if (isUnresolvedGoogleVisit(order.attribution, typeof payload.first_visit_source === "string" ? payload.first_visit_source : null)) {
+            result.googleUnclear++;
             continue;
           }
           if (!opts.dryRun) {
