@@ -2,6 +2,7 @@
 
 import { startTransition, useActionState } from "react";
 import { LilacButton, TextField, fieldClass } from "@/components/fields";
+import { SmsConsentText } from "@/components/sms-consent";
 import type { ActionResult } from "@/lib/action";
 import { updateProfileAction } from "./actions";
 
@@ -149,9 +150,7 @@ export function ProfileForm({ initial }: { initial: ProfileInitial }) {
           className="mt-0.5 size-5 accent-violet-600"
         />
         <span className="text-base text-zinc-700">
-          Text me a reminder to mail my sample, and when it&apos;s on the way to the lab, arrives,
-          and when results are ready. Message frequency varies. Message &amp; data rates may apply.
-          Reply STOP to opt out, HELP for help.
+          <SmsConsentText />
         </span>
       </label>
 

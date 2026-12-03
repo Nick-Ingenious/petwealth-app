@@ -6,7 +6,7 @@ import { colors, radius } from "@/lib/theme";
 
 /** The SMS consent line, word for word from the portal. Unticked by default for new customers. */
 export const SMS_CONSENT =
-  "Text me a reminder to mail my sample, and when it's on the way to the lab, arrives, and when results are ready. Message frequency varies. Message & data rates may apply. Reply STOP to opt out, HELP for help.";
+  "Text me updates about my Petwealth kit: a reminder to mail my sample, and when it's on the way to the lab, arrives, and when results are ready. Kit updates only, no marketing. Optional. Message frequency varies. Message & data rates may apply. Reply STOP to opt out, HELP for help. Terms & Privacy Policy at petwealth.com.";
 
 /** +14155550142 to "(415) 555-0142" for editing; the server stores E.164 again. */
 export function displayPhone(e164: string | null | undefined): string {

@@ -34,7 +34,6 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
           lastName: profile.lastName ?? "",
           phone: profile.phone?.replace(/^\+1/, "") ?? "",
           customerType: profile.customerType ?? "",
-          smsOptIn: profile.smsOptIn,
         }}
       />
       <section className="mt-12 px-4">
