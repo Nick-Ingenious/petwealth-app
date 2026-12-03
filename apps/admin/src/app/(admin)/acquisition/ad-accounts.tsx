@@ -4,7 +4,7 @@ import { useActionState } from "react";
 import type { AdAccountOption } from "@petwealth/domain";
 import { Button } from "@petwealth/ui";
 import type { ActionResult } from "@/lib/action";
-import { disconnectGoogleAction, refreshGoogleAccountsAction, selectGoogleAccountsAction } from "./actions";
+import { backfillAdSpendAction, disconnectGoogleAction, refreshGoogleAccountsAction, selectGoogleAccountsAction } from "./actions";
 
 const formatId = (id: string) => (id.length === 10 ? `${id.slice(0, 3)}-${id.slice(3, 6)}-${id.slice(6)}` : id);
 
@@ -82,6 +82,24 @@ export function DisconnectGoogleButton() {
       <Button type="submit" variant="ghost" size="sm" disabled={pending}>
         {pending ? "Disconnecting…" : "Disconnect"}
       </Button>
+      <Result state={state} />
+    </form>
+  );
+}
+
+/** Re-pull 90 days from every connected platform, for gaps like a platform connected mid-month. */
+export function BackfillButton() {
+  const [state, action, pending] = useActionState<ActionResult | null>(backfillAdSpendAction, null);
+  return (
+    <form action={action} className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="secondary" size="sm" disabled={pending}>
+          {pending ? "Pulling 90 days…" : "Pull the last 90 days"}
+        </Button>
+        <span className="text-[13px] text-pw-ink-3">
+          {pending ? "This can take a minute. Keep this page open." : "Re-syncs every connected platform. Use it when a month looks short."}
+        </span>
+      </div>
       <Result state={state} />
     </form>
   );
