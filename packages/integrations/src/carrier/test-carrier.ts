@@ -1,6 +1,6 @@
 import { randomInt } from "node:crypto";
 import QRCode from "qrcode";
-import type { Carrier, CreatedShipment, ReturnShipmentRequest, TrackingUpdate } from "./types";
+import type { Carrier, CreatedShipment, RateQuote, RateQuoteRequest, ReturnShipmentRequest, TrackingUpdate } from "./types";
 
 const MINUTE = 60_000;
 
@@ -28,7 +28,12 @@ export class TestCarrier implements Carrier {
   async createPrintedReturnShipment(req: ReturnShipmentRequest): Promise<CreatedShipment> {
     const trackingNumber = `TEST${Math.floor(this.now() / 1000)}${String(randomInt(1e9)).padStart(9, "0")}`;
     const pdf = testLabelPdf(`PETWEALTH TEST RETURN LABEL  ${req.rmaNumber}  ${trackingNumber}`);
-    return { trackingNumber, label: { format: "pdf", mimeType: "application/pdf", contentBase64: pdf.toString("base64") } };
+    return { trackingNumber, label: { format: "pdf", mimeType: "application/pdf", contentBase64: pdf.toString("base64") }, chargeCents: 1500 };
+  }
+
+  /** A made-up but stable price: $10 plus $2 a pound, $3 more to a home. */
+  async quoteRate(req: RateQuoteRequest): Promise<RateQuote> {
+    return { cents: 1000 + Math.round(req.weightLbs * 200) + (req.residential ? 300 : 0), serviceType: req.serviceType };
   }
 
   async track(trackingNumbers: string[]): Promise<TrackingUpdate[]> {

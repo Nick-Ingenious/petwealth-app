@@ -155,6 +155,13 @@
       "when": 1796255687204,
       "tag": "0021_ad_connections",
       "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1796265695156,
+      "tag": "0022_shipping_and_unit_costs",
+      "breakpoints": true
     }
   ]
 }

@@ -56,6 +56,9 @@ const failing: Carrier = {
     throw new CarrierError("FedEx /ship/v1/shipments failed — SHIPPER.POSTALSTATE.MISMATCH", false);
   },
   track: async () => [],
+  quoteRate: async () => {
+    throw new CarrierError("FedEx gave no rate", false);
+  },
 };
 
 describe.skipIf(!run)("kit registration & returns (db)", () => {
@@ -187,6 +190,7 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
     const oldSystemClash: Carrier = {
       name: "test",
       track: (n) => test.track(n),
+      quoteRate: (r) => test.quoteRate(r),
       createPrintedReturnShipment: (req) => test.createPrintedReturnShipment(req),
       async createReturnShipment(req) {
         sent.push(req.rmaNumber);

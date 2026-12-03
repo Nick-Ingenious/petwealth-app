@@ -97,6 +97,100 @@ describe("FedExCarrier", () => {
 
 });
 
+describe("FedExCarrier pricing", () => {
+  it("reads the account price of a printed label", async () => {
+    const { fn, calls } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/ship/v1/shipments": {
+        body: {
+          output: {
+            transactionShipments: [
+              {
+                masterTrackingNumber: "794600000002",
+                completedShipmentDetail: {
+                  shipmentRating: {
+                    shipmentRateDetails: [
+                      { rateType: "PAYOR_LIST_SHIPMENT", totalNetCharge: 31.5 },
+                      { rateType: "PAYOR_ACCOUNT_SHIPMENT", totalNetCharge: 12.34 },
+                    ],
+                  },
+                },
+                pieceResponses: [{ trackingNumber: "794600000002", packageDocuments: [{ encodedLabel: "JVBERi0x" }] }],
+              },
+            ],
+          },
+        },
+      },
+    });
+    const out = await new FedExCarrier({ ...fedexCfg, fetch: fn }).createPrintedReturnShipment(req);
+    expect(out.chargeCents).toBe(1234);
+    expect(JSON.parse(String(calls[1]!.init.body)).requestedShipment.rateRequestType).toEqual(["ACCOUNT"]);
+  });
+
+  it("quotes our account rate for a service, weight and ZIP codes", async () => {
+    const { fn, calls } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/rate/v1/rates/quotes": {
+        body: { output: { rateReplyDetails: [{ serviceType: "FEDEX_2_DAY", ratedShipmentDetails: [{ rateType: "ACCOUNT", totalNetCharge: 18.07 }] }] } },
+      },
+    });
+    const q = await new FedExCarrier({ ...fedexCfg, fetch: fn }).quoteRate({
+      fromPostalCode: "94110",
+      toPostalCode: "75001",
+      serviceType: "FEDEX_2_DAY",
+      weightLbs: 0.6,
+      residential: false,
+      dropoff: true,
+    });
+    expect(q).toEqual({ cents: 1807, serviceType: "FEDEX_2_DAY" });
+    const body = JSON.parse(String(calls[1]!.init.body));
+    expect(body.accountNumber.value).toBe("740561073");
+    expect(body.requestedShipment.rateRequestType).toEqual(["ACCOUNT"]);
+    expect(body.requestedShipment.pickupType).toBe("DROPOFF_AT_FEDEX_LOCATION");
+    expect(body.requestedShipment.requestedPackageLineItems[0].weight).toEqual({ units: "LB", value: 0.6 });
+  });
+
+  it("fails clearly when FedEx returns no rate", async () => {
+    const { fn } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/rate/v1/rates/quotes": { body: { output: { rateReplyDetails: [] } } },
+    });
+    const c = new FedExCarrier({ ...fedexCfg, fetch: fn });
+    await expect(c.quoteRate({ fromPostalCode: "1", toPostalCode: "2", serviceType: "FEDEX_GROUND", weightLbs: 1, residential: true, dropoff: false })).rejects.toThrow(
+      CarrierError,
+    );
+  });
+
+  it("reports the service, weight and ZIP codes tracking shows", async () => {
+    const { fn } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/track/v1/trackingnumbers": {
+        body: {
+          output: {
+            completeTrackResults: [
+              {
+                trackingNumber: "1",
+                trackResults: [
+                  {
+                    latestStatusDetail: { code: "DL" },
+                    serviceDetail: { type: "FEDEX_2_DAY" },
+                    packageDetails: { weightAndDimensions: { weight: [{ unit: "KG", value: "0.5" }, { unit: "LB", value: "1.1" }] } },
+                    shipperInformation: { address: { postalCode: "94110-1234" } },
+                    recipientInformation: { address: {} },
+                    destinationLocation: { locationContactAndAddress: { address: { postalCode: "75001" } } },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      },
+    });
+    const [u] = await new FedExCarrier({ ...fedexCfg, fetch: fn }).track(["1"]);
+    expect(u).toMatchObject({ serviceType: "FEDEX_2_DAY", weightLbs: 1.1, originPostalCode: "94110", destinationPostalCode: "75001" });
+  });
+});
+
 describe("FedExCarrier QR returns (FedEx Returns API)", () => {
   const returns = { retailerId: 7681814, shipToAddressId: "TXLAB", sku: "7681814_DEFAULT_ITEM" };
   const created = { output: { rma: { rmaId: "7681814-000042", rmaNumber: "PWR0100001", status: "Created", shipments: [{ label: { labelId: 1, trackingNumber: "795798473806" } }] } } };

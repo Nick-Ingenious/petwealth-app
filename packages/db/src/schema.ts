@@ -404,6 +404,19 @@ export const shipments = pgTable(
     deliveredAt: timestamp({ withTimezone: true }),
     lastTrackedAt: timestamp({ withTimezone: true }),
     lastCarrierEventAt: timestamp({ withTimezone: true }),
+    /**
+     * What this shipment cost us, from FedEx at our account rates: the price
+     * on a printed label ("fedex_label"), or a rate quote for the service,
+     * weight and ZIP codes FedEx tracking reports ("fedex_quote"). Null until
+     * priced; the profit report then falls back to the unit cost estimate.
+     */
+    costCents: integer(),
+    costSource: text(),
+    /** Service, weight and ZIP codes the cost was quoted for. */
+    costDetail: jsonb().$type<Record<string, unknown>>(),
+    /** Last pricing attempt, so a shipment FedEx can't price is retried daily, not every run. */
+    costCheckedAt: timestamp({ withTimezone: true }),
+    costError: text(),
     legacyId: text().unique(),
     ...timestamps,
   },
@@ -690,6 +703,29 @@ export const adSpendDaily = pgTable(
     uniqueIndex("ad_spend_daily_campaign_day_idx").on(t.platform, t.accountId, t.campaignId, t.date),
     index("ad_spend_daily_date_idx").on(t.date),
   ],
+);
+
+export const unitCostComponentEnum = pgEnum("unit_cost_component", ["unit", "air_freight", "ship_to_customer", "return_ship", "lab_processing"]);
+
+/**
+ * What a kit costs us, edited on the admin Costs page. `item` is a test type
+ * (complete, fecal, oral, respiratory) for kit and shipping costs, or a panel
+ * (fecal, oral, respiratory) for lab processing. Each row applies to orders
+ * placed on or after `effectiveFrom`, so a price change is a new row and past
+ * months keep their old cost. Kept out of code because the repo is public.
+ */
+export const unitCosts = pgTable(
+  "unit_costs",
+  {
+    id: id(),
+    item: text().notNull(),
+    component: unitCostComponentEnum().notNull(),
+    effectiveFrom: date({ mode: "string" }).notNull(),
+    cents: integer().notNull(),
+    createdByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("unit_costs_item_component_from_idx").on(t.item, t.component, t.effectiveFrom)],
 );
 
 /** Last sync per platform, so the page can say how fresh the numbers are. */

@@ -11,7 +11,8 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "attribution:backfill": "tsx --env-file-if-exists=../../.env scripts/backfill-order-attribution.ts"
+    "attribution:backfill": "tsx --env-file-if-exists=../../.env scripts/backfill-order-attribution.ts",
+    "shipping:price": "tsx --env-file-if-exists=../../.env scripts/price-shipments.ts"
   },
   "dependencies": {
     "@asteasolutions/zod-to-openapi": "^9.1.0",

@@ -1,11 +1,12 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { refreshTracking } from "@petwealth/api";
+import { priceRecentShipments, refreshTracking } from "@petwealth/api";
 import { getCarrier } from "@petwealth/integrations/carrier";
 
 /**
  * Vercel Cron (every 30 min, see vercel.json): poll FedEx for open shipments
- * and move kits along (picked up → "In Transit").
+ * and move kits along (picked up → "In Transit"), then price a few shipments
+ * that have shipped (FedEx rate at our account rates, for the profit report).
  *
  * Vercel sends `Authorization: Bearer $CRON_SECRET`; anything else is rejected.
  */
@@ -34,7 +35,16 @@ export async function GET(req: NextRequest) {
     const result = await refreshTracking({ carrier });
     console.info(`[cron:tracking] checked=${result.checked} updated=${result.updated} kitsMoved=${result.kitsMoved} errors=${result.errors.length}`);
     if (result.errors.length) console.warn("[cron:tracking] errors", result.errors);
-    return NextResponse.json({ ok: true, ...result, errors: result.errors.length });
+    // Pricing is for reporting only: its trouble never fails the tracking run.
+    let priced = 0;
+    try {
+      const p = await priceRecentShipments({ carrier });
+      priced = p.priced;
+      console.info(`[cron:tracking] priced=${p.priced} unpriced=${p.failed}`);
+    } catch (e) {
+      console.warn("[cron:tracking] pricing failed", e);
+    }
+    return NextResponse.json({ ok: true, ...result, errors: result.errors.length, priced });
   } catch (e) {
     console.error("[cron:tracking] failed", e);
     return NextResponse.json({ error: "failed" }, { status: 500 });

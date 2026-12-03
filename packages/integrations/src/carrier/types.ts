@@ -37,6 +37,8 @@ export interface CreatedShipment {
   label: { format: LabelFormat; mimeType: string; contentBase64: string };
   /** The carrier's own id for the return (FedEx Returns rmaId), for support lookups. */
   carrierReference?: string;
+  /** What the label costs at our account rates, when the carrier says (FedEx Ship API). QR returns are priced later. */
+  chargeCents?: number;
 }
 
 export type TrackStatus = "label_created" | "in_transit" | "out_for_delivery" | "delivered" | "exception" | "unknown";
@@ -48,6 +50,29 @@ export interface TrackingUpdate {
   occurredAt: Date | null;
   pickedUpAt: Date | null;
   deliveredAt: Date | null;
+  /** What the carrier says it shipped, used to price the shipment. Absent when it doesn't say. */
+  serviceType?: string | null;
+  weightLbs?: number | null;
+  originPostalCode?: string | null;
+  destinationPostalCode?: string | null;
+}
+
+export interface RateQuoteRequest {
+  fromPostalCode: string;
+  toPostalCode: string;
+  /** Carrier service, e.g. FEDEX_2_DAY, FEDEX_GROUND. */
+  serviceType: string;
+  weightLbs: number;
+  /** Delivery to a home (FedEx Home Delivery rates for Ground). */
+  residential: boolean;
+  /** Dropped off at a FedEx location (returns) rather than picked up. */
+  dropoff: boolean;
+}
+
+export interface RateQuote {
+  /** Net charge at our account rates, surcharges included. */
+  cents: number;
+  serviceType: string;
 }
 
 export interface Carrier {
@@ -56,6 +81,8 @@ export interface Carrier {
   /** A printable PDF return label, for drop-off points that can't scan a QR code. */
   createPrintedReturnShipment(req: ReturnShipmentRequest): Promise<CreatedShipment>;
   track(trackingNumbers: string[]): Promise<TrackingUpdate[]>;
+  /** Today's price at our account rates for a shipment like this one. */
+  quoteRate(req: RateQuoteRequest): Promise<RateQuote>;
 }
 
 /** `retryable` = worth trying again later (timeouts, 5xx, rate limits). */

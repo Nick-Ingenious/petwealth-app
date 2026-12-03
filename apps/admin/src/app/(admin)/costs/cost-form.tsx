@@ -1,0 +1,78 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { COSTED_ITEMS, UNIT_COST_COMPONENT_LABEL, type UnitCostComponent } from "@petwealth/domain";
+import { Button, Field, Input, Select } from "@petwealth/ui";
+import type { ActionResult } from "@/lib/action";
+import { addUnitCostAction, deleteUnitCostAction } from "./actions";
+import { ITEM_LABEL } from "./shared";
+
+function Result({ state }: { state: ActionResult | null }) {
+  if (!state) return null;
+  return (
+    <p role="status" className={state.ok ? "text-[13px] text-pw-ink-2" : "text-[13px] font-semibold text-pw-bad"}>
+      {state.ok ? state.message : state.error}
+    </p>
+  );
+}
+
+/** Add a cost that applies from a date on. Earlier orders keep the cost they had. */
+export function AddCostForm({ today }: { today: string }) {
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(addUnitCostAction, null);
+  const [item, setItem] = useState(COSTED_ITEMS[0]!.item as string);
+  const components = COSTED_ITEMS.find((c) => c.item === item)!.components;
+  const errors = state && !state.ok ? state.fieldErrors : undefined;
+  return (
+    <form action={action} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.4fr_0.8fr_0.9fr_auto] lg:items-end">
+      <Field label="Item" htmlFor="cost-item" error={errors?.item?.[0]}>
+        <Select id="cost-item" name="item" value={item} onChange={(e) => setItem(e.target.value)}>
+          {COSTED_ITEMS.map((c) => (
+            <option key={c.item} value={c.item}>
+              {ITEM_LABEL[c.item]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Cost" htmlFor="cost-component" error={errors?.component?.[0]}>
+        <Select id="cost-component" name="component" key={item}>
+          {components.map((c: UnitCostComponent) => (
+            <option key={c} value={c}>
+              {UNIT_COST_COMPONENT_LABEL[c]}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Field label="Amount ($)" htmlFor="cost-amount" error={errors?.amount?.[0]}>
+        <Input id="cost-amount" name="amount" inputMode="decimal" placeholder="0.00" required />
+      </Field>
+      <Field label="Applies from" htmlFor="cost-from" error={errors?.effectiveFrom?.[0]}>
+        <Input id="cost-from" name="effectiveFrom" type="date" defaultValue={today} required />
+      </Field>
+      <Button type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Add cost"}
+      </Button>
+      <div className="sm:col-span-2 lg:col-span-5">
+        <Result state={state} />
+      </div>
+    </form>
+  );
+}
+
+export function DeleteCostButton({ id, label }: { id: string; label: string }) {
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(deleteUnitCostAction, null);
+  return (
+    <form
+      action={action}
+      onSubmit={(e) => {
+        if (!confirm(`Delete ${label}? Orders it covered will use the cost before it.`)) e.preventDefault();
+      }}
+      className="inline-flex items-center gap-2"
+    >
+      <input type="hidden" name="id" value={id} />
+      <button type="submit" disabled={pending} className="text-xs font-medium text-pw-ink-3 hover:text-pw-bad hover:underline disabled:opacity-50">
+        {pending ? "Deleting…" : "Delete"}
+      </button>
+      {state && !state.ok ? <span className="text-xs font-semibold text-pw-bad">{state.error}</span> : null}
+    </form>
+  );
+}
