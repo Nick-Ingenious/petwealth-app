@@ -138,7 +138,7 @@ export function RegisterForm({ pets, initialCodes, newPetId }: { pets: Pet[]; in
             {row.state === "ok" && row.species && row.panel ? (
               <>
                 <KitImage species={row.species} panel={row.panel} className="mx-auto mt-4 h-auto w-full max-w-xs object-contain" />
-                <p className="mt-2 text-sm text-zinc-500">{SPECIES_LABEL[row.species].adjective} {PANEL_LABEL[row.panel]} Health Test</p>
+                <p className="mt-2 text-sm text-zinc-500">{SPECIES_LABEL[row.species].noun} {PANEL_LABEL[row.panel]} Health Kit</p>
               </>
             ) : null}
 

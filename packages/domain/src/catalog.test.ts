@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { panelsForTestType, parseKitProductTitle } from "./catalog";
+import { kitDisplayName, panelsForTestType, parseKitProductTitle } from "./catalog";
+
+describe("kitDisplayName", () => {
+  it("puts the species first and says Health Kit", () => {
+    expect(kitDisplayName("dog", "oral")).toBe("Dog Oral Health Kit");
+    expect(kitDisplayName("cat", "fecal")).toBe("Cat Fecal Health Kit");
+  });
+});
 
 describe("parseKitProductTitle", () => {
   it.each([

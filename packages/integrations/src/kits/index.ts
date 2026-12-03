@@ -12,7 +12,7 @@ import { strToU8, zipSync, type Zippable } from "fflate";
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import QRCode from "qrcode";
 import { crc32, deflateSync } from "node:zlib";
-import { kitDisplayName, type Panel, type Species } from "@petwealth/domain";
+import { PANEL_LABEL, SPECIES_LABEL, kitDisplayName, type Panel, type Species } from "@petwealth/domain";
 
 export interface KitBatchInfo {
   number: number;
@@ -41,7 +41,9 @@ export function kitExpiryDate(mfgDate: string | null): string | null {
 const csvCell = (v: string | number | null) => `"${String(v ?? "").replace(/"/g, '""')}"`;
 
 export function buildKitCsv(batch: KitBatchInfo, rows: KitFileRow[]): string {
-  const [species, test] = kitDisplayName(batch.species, batch.panel).replace(/ Kit$/, "").split(" ") as [string, string];
+  // The manufacturer's file keeps its own columns ("Canine", "Fecal").
+  const species = SPECIES_LABEL[batch.species].adjective;
+  const test = PANEL_LABEL[batch.panel];
   const header = ["Kit ID", "Species", "Test", "QR URL", "LOT Number", "Manufacturing Date", "Expiry Date", "Batch"];
   const expiry = kitExpiryDate(batch.mfgDate);
   const lines = rows.map((r) =>
