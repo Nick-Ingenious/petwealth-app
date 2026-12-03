@@ -10,3 +10,4 @@ export * from "./validators";
 export * from "./lab-results";
 export * from "./pathogens";
 export * from "./acquisition";
+export * from "./unit-economics";

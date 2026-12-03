@@ -16,7 +16,7 @@
  * test account can't ship Ground, so previews use FEDEX_RETURN_SERVICE_TYPE=FEDEX_2_DAY.
  */
 import QRCode from "qrcode";
-import { CarrierError, RmaInUseError, type Address, type Carrier, type CreatedShipment, type ReturnShipmentRequest, type TrackStatus, type TrackingUpdate } from "./types";
+import { CarrierError, RmaInUseError, type Address, type Carrier, type CreatedShipment, type RateQuote, type RateQuoteRequest, type ReturnShipmentRequest, type TrackStatus, type TrackingUpdate } from "./types";
 
 export interface FedExReturnsConfig {
   /** FedEx Returns retailer id (FEDEX_RETAILER_ID). */
@@ -110,6 +110,32 @@ function errorsIn(json: unknown): FedExError[] {
 /** The FedEx error code carried by a CarrierError, if any. */
 export function fedexErrorCode(e: unknown): string | undefined {
   return e instanceof CarrierError ? (e.details as FedExError[] | undefined)?.[0]?.code : undefined;
+}
+
+type Money = number | { amount?: number } | undefined;
+type RatedDetail = { rateType?: string; totalNetCharge?: Money; totalNetFedExCharge?: Money };
+
+const dollars = (m: Money) => (typeof m === "number" ? m : m?.amount);
+const toCents = (d: number | undefined) => (d == null || !Number.isFinite(d) ? undefined : Math.round(d * 100));
+
+/** Our account's net charge from a list of rated details (account rates first, then list rates). */
+export function netChargeCents(details: RatedDetail[] | undefined): number | undefined {
+  const list = details ?? [];
+  const pick = list.find((d) => (d.rateType ?? "").includes("ACCOUNT")) ?? list[0];
+  return pick ? toCents(dollars(pick.totalNetCharge) ?? dollars(pick.totalNetFedExCharge)) : undefined;
+}
+
+const zip5 = (z: string | null | undefined) => {
+  const m = /^\d{5}/.exec((z ?? "").trim());
+  return m ? m[0] : null;
+};
+
+/** FedEx reports package weight as a list of {unit, value}; we want pounds. */
+function weightInLbs(w: { unit?: string; value?: string | number }[] | undefined): number | null {
+  const lb = w?.find((x) => x.unit === "LB");
+  const kg = w?.find((x) => x.unit === "KG");
+  const v = lb ? Number(lb.value) : kg ? Number(kg.value) * 2.20462 : NaN;
+  return Number.isFinite(v) && v > 0 ? Math.round(v * 10) / 10 : null;
 }
 
 const normEmail = (e: string | undefined) => (e ?? "").trim().toLowerCase();
@@ -248,7 +274,8 @@ export class FedExCarrier implements Carrier {
       output?: {
         transactionShipments?: {
           masterTrackingNumber?: string;
-          pieceResponses?: { trackingNumber?: string; packageDocuments?: { encodedLabel?: string; docType?: string }[] }[];
+          completedShipmentDetail?: { shipmentRating?: { shipmentRateDetails?: RatedDetail[] } };
+          pieceResponses?: { trackingNumber?: string; netRateAmount?: number; packageDocuments?: { encodedLabel?: string; docType?: string }[] }[];
         }[];
       };
     }>("/ship/v1/shipments", {
@@ -270,6 +297,8 @@ export class FedExCarrier implements Carrier {
           returnShipmentDetail: { returnType: "PRINT_RETURN_LABEL", rma: { reason: `Petwealth sample return ${req.rmaNumber}` } },
         },
         labelSpecification: { imageType: "PDF", labelStockType: "PAPER_85X11_TOP_HALF_LABEL" },
+        // Ask for our account rate so we know what the label costs.
+        rateRequestType: ["ACCOUNT"],
         requestedPackageLineItems: [
           {
             weight: { units: "LB", value: req.weightLbs },
@@ -287,7 +316,30 @@ export class FedExCarrier implements Carrier {
     const trackingNumber = piece?.trackingNumber ?? shipment?.masterTrackingNumber;
     const label = piece?.packageDocuments?.find((d) => d.encodedLabel)?.encodedLabel;
     if (!trackingNumber || !label) throw new CarrierError("FedEx response had no tracking number or label", false, res);
-    return { trackingNumber, label: { format: "pdf", mimeType: "application/pdf", contentBase64: label } };
+    const chargeCents = netChargeCents(shipment?.completedShipmentDetail?.shipmentRating?.shipmentRateDetails) ?? toCents(piece?.netRateAmount);
+    return { trackingNumber, label: { format: "pdf", mimeType: "application/pdf", contentBase64: label }, ...(chargeCents != null ? { chargeCents } : {}) };
+  }
+
+  // ── Rate quotes ──────────────────────────────────────────────────────────
+
+  async quoteRate(req: RateQuoteRequest): Promise<RateQuote> {
+    const res = await this.request<{ output?: { rateReplyDetails?: { serviceType?: string; ratedShipmentDetails?: RatedDetail[] }[] } }>("/rate/v1/rates/quotes", {
+      accountNumber: { value: this.cfg.accountNumber },
+      rateRequestControlParameters: { returnTransitTimes: false },
+      requestedShipment: {
+        shipper: { address: { postalCode: req.fromPostalCode, countryCode: "US" } },
+        recipient: { address: { postalCode: req.toPostalCode, countryCode: "US", residential: req.residential } },
+        serviceType: req.serviceType,
+        pickupType: req.dropoff ? "DROPOFF_AT_FEDEX_LOCATION" : "USE_SCHEDULED_PICKUP",
+        packagingType: "YOUR_PACKAGING",
+        rateRequestType: ["ACCOUNT"],
+        requestedPackageLineItems: [{ weight: { units: "LB", value: Math.max(0.1, req.weightLbs) } }],
+      },
+    });
+    const reply = res.output?.rateReplyDetails?.find((r) => r.serviceType === req.serviceType) ?? res.output?.rateReplyDetails?.[0];
+    const cents = netChargeCents(reply?.ratedShipmentDetails);
+    if (cents == null) throw new CarrierError(`FedEx gave no rate for ${req.serviceType} ${req.fromPostalCode} to ${req.toPostalCode}`, false, res);
+    return { cents, serviceType: reply?.serviceType ?? req.serviceType };
   }
 
   // ── Tracking ─────────────────────────────────────────────────────────────
@@ -303,6 +355,12 @@ export class FedExCarrier implements Carrier {
             trackResults?: {
               latestStatusDetail?: { code?: string; description?: string };
               dateAndTimes?: { type: string; dateTime: string }[];
+              serviceDetail?: { type?: string };
+              packageDetails?: { weightAndDimensions?: { weight?: { unit?: string; value?: string | number }[] } };
+              shipperInformation?: { address?: { postalCode?: string } };
+              recipientInformation?: { address?: { postalCode?: string } };
+              originLocation?: { locationContactAndAddress?: { address?: { postalCode?: string } } };
+              destinationLocation?: { locationContactAndAddress?: { address?: { postalCode?: string } } };
               error?: { code: string; message: string };
             }[];
           }[];
@@ -325,6 +383,11 @@ export class FedExCarrier implements Carrier {
           occurredAt: when("ACTUAL_DELIVERY") ?? when("ACTUAL_PICKUP") ?? null,
           pickedUpAt: when("ACTUAL_PICKUP"),
           deliveredAt: when("ACTUAL_DELIVERY"),
+          serviceType: t?.serviceDetail?.type ?? null,
+          weightLbs: weightInLbs(t?.packageDetails?.weightAndDimensions?.weight),
+          originPostalCode: zip5(t?.shipperInformation?.address?.postalCode) ?? zip5(t?.originLocation?.locationContactAndAddress?.address?.postalCode),
+          destinationPostalCode:
+            zip5(t?.recipientInformation?.address?.postalCode) ?? zip5(t?.destinationLocation?.locationContactAndAddress?.address?.postalCode),
         });
       }
     }

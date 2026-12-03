@@ -22,7 +22,7 @@ import {
 import { and, asc, count, desc, eq, getDb, ilike, inArray, isNull, lt, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import { z } from "zod";
 import { likePattern, offsetOf, toPage } from "../pagination";
-import { getCarrier, CarrierError, RmaInUseError, type Carrier, type TrackingUpdate } from "@petwealth/integrations/carrier";
+import { getCarrier, CarrierError, RmaInUseError, type Carrier, type CreatedShipment, type TrackingUpdate } from "@petwealth/integrations/carrier";
 import type { EmailSender } from "@petwealth/integrations/email";
 import { recordEvent, type AuditActor } from "../audit";
 import { importedShipmentsActive, labAddress, printableLabelsEnabled } from "../config";
@@ -226,7 +226,7 @@ export async function createReturnLabel(
     notificationId = await db.transaction(async (tx) => {
       await tx
         .update(s.shipments)
-        .set({ carrier: carrier.name, trackingNumber: result.trackingNumber, labelFormat: result.label.format, status: "label_created", error: null })
+        .set({ carrier: carrier.name, trackingNumber: result.trackingNumber, labelFormat: result.label.format, status: "label_created", error: null, ...labelCost(result) })
         .where(eq(s.shipments.id, shipmentId));
       await tx
         .insert(s.shipmentLabels)
@@ -308,7 +308,7 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
     throw invalid(`We couldn't create a printable label. Email ${SUPPORT_EMAIL} with your kit ID and we'll send one.`);
   }
   await db.transaction(async (tx) => {
-    await tx.update(s.shipments).set({ trackingNumber: result.trackingNumber, labelFormat: "pdf" }).where(eq(s.shipments.id, shipmentId));
+    await tx.update(s.shipments).set({ trackingNumber: result.trackingNumber, labelFormat: "pdf", ...labelCost(result) }).where(eq(s.shipments.id, shipmentId));
     await tx
       .insert(s.shipmentLabels)
       .values({ shipmentId, mimeType: result.label.mimeType, contentBase64: result.label.contentBase64 })
@@ -325,6 +325,17 @@ export async function switchMyMailerToPrintedLabel(ctx: CustomerContext, shipmen
 }
 
 const SUPPORT_EMAIL = "support@petwealth.com";
+
+/**
+ * Cost columns for a new label: its price when FedEx gave one, otherwise
+ * cleared so the pricing job quotes it once it ships (a switched label is a
+ * new FedEx shipment, so the old price no longer applies).
+ */
+function labelCost(result: CreatedShipment) {
+  return result.chargeCents != null
+    ? { costCents: result.chargeCents, costSource: "fedex_label", costDetail: null, costCheckedAt: new Date(), costError: null }
+    : { costCents: null, costSource: null, costDetail: null, costCheckedAt: null, costError: null };
+}
 
 const MAX_RMA_ATTEMPTS = 3;
 

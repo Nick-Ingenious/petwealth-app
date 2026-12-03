@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { getMonthlyReport, type AttentionTone, type MonthlyReport } from "@petwealth/api";
+import { can, getMonthlyReport, getProfitReport, type AttentionTone, type MonthlyReport } from "@petwealth/api";
 import { PANEL_LABEL, formatCents, type Panel } from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
 import { requireStaff } from "@/lib/auth";
 import { Card, CardTitle, Empty, Eyebrow, NoWrap, Section, StatLabel, StatTile, Swatch } from "@/components/report-ui";
 import { ExportButton, MonthPicker } from "./report-controls";
+import { Profit } from "./profit-section";
 
 export const metadata = { title: "Monthly report" };
 
@@ -38,12 +39,15 @@ const STEP_VERB: Record<string, string> = {
 export default async function ReportsPage({ searchParams }: PageProps<"/reports">) {
   const staff = await requireStaff("dashboard.view");
   const sp = await searchParams;
-  const r = await getMonthlyReport(staff, { month: typeof sp.month === "string" ? sp.month : undefined });
+  const month = typeof sp.month === "string" ? sp.month : undefined;
+  // Profit shows ad spend, so it follows the Acquisition permission.
+  const showProfit = can(staff, "acquisition.view");
+  const [r, profit] = await Promise.all([getMonthlyReport(staff, { month }), showProfit ? getProfitReport(staff, { month }) : null]);
   const when = r.period.isPartial ? "this month." : `in ${r.period.monthLabel.split(" ")[0]}.`;
 
   return (
     <div className={cn("rounded-[20px] border border-pw-line bg-pw-stone text-pw-slate tabular-nums print:rounded-none print:border-0")}>
-      <ReportHeader r={r} />
+      <ReportHeader r={r} showProfit={showProfit} />
 
       <div className="flex flex-col gap-[46px] px-5 pt-10 pb-14 sm:px-10">
         <section id="overview" className="flex scroll-mt-6 sm:scroll-mt-48 flex-wrap items-end gap-7">
@@ -75,6 +79,16 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <Demand r={r} />
         </Section>
 
+        {profit ? (
+          <Section
+            id="profit"
+            title="Profit"
+            sub={`Revenue is what customers paid after discounts, plus shipping charged, without tax. Costs come from the Unit Costs page, with shipping at what FedEx charges where it has priced the package. Return shipping and lab work count once a kit reaches the lab, and card fees are estimated at 2.9% + 30¢.${r.period.isPartial ? " Kits from recent orders are still on their way back, so costs grow as the month goes on." : ""}`}
+          >
+            <Profit p={profit} />
+          </Section>
+        ) : null}
+
         <Section id="lab" title="Lab" sub="Turnaround runs from the kit arriving at the lab to its result reaching the pet parent.">
           <Lab r={r} />
         </Section>
@@ -101,12 +115,13 @@ const TABS = [
   ["overview", "Overview"],
   ["journey", "Kit journey"],
   ["demand", "Demand"],
+  ["profit", "Profit"],
   ["lab", "Lab"],
   ["results", "Results"],
   ["attention", "Needs a look"],
 ] as const;
 
-function ReportHeader({ r }: { r: MonthlyReport }) {
+function ReportHeader({ r, showProfit }: { r: MonthlyReport; showProfit: boolean }) {
   return (
     <header className="z-[5] rounded-t-[20px] border-b border-pw-line bg-pw-stone/95 px-5 pt-5 backdrop-blur sm:sticky sm:top-16 sm:px-10 print:static">
       <div className="flex flex-wrap items-center justify-between gap-3.5">
@@ -121,7 +136,7 @@ function ReportHeader({ r }: { r: MonthlyReport }) {
         </div>
       </div>
       <nav aria-label="Report sections" className="mt-3 flex gap-6 overflow-x-auto [scrollbar-width:none] print:hidden">
-        {TABS.map(([id, label]) => (
+        {TABS.filter(([id]) => showProfit || id !== "profit").map(([id, label]) => (
           <a key={id} href={`#${id}`} className="shrink-0 border-b-2 border-transparent pt-2.5 pb-3 text-sm font-medium text-pw-ink-2 hover:border-pw-teal hover:text-pw-slate">
             {label}
           </a>

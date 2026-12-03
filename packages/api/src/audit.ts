@@ -1,7 +1,7 @@
 import { schema as s, type DbOrTx } from "@petwealth/db";
 
 export interface AuditEvent {
-  entityType: "kit" | "order" | "customer" | "pet" | "staff" | "role" | "shipment" | "lab_batch" | "kit_batch" | "breed_avatar";
+  entityType: "kit" | "order" | "customer" | "pet" | "staff" | "role" | "shipment" | "lab_batch" | "kit_batch" | "breed_avatar" | "unit_cost";
   entityId: string;
   type: string;
   actorType: "staff" | "customer" | "system" | "integration";
