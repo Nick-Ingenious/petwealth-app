@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { adSourcesFromEnv, googleAdsSource, googleCampaignQuery, metaAdsSource, parseGoogleStream, parseMetaInsights } from "./index";
+import { AdsApiError, adSourcesFromEnv, googleAdsSource, googleCampaignQuery, metaAdsSource, parseGoogleStream, parseMetaInsights } from "./index";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
@@ -120,6 +120,37 @@ describe("Meta Ads", () => {
     expect(first).toContain("/v26.0/act_555/insights?");
     expect(first).not.toContain("secret");
     expect(init.headers).toEqual({ authorization: "Bearer secret" });
+  });
+
+  it("puts Meta's code, subcode, type, user message and trace id in the error", async () => {
+    const body = {
+      error: {
+        message: "API access blocked.",
+        type: "OAuthException",
+        code: 200,
+        error_subcode: 2859030,
+        error_user_title: "App restricted",
+        error_user_msg: "This app is restricted.",
+        fbtrace_id: "AbC123",
+      },
+    };
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 400 }));
+    const src = metaAdsSource({ accessToken: "secret", adAccountIds: ["555"], fetchImpl: fetchImpl as typeof fetch });
+    const err = await src.fetchDaily("2026-12-01", "2026-12-01").catch((e: Error) => e);
+    expect(err).toBeInstanceOf(AdsApiError);
+    expect((err as Error).message).toBe(
+      "Meta API 400: account 555: API access blocked. App restricted: This app is restricted. (code 200, subcode 2859030, OAuthException, trace AbC123)",
+    );
+    expect((err as Error).message).not.toContain("secret");
+  });
+
+  it("keeps a bare Meta error short when only code and type come back", async () => {
+    const body = { error: { message: "Invalid OAuth access token.", type: "OAuthException", code: 190 } };
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 401 }));
+    const src = metaAdsSource({ accessToken: "secret", adAccountIds: ["555"], fetchImpl: fetchImpl as typeof fetch });
+    await expect(src.fetchDaily("2026-12-01", "2026-12-01")).rejects.toThrow(
+      "Meta API 401: account 555: Invalid OAuth access token. (code 190, OAuthException)",
+    );
   });
 });
 
