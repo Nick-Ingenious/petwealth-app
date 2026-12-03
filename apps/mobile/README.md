@@ -65,6 +65,8 @@ eas submit --platform ios --latest
 eas submit --platform android --latest
 ```
 
+The App Store listing copy and screenshots live in `store/` (`store/app-store.md`).
+
 Store listing needs: screenshots (6.9" iPhone and a phone for Play), privacy policy URL, support
 URL, and the App Privacy / Data safety answers (email, name, phone, address, pet details, photos
 the customer adds; used for the service only, not tracking). A reviewer account with a
