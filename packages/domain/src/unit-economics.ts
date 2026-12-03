@@ -9,9 +9,11 @@
  *
  * Shipping uses what FedEx actually charged where we know it (each shipment's
  * cost, split evenly across the kits inside), and the unit cost estimate
- * where we don't. Return shipping and lab processing are only counted once a
- * kit reaches the lab: kits that never come back cost neither, and a rerun
- * costs processing again. Kits still out with customers are reported as
+ * where we don't. Return shipping counts once the customer ships the kit
+ * back and FedEx has priced that mailer (that's when FedEx charges us), or
+ * at the estimate once the kit reaches the lab. Lab processing counts once a
+ * kit reaches the lab, and a rerun costs processing again. Kits that never
+ * come back cost neither. Kits still out with customers are reported as
  * pending cost.
  */
 import { panelsForTestType, type Panel, type TestType } from "./catalog";
@@ -85,7 +87,7 @@ export interface ProfitKit {
   pending: boolean;
   /** Times the lab ran it again. */
   reruns: number;
-  /** This kit's share of what its return shipment cost, when known. */
+  /** This kit's share of what its return shipment cost, once that shipped and FedEx priced it. */
   returnShipCents?: number | null;
 }
 
@@ -123,7 +125,7 @@ export interface OrderProfit extends CostBreakdown {
   revenueCents: number;
   costCents: number;
   grossProfitCents: number;
-  /** Return shipping and lab processing still to come for kits not back yet. */
+  /** Return shipping and lab processing still to come for kits not shipped back yet. */
   pendingCents: number;
   /** Shipping (both ways) that came from FedEx prices rather than the unit cost estimate. */
   actualShipCents: number;
@@ -164,13 +166,14 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
     const returnEstimate = cost(i.testType, "return_ship");
     // A unit counts as sent back once any of its tubes reaches the lab.
     const perPanel = (f: (k: ProfitKit) => boolean) => Math.max(0, ...panels.map((p) => kits.filter((k) => k.panel === p && f(k)).length));
-    const returnedUnits = Math.min(i.quantity, perPanel((k) => k.returned));
-    const pendingUnits = Math.min(i.quantity - returnedUnits, perPanel((k) => k.pending));
-    // Returned kits whose shipment FedEx priced use that; units with no priced tube use the estimate.
-    const known = kits.filter((k) => k.returned && k.returnShipCents != null);
-    const knownCents = known.reduce((a, k) => a + k.returnShipCents!, 0);
-    const unitsKnown = Math.min(returnedUnits, perPanel((k) => k.returned && k.returnShipCents != null));
-    const returnShip = knownCents + returnEstimate * (returnedUnits - unitsKnown);
+    // Shipped back: its mailer is on the way (FedEx priced it) or it reached the lab.
+    const priced = (k: ProfitKit) => k.returnShipCents != null;
+    const backUnits = Math.min(i.quantity, perPanel((k) => k.returned || priced(k)));
+    const pendingUnits = Math.min(i.quantity - backUnits, perPanel((k) => k.pending && !priced(k)));
+    // What FedEx charged for mailers that shipped, whether or not they've arrived; units back at the lab with no priced mailer use the estimate.
+    const knownCents = kits.filter(priced).reduce((a, k) => a + k.returnShipCents!, 0);
+    const unitsKnown = Math.min(backUnits, perPanel(priced));
+    const returnShip = knownCents + returnEstimate * (backUnits - unitsKnown);
     actualShipCents += knownCents;
 
     const product = (cost(i.testType, "unit") + cost(i.testType, "air_freight")) * i.quantity;

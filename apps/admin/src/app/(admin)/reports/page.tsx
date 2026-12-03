@@ -83,7 +83,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <Section
             id="profit"
             title="Profit"
-            sub={`Revenue is what customers paid after discounts, plus shipping charged, without tax. Costs come from the Unit Costs page, with shipping at what FedEx charges where it has priced the package. Return shipping and lab work count once a kit reaches the lab, and card fees are estimated at 2.9% + 30¢.${r.period.isPartial ? " Kits from recent orders are still on their way back, so costs grow as the month goes on." : ""}`}
+            sub={`Revenue is what customers paid after discounts, plus shipping charged, without tax. Costs come from the Unit Costs page, with shipping at what FedEx charges where it has priced the package. Return shipping counts once the customer ships a kit back, lab work once it reaches the lab, and card fees are estimated at 2.9% + 30¢.${r.period.isPartial ? " Kits from recent orders are still on their way back, so costs grow as the month goes on." : ""}`}
           >
             <Profit p={profit} />
           </Section>

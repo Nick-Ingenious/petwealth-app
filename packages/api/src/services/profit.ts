@@ -3,8 +3,8 @@
  * spend and profit after ads, for a month and the five before it. Costs come
  * from `orderProfit` in the domain package, with unit costs from the
  * `unit_costs` table and shipping from what FedEx charged where we know it
- * (see shipping-costs.ts). Return shipping and lab work count only for kits
- * that reach the lab.
+ * (see shipping-costs.ts). Return shipping counts once the customer ships a
+ * kit back, and lab work once it reaches the lab.
  */
 import { orderProfit, panelsForTestType, type CostBreakdown, type Panel, type ProfitItem, type ProfitKit, type TestType } from "@petwealth/domain";
 import { getDb, schema as s, sql } from "@petwealth/db";

@@ -47,7 +47,7 @@ export function Profit({ p }: { p: ProfitReport }) {
           </p>
           {c.pendingCents > 0 ? (
             <p className="mt-4 rounded-[10px] bg-pw-card-2 px-3.5 py-2.5 text-xs leading-relaxed text-pw-ink-2">
-              Kits still with customers could add up to <strong className="text-pw-slate">{money(c.pendingCents)}</strong> in return shipping and lab work if
+              Kits not back at the lab yet could add up to <strong className="text-pw-slate">{money(c.pendingCents)}</strong> in return shipping and lab work if
               they all come back. That would leave {money(withPending)} gross profit, a {pct(c.revenueCents ? Math.round((withPending / c.revenueCents) * 1000) / 10 : null)} margin.
             </p>
           ) : null}
