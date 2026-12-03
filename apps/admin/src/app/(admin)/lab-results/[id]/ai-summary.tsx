@@ -18,7 +18,7 @@ const area = "w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm 
  * Claude drafts the customer-facing summary; staff edit and approve it.
  * Only an approved summary appears in the customer's report.
  */
-export function AiSummaryPanel({ batchId, resultId, report, canEdit }: { batchId: string; resultId: string; report: AiReportView | null; canEdit: boolean }) {
+export function AiSummaryPanel({ batchId, resultId, report, canEdit }: { batchId: string | null; resultId: string; report: AiReportView | null; canEdit: boolean }) {
   const [current, setCurrent] = useState(report);
   const [draft, setDraft] = useState<LabSummary | null>(report?.content ?? null);
   const [error, setError] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function AiSummaryPanel({ batchId, resultId, report, canEdit }: { batchId
     if (!current || !draft) return;
     setError(null);
     start(async () => {
-      const res = await saveSummaryAction(batchId, current.id, draft, approve);
+      const res = await saveSummaryAction(batchId, resultId, current.id, draft, approve);
       if (res.ok) {
         setCurrent(res.data);
         setDraft(res.data.content);

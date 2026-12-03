@@ -16,7 +16,8 @@ import {
   type KitStatus,
   type SampleGroup,
 } from "@petwealth/domain";
-import { and, desc, eq, getDb, inArray, ne, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import { and, desc, eq, getDb, ilike, inArray, ne, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import { likePattern } from "../pagination";
 import { z } from "zod";
 import { recordEvent } from "../audit";
 import { actorFields, requirePermission, type CustomerContext, type StaffContext } from "../context";
@@ -268,6 +269,73 @@ export async function getLabBatch(ctx: StaffContext, id: string) {
     .orderBy(s.kits.code);
   const reports = await latestAiReports(results.map((r) => r.id));
   return { ...batch, uploadedBy: uploader?.email ?? null, results: results.map((r) => ({ ...r, aiReport: reports.get(r.id) ?? null })) };
+}
+
+const resultColumns = {
+  id: s.labResults.id,
+  status: s.labResults.status,
+  healthStatus: s.labResults.healthStatus,
+  sample: s.labResults.sample,
+  panelCode: s.labResults.panelCode,
+  targets: s.labResults.targets,
+  releasedAt: s.labResults.releasedAt,
+  createdAt: s.labResults.createdAt,
+  batchId: s.labResults.batchId,
+  batchNumber: s.labBatches.number,
+  kitCode: s.kits.code,
+  kitStatus: s.kits.status,
+  species: s.kits.species,
+  panel: s.kits.panel,
+  petName: s.pets.name,
+  customerId: s.customers.id,
+  customerName: sql<string | null>`nullif(trim(concat_ws(' ', ${s.customers.firstName}, ${s.customers.lastName})), '')`,
+};
+
+function resultQuery() {
+  return getDb()
+    .select(resultColumns)
+    .from(s.labResults)
+    .innerJoin(s.kits, eq(s.labResults.kitId, s.kits.id))
+    .leftJoin(s.labBatches, eq(s.labResults.batchId, s.labBatches.id))
+    .leftJoin(s.pets, eq(s.kits.petId, s.pets.id))
+    .leftJoin(s.customers, eq(s.kits.customerId, s.customers.id));
+}
+
+/**
+ * Find results by kit code, pet name, or customer name or email, across every
+ * upload, including results that never came from an upload (imported or demo).
+ */
+export async function searchLabResults(ctx: StaffContext, rawQuery: string, limit = 25) {
+  requirePermission(ctx, "lab_results.view");
+  const q = rawQuery.trim();
+  if (!q) return [];
+  const pattern = likePattern(q);
+  const rows = await resultQuery()
+    .where(
+      and(
+        ne(s.labResults.status, "discarded"),
+        or(
+          ilike(s.kits.code, pattern),
+          ilike(s.pets.name, pattern),
+          ilike(s.customers.email, pattern),
+          ilike(sql`concat_ws(' ', ${s.customers.firstName}, ${s.customers.lastName})`, pattern),
+        ),
+      ),
+    )
+    .orderBy(desc(s.labResults.createdAt))
+    .limit(limit);
+  const reports = await latestAiReports(rows.map((r) => r.id));
+  return rows.map((r) => ({ ...r, aiReport: reports.get(r.id) ?? null }));
+}
+
+/** One result with its latest AI summary, for the single-result page. */
+export async function getLabResult(ctx: StaffContext, id: string) {
+  requirePermission(ctx, "lab_results.view");
+  if (!z.uuid().safeParse(id).success) throw notFound("Lab result");
+  const [row] = await resultQuery().where(eq(s.labResults.id, id));
+  if (!row) throw notFound("Lab result");
+  const reports = await latestAiReports([row.id]);
+  return { ...row, aiReport: reports.get(row.id) ?? null };
 }
 
 // ── Release / rerun ────────────────────────────────────────────────────
