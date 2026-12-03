@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { Platform } from "react-native";
+import { useCallback, useEffect, useState } from "react";
+import { AppState, Platform } from "react-native";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -40,23 +40,47 @@ async function getPushToken(): Promise<string | null> {
   return (await Notifications.getExpoPushTokenAsync({ projectId })).data;
 }
 
+/** Sends this device's push token to the portal, once per launch. Safe to call again. */
+export async function registerDevice(post: (path: string, body: unknown) => Promise<unknown>): Promise<void> {
+  if (registeredToken) return;
+  try {
+    const token = await getPushToken();
+    if (!token || registeredToken) return;
+    await post("push-tokens", { token, platform: Platform.OS });
+    registeredToken = token;
+  } catch (e) {
+    console.warn("[push] registration failed", e instanceof Error ? e.message : e);
+  }
+}
+
+/** "on", "off" (turned off in Settings, the app can't ask again) or "ask" (never asked). */
+export type PushStatus = "on" | "off" | "ask";
+
+/** Whether notifications are allowed, checked again each time the app comes back (e.g. from Settings). */
+export function usePushStatus() {
+  const [status, setStatus] = useState<PushStatus | null>(null);
+  const refresh = useCallback(async () => {
+    const p = await Notifications.getPermissionsAsync();
+    const provisional = p.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL;
+    setStatus(p.granted || provisional ? "on" : p.canAskAgain ? "ask" : "off");
+  }, []);
+  useEffect(() => {
+    refresh();
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") refresh();
+    });
+    return () => sub.remove();
+  }, [refresh]);
+  return { status, refresh };
+}
+
 /** Register this device once the customer is in the app, and handle taps on notifications. */
 export function usePushRegistration(enabled: boolean) {
   const api = useApi();
 
   useEffect(() => {
     if (!enabled) return;
-    let cancelled = false;
-    getPushToken()
-      .then(async (token) => {
-        if (!token || cancelled) return;
-        await api.post("push-tokens", { token, platform: Platform.OS });
-        registeredToken = token;
-      })
-      .catch((e) => console.warn("[push] registration failed", e instanceof Error ? e.message : e));
-    return () => {
-      cancelled = true;
-    };
+    registerDevice((path, body) => api.post(path, body));
   }, [enabled, api]);
 
   useEffect(() => {
