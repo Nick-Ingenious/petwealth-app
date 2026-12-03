@@ -48,17 +48,29 @@ export async function assignSampleAction(batchId: string, sample: string, kitCod
 }
 
 /** Ask Claude for a draft summary of one result (takes a few seconds). */
-export async function draftSummaryAction(batchId: string, resultId: string): Promise<ActionResult<AiReportView>> {
+export async function draftSummaryAction(batchId: string | null, resultId: string): Promise<ActionResult<AiReportView>> {
   const result = await runAction((staff) => draftAiReport(staff, resultId));
-  revalidatePath(`/lab-results/${batchId}`);
+  revalidateSummary(batchId, resultId);
   return result;
 }
 
 /** Save staff edits to a summary, as a draft or approved for the customer. */
-export async function saveSummaryAction(batchId: string, reportId: string, content: unknown, approve: boolean): Promise<ActionResult<AiReportView>> {
+export async function saveSummaryAction(
+  batchId: string | null,
+  resultId: string,
+  reportId: string,
+  content: unknown,
+  approve: boolean,
+): Promise<ActionResult<AiReportView>> {
   const result = await runAction((staff) => saveAiReport(staff, { reportId, content, approve }));
-  revalidatePath(`/lab-results/${batchId}`);
+  revalidateSummary(batchId, resultId);
   return result;
+}
+
+/** A summary shows on its upload's page (if it came from one) and on the single-result page. */
+function revalidateSummary(batchId: string | null, resultId: string) {
+  if (batchId) revalidatePath(`/lab-results/${batchId}`);
+  revalidatePath(`/lab-results/result/${resultId}`);
 }
 
 /** Run the AI review of an upload again (e.g. after assigning samples). */
