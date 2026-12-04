@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition } from "react";
+import { useCallback, useEffect, useState, useTransition, type ChangeEvent } from "react";
 import { ArrowRight, Check, Lightbulb, Loader2, Plus, ScanLine, Trash2 } from "lucide-react";
 import { MAX_KITS_PER_MAILER, PANEL_LABEL, SPECIES_LABEL, kitCodeFromQr, normalizeKitCode, type Panel, type Species } from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
 import { KitImage } from "@/components/brand";
-import { PrimaryButton } from "@/components/fields";
-import { checkKitAction, registerKitsAction } from "./actions";
+import { PrimaryButton, TextField } from "@/components/fields";
+import { checkKitAction, registerKitsAction, type AddressInput } from "./actions";
 import { Scanner, canScanInApp } from "./scanner";
 
 interface Pet {
@@ -29,12 +29,17 @@ interface Row {
 }
 
 const emptyRow = (): Row => ({ code: "", state: "empty", petId: "" });
+const emptyAddress: AddressInput = { line1: "", line2: "", city: "", region: "", postalCode: "" };
 
-export function RegisterForm({ pets, initialCodes, newPetId }: { pets: Pet[]; initialCodes: string[]; newPetId: string | null }) {
+export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Pet[]; initialCodes: string[]; newPetId: string | null; needsAddress: boolean }) {
   const router = useRouter();
   const [rows, setRows] = useState<Row[]>(initialCodes.length ? initialCodes.map((code) => ({ ...emptyRow(), code })) : [emptyRow()]);
   const [scanFor, setScanFor] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // No address on file means no FedEx label: ask for it here instead of failing at the end.
+  const [address, setAddress] = useState<AddressInput>(emptyAddress);
+  const [addressError, setAddressError] = useState<string | null>(null);
+  const setAddr = (k: keyof AddressInput) => (e: ChangeEvent<HTMLInputElement>) => setAddress((a) => ({ ...a, [k]: e.target.value }));
   const [pending, start] = useTransition();
   const [scannable, setScannable] = useState(false);
   useEffect(() => setScannable(canScanInApp()), []);
@@ -76,8 +81,15 @@ export function RegisterForm({ pets, initialCodes, newPetId }: { pets: Pet[]; in
   const submit = () =>
     start(async () => {
       setError(null);
-      const res = await registerKitsAction(ready.map((r) => ({ kitCode: r.code, petId: r.petId })));
-      if (!res.ok) return setError(res.error);
+      setAddressError(null);
+      const res = await registerKitsAction(
+        ready.map((r) => ({ kitCode: r.code, petId: r.petId })),
+        needsAddress ? address : undefined,
+      );
+      if (!res.ok) {
+        if (res.fieldErrors?.address) return setAddressError("Check your address: use a 2-letter state and a 5-digit ZIP.");
+        return setError(res.error);
+      }
       router.push(`/kits/${res.data.firstCode}?registered=1` as never);
     });
 
@@ -182,6 +194,21 @@ export function RegisterForm({ pets, initialCodes, newPetId }: { pets: Pet[]; in
         <Lightbulb className="mt-1 size-6 shrink-0 text-amber-500" aria-hidden />
         <p>Kits you register together ship in one mailer with one FedEx code. Up to {MAX_KITS_PER_MAILER} tubes.</p>
       </div>
+
+      {needsAddress ? (
+        <fieldset className="space-y-3 rounded-3xl bg-white p-5 shadow-sm">
+          <legend className="float-left mb-1 w-full text-2xl font-semibold">Your shipping address</legend>
+          <p className="clear-left text-zinc-500">FedEx needs it for your return label. We&apos;ll save it to your account.</p>
+          <TextField name="line1" label="Street address" required autoComplete="address-line1" value={address.line1} onChange={setAddr("line1")} />
+          <TextField name="line2" label="Apt, suite (optional)" autoComplete="address-line2" value={address.line2} onChange={setAddr("line2")} />
+          <div className="grid grid-cols-[1fr_5rem_7rem] gap-2">
+            <TextField name="city" label="City" required autoComplete="address-level2" value={address.city} onChange={setAddr("city")} />
+            <TextField name="region" label="ST" required maxLength={2} autoComplete="address-level1" className="uppercase" value={address.region} onChange={setAddr("region")} />
+            <TextField name="postalCode" label="ZIP" required inputMode="numeric" autoComplete="postal-code" value={address.postalCode} onChange={setAddr("postalCode")} />
+          </div>
+          {addressError ? <p role="alert" className="text-sm text-red-600">{addressError}</p> : null}
+        </fieldset>
+      ) : null}
 
       {error ? <p role="alert" className="text-center text-red-600">{error}</p> : null}
       <PrimaryButton type="button" disabled={pending || !ready.length || blocked} onClick={submit}>

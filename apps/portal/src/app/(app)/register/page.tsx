@@ -1,4 +1,4 @@
-import { listMyPets } from "@petwealth/api";
+import { getProfile, listMyPets } from "@petwealth/api";
 import { Header, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
 import { RegisterForm } from "./register-form";
@@ -15,7 +15,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
   const initialCodes = [...new Set([...list(sp.kits), ...list(sp.kit), ...list(sp.code)])].filter(Boolean).slice(0, 10);
   const ctx = await requireCustomer({ next: `/register${initialCodes.length ? `?kits=${encodeURIComponent(initialCodes.join(","))}` : ""}` });
   const newPetId = list(sp.pet).at(-1) ?? null;
-  const pets = await listMyPets(ctx);
+  const [pets, profile] = await Promise.all([listMyPets(ctx), getProfile(ctx)]);
   return (
     <Screen>
       <Header />
@@ -30,6 +30,7 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
         pets={pets.map((p) => ({ id: p.id, name: p.name, species: p.species, breed: p.breed, sex: p.sex, weightLbs: p.weightLbs }))}
         initialCodes={initialCodes}
         newPetId={newPetId}
+        needsAddress={profile.addresses.length === 0}
       />
     </Screen>
   );
