@@ -36,7 +36,7 @@ export const NAV: { section: string; items: NavItem[] }[] = [
   {
     section: "Admin",
     items: [
-      { href: "/wholesale", label: "Wholesale", icon: "wholesale", permission: "wholesale.manage", soon: true },
+      { href: "/wholesale", label: "Wholesale", icon: "wholesale", permission: "wholesale.manage" },
       { href: "/costs", label: "Unit Costs", icon: "costs", permission: "acquisition.view" },
       { href: "/users", label: "User Management", icon: "users", permission: "staff.view" },
       { href: "/permissions", label: "Permissions", icon: "permissions", permission: "permissions.manage" },

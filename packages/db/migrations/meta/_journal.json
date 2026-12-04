@@ -162,6 +162,13 @@
       "when": 1796265695156,
       "tag": "0022_shipping_and_unit_costs",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796414676845,
+      "tag": "0023_wholesale_accounts",
+      "breakpoints": true
     }
   ]
 }

@@ -13,6 +13,7 @@
 import { relations, sql } from "drizzle-orm";
 import {
   boolean,
+  check,
   date,
   index,
   integer,
@@ -211,6 +212,21 @@ export const products = pgTable("products", {
   ...timestamps,
 });
 
+/**
+ * Companies we sell to wholesale (e.g. a pet retailer). Staff add them when
+ * recording a wholesale order; they are not customers and have no login.
+ */
+export const wholesaleAccounts = pgTable(
+  "wholesale_accounts",
+  {
+    id: id(),
+    name: text().notNull(),
+    createdByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("wholesale_accounts_name_idx").on(sql`lower(${t.name})`)],
+);
+
 export const orders = pgTable(
   "orders",
   {
@@ -219,9 +235,10 @@ export const orders = pgTable(
     number: integer().generatedAlwaysAsIdentity({ startWith: 10000 }).unique(),
     shopifyOrderId: text().unique(),
     shopifyOrderName: text(),
-    customerId: uuid()
-      .notNull()
-      .references(() => customers.id, { onDelete: "restrict" }),
+    /** Null only on wholesale orders entered by staff, which belong to a wholesale account instead. */
+    customerId: uuid().references(() => customers.id, { onDelete: "restrict" }),
+    /** The company a wholesale order entered by staff is for. */
+    wholesaleAccountId: uuid().references(() => wholesaleAccounts.id, { onDelete: "restrict" }),
     status: orderStatusEnum().notNull().default("open"),
     source: orderSourceEnum().notNull(),
     subtotalCents: integer().notNull(),
@@ -250,7 +267,12 @@ export const orders = pgTable(
     fbclid: text(),
     ...timestamps,
   },
-  (t) => [index("orders_customer_idx").on(t.customerId), index("orders_placed_at_idx").on(t.placedAt)],
+  (t) => [
+    index("orders_customer_idx").on(t.customerId),
+    index("orders_placed_at_idx").on(t.placedAt),
+    index("orders_wholesale_account_idx").on(t.wholesaleAccountId),
+    check("orders_customer_or_wholesale_account", sql`${t.customerId} is not null or ${t.wholesaleAccountId} is not null`),
+  ],
 );
 
 export const orderItems = pgTable(
@@ -770,9 +792,13 @@ export const petsRelations = relations(pets, ({ one, many }) => ({
 }));
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   customer: one(customers, { fields: [orders.customerId], references: [customers.id] }),
+  wholesaleAccount: one(wholesaleAccounts, { fields: [orders.wholesaleAccountId], references: [wholesaleAccounts.id] }),
   items: many(orderItems),
   kits: many(kits),
   shippingAddress: one(addresses, { fields: [orders.shippingAddressId], references: [addresses.id] }),
+}));
+export const wholesaleAccountsRelations = relations(wholesaleAccounts, ({ many }) => ({
+  orders: many(orders),
 }));
 export const orderItemsRelations = relations(orderItems, ({ one }) => ({
   order: one(orders, { fields: [orderItems.orderId], references: [orders.id] }),

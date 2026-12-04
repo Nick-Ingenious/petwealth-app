@@ -27,6 +27,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   // "Nov 1-30, 2026" for months; "Last 30 days" for rolling windows.
   const label = d.range.range.endsWith("month") ? d.range.dates.replace(/, \d{4}$/, "") : d.range.label;
   const vs = `vs ${d.range.compareLabel}`;
+  // Wholesale orders count in orders, revenue and kits; average order value is consumer orders only.
+  const wholesaleOrders = d.kpis.orders.wholesale ? ` · ${plural(d.kpis.orders.wholesale, "wholesale order")}` : "";
+  const revenueHint = d.kpis.revenueCents.wholesaleCents
+    ? `Includes ${formatCents(d.kpis.revenueCents.wholesaleCents)} wholesale · excludes refunded orders`
+    : "Excludes refunded orders";
 
   return (
     <>
@@ -43,11 +48,11 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           label="Revenue · Today"
           value={formatCents(d.kpis.todayRevenueCents.value)}
           change={d.kpis.todayRevenueCents.changePct}
-          hint={`${plural(d.kpis.todayRevenueCents.orders, "order")} so far · yesterday by now ${formatCents(d.kpis.todayRevenueCents.yesterdaySoFar)}`}
+          hint={`${plural(d.kpis.todayRevenueCents.orders, "order")} so far${d.kpis.todayRevenueCents.wholesaleCents ? `, ${formatCents(d.kpis.todayRevenueCents.wholesaleCents)} wholesale` : ""} · yesterday by now ${formatCents(d.kpis.todayRevenueCents.yesterdaySoFar)}`}
         />
-        <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total · change ${vs}`} />
-        <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint={`Excludes refunded orders · change ${vs}`} />
-        <StatCard icon={<Receipt className="size-5" />} label={`Avg order value · ${label}`} value={formatCents(d.kpis.aovCents.value)} change={d.kpis.aovCents.changePct} hint={`${plural(d.kpis.aovCents.paidOrders, "paid order")} · change ${vs}`} />
+        <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total${wholesaleOrders} · change ${vs}`} />
+        <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint={`${revenueHint} · change ${vs}`} />
+        <StatCard icon={<Receipt className="size-5" />} label={`Avg order value · ${label}`} value={formatCents(d.kpis.aovCents.value)} change={d.kpis.aovCents.changePct} hint={`${plural(d.kpis.aovCents.paidOrders, "paid order")}, not counting wholesale · change ${vs}`} />
         <StatCard icon={<Users className="size-5" />} label="Customers (all time)" value={d.kpis.customers.value.toLocaleString()} change={d.kpis.customers.changePct} hint={`${d.kpis.customers.newInRange} new · ${label.toLowerCase()}`} />
         <StatCard icon={<FlaskConical className="size-5" />} label="Kits at or headed to the lab" value={d.kpis.inProgressKits.value.toLocaleString()} hint="In transit, received, processing, rerun" />
       </div>

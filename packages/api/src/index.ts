@@ -32,3 +32,4 @@ export * from "./services/staff";
 export * from "./mcp/tools";
 export * from "./services/shipping-costs";
 export * from "./services/unit-costs";
+export * from "./services/wholesale";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import {
   AlertTriangle,
@@ -72,6 +72,8 @@ export default async function OrderDetail({ params }: PageProps<"/orders/[id]">)
     if (e instanceof AppError && e.status === 404) notFound();
     throw e;
   });
+  // Wholesale orders entered by staff have no customer, kits or shipments; they have their own page.
+  if (!order.customer) redirect(`/wholesale/${order.id}` as never);
 
   const addr = order.shippingAddress;
   const flags = order.timeline.filter((e) => e.type === "order.needs_attention");

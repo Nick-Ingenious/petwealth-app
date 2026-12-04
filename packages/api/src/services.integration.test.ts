@@ -40,7 +40,8 @@ describe.skipIf(!run)("services (db)", () => {
   it("monthly report sections add up to the same totals", async () => {
     const r = await getMonthlyReport(superAdmin, {});
     const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-    expect(r.journey.steps[0]!.n).toBe(r.kpis.kits.value);
+    // Wholesale kits never ship to a pet parent, so the journey starts without them.
+    expect(r.journey.steps[0]!.n).toBe(r.kpis.kits.value - r.kpis.kits.wholesale);
     expect(sum(r.kitsByTest.map((t) => t.dog + t.cat))).toBe(r.kpis.kits.value);
     expect(sum(r.weeks.map((w) => w.revenueCents))).toBe(r.kpis.revenueCents.value);
     expect(sum(r.channels.map((c) => c.revenueCents))).toBe(r.kpis.revenueCents.value);
