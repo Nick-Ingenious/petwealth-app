@@ -12,6 +12,7 @@ import { ShipDetails } from "@/components/kit/ship-details";
 import { BookletRef, Locked, NextStep, Step, Tip, type StepState } from "@/components/kit/steps";
 import { ApiError, errorMessage, keys, useApi, type Kit } from "@/lib/api";
 import { SUPPORT_EMAIL } from "@/components/report/copy";
+import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors } from "@/lib/theme";
 
 type JourneyStep = Kit["journey"]["step"];
@@ -27,6 +28,7 @@ export default function KitScreen() {
   const qc = useQueryClient();
   const insets = useSafeAreaInsets();
   const kitQuery = useQuery({ queryKey: keys.kit(code), queryFn: () => api.get<Kit>(`kits/${encodeURIComponent(code)}`) });
+  const pull = usePullRefresh(kitQuery.refetch);
 
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const stepsTop = useRef(0);
@@ -85,7 +87,7 @@ export default function KitScreen() {
       <ScrollView
         ref={scroll}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 48 }}
-        refreshControl={<RefreshControl refreshing={kitQuery.isRefetching} onRefresh={() => void kitQuery.refetch()} tintColor={colors.ink} />}
+        refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink} />}
       >
         {registered ? (
           <T weight="semibold" size={34} style={{ marginTop: 8, lineHeight: 40 }} accessibilityRole="header">

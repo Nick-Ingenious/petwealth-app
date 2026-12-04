@@ -6,6 +6,7 @@ import { LoadError, Loading, PetAvatar, Screen, T } from "@/components/ui";
 import { PageHeader } from "@/components/forms/page-header";
 import { useDeletePet } from "@/components/pets/delete-pet";
 import { errorMessage, keys, useApi, type PetListItem } from "@/lib/api";
+import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors } from "@/lib/theme";
 
 const SEX = { male: "Male", female: "Female", unknown: null } as const;
@@ -14,12 +15,13 @@ export default function ManagePetsScreen() {
   const api = useApi();
   const pets = useQuery({ queryKey: keys.pets, queryFn: () => api.get<PetListItem[]>("pets") });
   const { confirmDelete, pendingId } = useDeletePet();
+  const pull = usePullRefresh(pets.refetch);
 
   if (pets.isPending) return <Loading />;
   if (pets.isError) return <LoadError message={errorMessage(pets.error)} onRetry={() => pets.refetch()} />;
 
   return (
-    <Screen header={<PageHeader title="Manage Pets" />} onRefresh={() => pets.refetch()} refreshing={pets.isRefetching} contentStyle={{ paddingTop: 24 }}>
+    <Screen header={<PageHeader title="Manage Pets" />} onRefresh={pull.onRefresh} refreshing={pull.refreshing} contentStyle={{ paddingTop: 24 }}>
       {pets.data.length === 0 ? (
         <T size={18} color={colors.zinc500} style={{ textAlign: "center", paddingVertical: 24 }}>
           No pets yet. Add one to register a kit.

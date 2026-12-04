@@ -13,6 +13,7 @@ import * as Sharing from "expo-sharing";
 import { ArrowRight, CalendarDays, ChevronLeft, Download, FlaskConical, Info, Sparkles, TestTube2 } from "lucide-react-native";
 import { absoluteUrl, errorMessage, keys, useApi, type LabReport } from "@/lib/api";
 import { AuthedImage, Display, LoadError, Loading, T } from "@/components/ui";
+import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors } from "@/lib/theme";
 import {
   CLINICAL_SIGNS,
@@ -48,10 +49,11 @@ export default function ResultsScreen() {
   const { code } = useLocalSearchParams<{ code: string }>();
   const api = useApi();
   const report = useQuery({ queryKey: keys.report(code), queryFn: () => api.get<LabReport>(`kits/${encodeURIComponent(code)}/report`) });
+  const pull = usePullRefresh(report.refetch);
 
   if (report.isPending) return <Loading />;
   if (report.isError) return <LoadError message={errorMessage(report.error)} onRetry={() => report.refetch()} />;
-  return <Report report={report.data} refreshing={report.isRefetching} onRefresh={() => report.refetch()} />;
+  return <Report report={report.data} refreshing={pull.refreshing} onRefresh={pull.onRefresh} />;
 }
 
 function Report({ report, refreshing, onRefresh }: { report: LabReport; refreshing: boolean; onRefresh: () => void }) {

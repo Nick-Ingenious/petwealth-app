@@ -11,6 +11,7 @@ import { kitDisplayName, type KitStatus } from "@petwealth/domain";
 import { Display, PetAvatar, T } from "@/components/ui";
 import { keys, useApi, type Home, type HomeKit } from "@/lib/api";
 import { useOpenPendingKit } from "@/lib/pending-kit";
+import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors, fonts, shadow } from "@/lib/theme";
 
 type Tab = "all" | "registered" | "processing" | "completed";
@@ -202,6 +203,7 @@ export default function Dashboard() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const home = useQuery({ queryKey: keys.home, queryFn: () => api.get<Home>("home") });
+  const pull = usePullRefresh(home.refetch);
   // A kit scanned with the phone's camera (see /activate): confirm it now that they're in.
   useOpenPendingKit();
   const [slide, setSlide] = useState(0);
@@ -225,7 +227,7 @@ export default function Dashboard() {
       style={{ flex: 1, backgroundColor: colors.canvas }}
       contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}
       keyboardShouldPersistTaps="handled"
-      refreshControl={<RefreshControl refreshing={home.isRefetching} onRefresh={() => void home.refetch()} tintColor={colors.ink} />}
+      refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink} />}
     >
       {/* Light clock and battery over the dark hero slide. */}
       <Stack.Screen options={{ statusBarStyle: light ? "dark" : "light" }} />
