@@ -65,6 +65,14 @@ export async function getMonthlyReport(ctx: StaffContext, input: unknown, now = 
       where lr.released_at >= ${iso(a)}::timestamptz and lr.released_at < ${iso(b)}::timestamptz
         and lr.status <> 'discarded'
       group by k.id`);
+  // Wholesale kits are counted from the order's items; they never ship to a pet parent, so the journey leaves them out.
+  const wholesaleKits = (a: Date, b: Date) =>
+    db.execute<{ n: number }>(sql`
+      select coalesce(sum(oi.quantity), 0)::int as n
+      from ${s.orders} o join ${s.orderItems} oi on oi.order_id = o.id
+      where o.source = 'wholesale' and o.status not in ('refunded', 'cancelled')
+        and o.placed_at >= ${iso(a)}::timestamptz and o.placed_at < ${iso(b)}::timestamptz
+        and not exists (select 1 from ${s.kits} k where k.order_id = o.id)`);
   const staleKits = (status: "delivered" | "in_transit", days: number) =>
     db
       .select({
@@ -77,7 +85,7 @@ export async function getMonthlyReport(ctx: StaffContext, input: unknown, now = 
   const [
     [cur], [prev], kitRows, prevKitRows, [custCur], [custPrev], weeksCur, weeksPrev, channelRows,
     [journeyRow], released, releasedPrev, [rerunsCur], [receivedCur], [batchesCur],
-    [deliveredStale], [transitStale], reruns, [pendingReview], [failedNotes],
+    [deliveredStale], [transitStale], reruns, [pendingReview], [failedNotes], [wholesaleKitsCur],
   ] = await Promise.all([
     orderTotals(p.from, p.to),
     orderTotals(p.prevFrom, p.prevTo),
@@ -129,6 +137,7 @@ export async function getMonthlyReport(ctx: StaffContext, input: unknown, now = 
       .select({ n: count() })
       .from(s.notifications)
       .where(and(eq(s.notifications.status, "failed"), gte(s.notifications.createdAt, new Date(now.getTime() - 7 * DAY)))),
+    wholesaleKits(p.from, p.to),
   ]);
 
   // ── Headline and KPIs ──
@@ -173,6 +182,7 @@ export async function getMonthlyReport(ctx: StaffContext, input: unknown, now = 
     prevRevenueCents: p.prevFrom.getTime() + i * WEEK < p.prevTo.getTime() ? (prevWeeks.get(i) ?? 0) : null,
   }));
   const revenueTotal = cur?.revenue ?? 0;
+  const wholesaleRow = channelRows.find((r) => r.source === "wholesale");
   const channels = channelRows
     .map((r) => ({
       source: r.source,
@@ -261,10 +271,11 @@ export async function getMonthlyReport(ctx: StaffContext, input: unknown, now = 
       results: releasedRows.length,
       resultsChangePct: pctChange(releasedRows.length, releasedPrevRows.length),
     },
+    // Revenue, orders and kits include wholesale orders; `wholesale` says how much of each is wholesale.
     kpis: {
-      revenueCents: kpi(revenueTotal, prev?.revenue ?? 0),
-      orders: kpi(cur?.n ?? 0, prev?.n ?? 0),
-      kits: kpi(sumN(kitRows), sumN(prevKitRows)),
+      revenueCents: { ...kpi(revenueTotal, prev?.revenue ?? 0), wholesale: wholesaleRow?.revenue ?? 0 },
+      orders: { ...kpi(cur?.n ?? 0, prev?.n ?? 0), wholesale: wholesaleRow?.n ?? 0 },
+      kits: { ...kpi(sumN(kitRows), sumN(prevKitRows)), wholesale: Number(wholesaleKitsCur?.n ?? 0) },
       newCustomers: kpi(custCur?.n ?? 0, custPrev?.n ?? 0),
     },
     journey: { steps, biggestDrop, medianOrderToResultHours: num(j.h_total) },

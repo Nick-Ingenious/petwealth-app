@@ -20,7 +20,9 @@ export const dashboardRangeSchema = z.object({
 });
 
 const DAY = 86_400_000;
-const aov = (r: { revenue: number; paid: number } | undefined) => (r && Number(r.paid) > 0 ? Math.round(Number(r.revenue) / Number(r.paid)) : 0);
+/** Average order value of consumer orders: wholesale orders are a different kind of sale and would skew it. */
+const aov = (r: { consumerRevenue: number; paid: number } | undefined) =>
+  r && Number(r.paid) > 0 ? Math.round(Number(r.consumerRevenue) / Number(r.paid)) : 0;
 const pctChange = (cur: number, prev: number) => (prev === 0 ? null : Math.round(((cur - prev) / prev) * 100));
 
 /** The period a range covers, and the one it is compared with. `to` is exclusive. */
@@ -81,13 +83,18 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
   const { from, to, prevFrom, prevTo, bucket } = period;
   const db = getDb();
 
+  // Orders, revenue and kits include wholesale orders; average order value doesn't (see `aov`).
+  const isWholesale = sql`${s.orders.source} = 'wholesale'`;
   const ordersIn = (a: Date, b: Date) =>
     db
       .select({
         n: count(),
         revenue: sql<number>`coalesce(sum(${s.orders.totalCents}), 0)::int`,
+        wholesale: sql<number>`count(*) filter (where ${isWholesale})::int`,
+        wholesaleRevenue: sql<number>`coalesce(sum(${s.orders.totalCents}) filter (where ${isWholesale}), 0)::int`,
+        consumerRevenue: sql<number>`coalesce(sum(${s.orders.totalCents}) filter (where not ${isWholesale}), 0)::int`,
         // Free orders (samples, $0 Faire) would drag the average down, so AOV counts paid orders only.
-        paid: sql<number>`count(*) filter (where ${s.orders.totalCents} > 0)::int`,
+        paid: sql<number>`count(*) filter (where ${s.orders.totalCents} > 0 and not ${isWholesale})::int`,
       })
       .from(s.orders)
       .where(and(gte(s.orders.placedAt, a), lt(s.orders.placedAt, b), ne(s.orders.status, "refunded")));
@@ -139,16 +146,23 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
       bucket,
     },
     kpis: {
-      orders: { value: cur?.n ?? 0, kits: kitsInRange, changePct: pctChange(cur?.n ?? 0, prev?.n ?? 0) },
-      revenueCents: { value: cur?.revenue ?? 0, changePct: pctChange(cur?.revenue ?? 0, prev?.revenue ?? 0) },
+      /** Includes wholesale orders (`wholesale` of them). */
+      orders: { value: cur?.n ?? 0, kits: kitsInRange, wholesale: Number(cur?.wholesale ?? 0), changePct: pctChange(cur?.n ?? 0, prev?.n ?? 0) },
+      /** Includes wholesale orders (`wholesaleCents` of it). */
+      revenueCents: {
+        value: cur?.revenue ?? 0,
+        wholesaleCents: Number(cur?.wholesaleRevenue ?? 0),
+        changePct: pctChange(cur?.revenue ?? 0, prev?.revenue ?? 0),
+      },
       /** Today so far (US Eastern), whatever the range; compared with yesterday up to the same time. */
       todayRevenueCents: {
         value: todayRow?.revenue ?? 0,
+        wholesaleCents: Number(todayRow?.wholesaleRevenue ?? 0),
         orders: todayRow?.n ?? 0,
         yesterdaySoFar: yesterdayRow?.revenue ?? 0,
         changePct: pctChange(todayRow?.revenue ?? 0, yesterdayRow?.revenue ?? 0),
       },
-      /** Average order value: revenue / paid orders, in cents. */
+      /** Average order value of consumer (non-wholesale) orders: their revenue / paid orders, in cents. */
       aovCents: { value: aov(cur), paidOrders: Number(cur?.paid ?? 0), changePct: aov(prev) ? pctChange(aov(cur), aov(prev)) : null },
       customers: { value: allCust?.n ?? 0, newInRange: newCust?.n ?? 0, changePct: pctChange(newCust?.n ?? 0, prevCust?.n ?? 0) },
       inProgressKits: { value: inProgress?.n ?? 0 },

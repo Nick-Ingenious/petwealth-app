@@ -172,7 +172,7 @@ describe.skipIf(!run)("shopify intake (db)", () => {
     const [o2] = await db.select().from(s.orders).where(eq(s.orders.id, intake.result.orderId));
     expect(o2!.status).toBe("fulfilled");
     // Kits keep no customer email for shipping (the old app never sent one).
-    const emails = await db.select().from(s.notifications).where(eq(s.notifications.customerId, o2!.customerId));
+    const emails = await db.select().from(s.notifications).where(eq(s.notifications.customerId, o2!.customerId!));
     expect(emails).toHaveLength(0);
   });
 

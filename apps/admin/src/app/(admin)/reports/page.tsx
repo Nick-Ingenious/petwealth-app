@@ -60,9 +60,27 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
             <HeadlineSummary r={r} />
           </div>
           <div className="grid flex-[1_1_400px] grid-cols-2 gap-3">
-            <StatTile label="REVENUE" value={money(r.kpis.revenueCents.value)} change={r.kpis.revenueCents.changePct} vs={r.period.prevLabel} />
-            <StatTile label="ORDERS" value={num(r.kpis.orders.value)} change={r.kpis.orders.changePct} vs={r.period.prevLabel} />
-            <StatTile label="KITS ORDERED" value={num(r.kpis.kits.value)} change={r.kpis.kits.changePct} vs={r.period.prevLabel} />
+            <StatTile
+              label="REVENUE"
+              value={money(r.kpis.revenueCents.value)}
+              change={r.kpis.revenueCents.changePct}
+              vs={r.period.prevLabel}
+              note={r.kpis.revenueCents.wholesale ? `Includes ${money(r.kpis.revenueCents.wholesale)} wholesale` : undefined}
+            />
+            <StatTile
+              label="ORDERS"
+              value={num(r.kpis.orders.value)}
+              change={r.kpis.orders.changePct}
+              vs={r.period.prevLabel}
+              note={r.kpis.orders.wholesale ? `Includes ${num(r.kpis.orders.wholesale)} wholesale` : undefined}
+            />
+            <StatTile
+              label="KITS ORDERED"
+              value={num(r.kpis.kits.value)}
+              change={r.kpis.kits.changePct}
+              vs={r.period.prevLabel}
+              note={r.kpis.kits.wholesale ? `Includes ${num(r.kpis.kits.wholesale)} wholesale` : undefined}
+            />
             <StatTile label="NEW CUSTOMERS" value={num(r.kpis.newCustomers.value)} change={r.kpis.newCustomers.changePct} vs={r.period.prevLabel} />
           </div>
         </section>
@@ -75,7 +93,7 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <Journey r={r} />
         </Section>
 
-        <Section id="demand" title="Demand" sub={`Revenue excludes refunded orders. The same days of ${r.period.prevMonthLabel} sit faded behind each week.`}>
+        <Section id="demand" title="Demand" sub={`Revenue includes wholesale orders and excludes refunded ones. The same days of ${r.period.prevMonthLabel} sit faded behind each week.`}>
           <Demand r={r} />
         </Section>
 
@@ -187,7 +205,11 @@ function Journey({ r }: { r: MonthlyReport }) {
             <p className="text-[26px] font-bold tracking-[-0.02em]">{num(st.n)}</p>
             <p className="-mt-1.5 text-[12.5px] leading-snug text-pw-ink-2">
               {i === 0 ? (
-                <>kits in {num(r.kpis.orders.value)} orders</>
+                r.kpis.orders.wholesale ? (
+                  <>kits in {num(r.kpis.orders.value - r.kpis.orders.wholesale)} orders, not counting wholesale</>
+                ) : (
+                  <>kits in {num(r.kpis.orders.value)} orders</>
+                )
               ) : (
                 <>
                   <strong className="text-pw-slate">{st.ratePct ?? 0}%</strong> {STEP_VERB[st.key]}

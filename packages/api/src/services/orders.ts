@@ -27,6 +27,7 @@ export async function listOrders(ctx: StaffContext, input: unknown) {
           sql`${s.orders.number}::text = ${q.q.replace(/^PW-?/i, "")}`,
           ilike(s.customers.email, likePattern(q.q)),
           ilike(sql`${s.customers.firstName} || ' ' || ${s.customers.lastName}`, likePattern(q.q)),
+          ilike(s.wholesaleAccounts.name, likePattern(q.q)),
           kitMatch(sql`${s.kits.code} ilike ${likePattern(q.q)}`),
         )
       : undefined,
@@ -48,9 +49,12 @@ export async function listOrders(ctx: StaffContext, input: unknown) {
           firstName: s.customers.firstName,
           lastName: s.customers.lastName,
         },
+        /** Set on wholesale orders entered by staff, which have no customer. */
+        wholesaleAccount: { id: s.wholesaleAccounts.id, name: s.wholesaleAccounts.name },
       })
       .from(s.orders)
-      .innerJoin(s.customers, eq(s.orders.customerId, s.customers.id))
+      .leftJoin(s.customers, eq(s.orders.customerId, s.customers.id))
+      .leftJoin(s.wholesaleAccounts, eq(s.orders.wholesaleAccountId, s.wholesaleAccounts.id))
       .where(where)
       .orderBy(desc(s.orders.placedAt))
       .limit(q.pageSize)
@@ -58,7 +62,8 @@ export async function listOrders(ctx: StaffContext, input: unknown) {
     db
       .select({ total: count() })
       .from(s.orders)
-      .innerJoin(s.customers, eq(s.orders.customerId, s.customers.id))
+      .leftJoin(s.customers, eq(s.orders.customerId, s.customers.id))
+      .leftJoin(s.wholesaleAccounts, eq(s.orders.wholesaleAccountId, s.wholesaleAccounts.id))
       .where(where),
   ]);
 

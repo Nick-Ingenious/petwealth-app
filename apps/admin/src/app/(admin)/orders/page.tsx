@@ -57,20 +57,31 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
               </tr>
             </THead>
             <TBody>
-              {page.items.map((o) => (
-                <RowLink key={o.id} href={`/orders/${o.id}`}>
+              {page.items.map((o) => {
+                const href = o.wholesaleAccount ? `/wholesale/${o.id}` : `/orders/${o.id}`;
+                return (
+                <RowLink key={o.id} href={href}>
                   <TD>
-                    <Link href={`/orders/${o.id}`} className="whitespace-nowrap font-semibold text-ink">
+                    <Link href={href as never} className="whitespace-nowrap font-semibold text-ink">
                       {orderRef(o.number)}
                     </Link>
                     <p className="text-xs text-ink-subtle">
-                      Shopify {o.shopifyOrderName ?? "–"}
+                      {o.wholesaleAccount ? "Entered by staff" : `Shopify ${o.shopifyOrderName ?? "–"}`}
                       {o.source === "wholesale" ? <Badge tone="brand" className="ml-2">Wholesale</Badge> : null}
                     </p>
                   </TD>
                   <TD>
-                    <p className="text-ink">{fullName(o.customer)}</p>
-                    <p className="text-xs text-ink-subtle">{o.customer.email}</p>
+                    {o.customer ? (
+                      <>
+                        <p className="text-ink">{fullName(o.customer)}</p>
+                        <p className="text-xs text-ink-subtle">{o.customer.email}</p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-ink">{o.wholesaleAccount?.name ?? "–"}</p>
+                        <p className="text-xs text-ink-subtle">Wholesale account</p>
+                      </>
+                    )}
                   </TD>
                   <TD className="min-w-40 text-ink-muted">{o.products.join(", ")}</TD>
                   <TD>
@@ -91,7 +102,8 @@ export default async function OrdersPage({ searchParams }: PageProps<"/orders">)
                   </TD>
                   <TD className="w-8 text-ink-subtle"><ChevronRight className="size-4" /></TD>
                 </RowLink>
-              ))}
+                );
+              })}
             </TBody>
           </Table>
         )}

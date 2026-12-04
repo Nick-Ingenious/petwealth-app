@@ -22,6 +22,7 @@ const LABELS: Record<string, string> = {
   "order.note": "Note added",
   "order.tracking_added": "Outbound tracking added",
   "order.tracking_updated": "Outbound tracking changed",
+  "order.wholesale_recorded": "Wholesale order recorded",
   "kit.created": "Kit ordered",
   "kit.reset": "Kit ID removed, waiting for its tube again",
   "kit.deleted": "Kit deleted",

@@ -24,7 +24,7 @@ export const PERMISSIONS = {
   "lab_results.release": { module: "Lab Results", label: "Release results to customers", kind: "action" },
   "reruns.manage": { module: "Rerun Queue", label: "Manage rerun queue", kind: "action" },
   "tracking.manage": { module: "Kit Tracking", label: "Associate tracking numbers", kind: "action" },
-  "wholesale.manage": { module: "Wholesale", label: "Manage wholesale accounts", kind: "action" },
+  "wholesale.manage": { module: "Wholesale", label: "View and record wholesale orders", kind: "action" },
   "staff.view": { module: "User Management", label: "View staff users", kind: "page" },
   "staff.manage": { module: "User Management", label: "Invite / disable staff", kind: "action" },
   "permissions.manage": { module: "Permissions", label: "Edit role permissions", kind: "action" },
