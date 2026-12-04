@@ -70,9 +70,12 @@ Petwealth kits are available at petwealth.com. Sign in with the same account you
 
 Health data about people is not collected. Pet test results are stored for the service only.
 
-## Screenshots (6.9" iPhone, 1320 x 2868)
+## Screenshots
 
-In `screenshots/ios-6.9/`, upload in this order:
+Required slot: **iPhone with Dynamic Island (medium display)**, 1206 x 2622, from
+`screenshots/ios-6.3/`. The optional large-display slot takes the 1320 x 2868 set in
+`screenshots/ios-6.9/`. Both sets are RGB with no alpha channel (App Store Connect rejects
+transparency). Upload in this order:
 
 1. `01-home.png`: home with your pets and kits
 2. `02-confirm-kit.png`: scan a kit, confirm it
@@ -82,3 +85,11 @@ In `screenshots/ios-6.9/`, upload in this order:
 
 Taken on the iPhone 18 Pro Max simulator with local demo data (status bar set to 9:41). Retake
 any screen that changes before submission.
+
+## Header and search results (optional)
+
+`header/header-5244x2950.png` (16:9, PNG, no alpha): Stone background, the logo, "Love, backed by
+science." and the three dog kits (real packshots). Upload it under Header and Search Results >
+Header, then turn on "Use header asset in search results" so it covers both. Everything sits in
+the central area that survives the 21:9 header and 3:2 search crops; check with Preview before
+saving. Source: `header/header.html` (render steps in its first comment).

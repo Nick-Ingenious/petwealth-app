@@ -1,0 +1,29 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- App Store header (5244 x 2950). Render: Chrome --headless=new --allow-file-access-from-files --force-device-scale-factor=1 --window-size=5244,2950 --screenshot=out.png file://.../header.html, then remove the alpha channel. -->
+<style>
+@font-face { font-family: Creolia; src: url(../../assets/fonts/Creolia.otf); }
+@font-face { font-family: Jakarta; src: url(../../../portal/assets/fonts/PlusJakartaSans-400.woff); font-weight: 400; }
+@font-face { font-family: Jakarta; src: url(../../../portal/assets/fonts/PlusJakartaSans-600.woff); font-weight: 600; }
+html, body { margin: 0; width: 5244px; height: 2950px; background: #F8F2EA; overflow: hidden; }
+/* Everything sits inside the area that survives both the 21:9 header crop and the 3:2 search crop. */
+.stage { position: absolute; left: 410px; top: 352px; width: 4425px; height: 2247px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.logo { width: 760px; display: block; }
+h1 { font-family: Creolia; font-weight: 400; font-size: 250px; letter-spacing: -0.03em; line-height: 1;
+  color: #19242B; margin: 110px 0 0; }
+p { font-family: Jakarta; font-weight: 400; font-size: 88px; letter-spacing: -0.01em; color: #4A5560; margin: 70px 0 0; }
+.kits { display: flex; align-items: flex-end; margin-top: 120px; }
+.kits img { display: block; }
+.kits img + img { margin-left: -150px; }
+</style></head>
+<body><div class="stage">
+  <img class="logo" src="../../assets/brand/logo-dark.svg" alt="">
+  <h1>Love, backed by science.</h1>
+  <p>At-home fecal, oral and respiratory testing for dogs and cats.</p>
+  <div class="kits">
+    <img src="../../assets/kits/dog-fecal.webp" width="1200" height="653" alt="">
+    <img src="../../assets/kits/dog-oral.webp" width="801" height="655" alt="">
+    <img src="../../assets/kits/dog-respiratory.webp" width="1200" height="655" alt="">
+  </div>
+</div></body></html>
