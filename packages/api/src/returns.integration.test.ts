@@ -142,6 +142,14 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
     });
   });
 
+  it("saves the address sent with the registration when none is on file", async () => {
+    const { customer, cat } = await makeCustomer({ withAddress: false });
+    const address = { line1: "1 Main St", city: "Austin", region: "tx", postalCode: "78701" };
+    await registerKitsAsStaff(staff, customer.id, { kits: [{ kitCode: await code("cat", "oral"), petId: cat.id }], address }, { carrier: new TestCarrier() });
+    const saved = await getDb().query.addresses.findMany({ where: eq(s.addresses.customerId, customer.id) });
+    expect(saved).toEqual([expect.objectContaining({ line1: "1 Main St", region: "TX", isDefault: true })]);
+  });
+
   it("keeps the registration when FedEx fails, and retries cleanly", async () => {
     const { customer, cat } = await makeCustomer();
     const kitCode = await code("cat", "respiratory");
