@@ -5,6 +5,7 @@
  * go ships back in ONE mailer with ONE FedEx code (QR or label) and one RMA.
  */
 import { z } from "zod";
+import { addressSchema } from "./customer";
 import { kitCodeSchema } from "./validators";
 
 /** Mailer capacity, from the customer app: "Up to 10 tubes." */
@@ -24,5 +25,7 @@ export const kitRegistrationSchema = z.object({
     .min(1, "Scan at least one kit")
     .max(MAX_KITS_PER_MAILER, `A mailer holds up to ${MAX_KITS_PER_MAILER} tubes. Register the rest separately`)
     .refine((kits) => new Set(kits.map((k) => k.kitCode)).size === kits.length, "The same kit was scanned twice"),
+  /** Saved as the default address when the customer has none yet, so registering isn't a dead end. */
+  address: addressSchema.optional(),
 });
 export type KitRegistration = z.infer<typeof kitRegistrationSchema>;
