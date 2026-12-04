@@ -71,7 +71,7 @@ export async function registerKitsForCustomer(
   actor: AuditActor,
   opts: ReturnOptions = {},
 ): Promise<RegistrationResult> {
-  const { kits: requested } = kitRegistrationSchema.parse(input);
+  const { kits: requested, address: newAddress } = kitRegistrationSchema.parse(input);
 
   const created = await getDb().transaction(async (tx) => {
     const customer = await tx.query.customers.findFirst({
@@ -79,7 +79,12 @@ export async function registerKitsForCustomer(
       with: { addresses: { orderBy: [desc(s.addresses.isDefault), desc(s.addresses.createdAt)] } },
     });
     if (!customer) throw notFound("Customer");
-    if (!customer.addresses.length) throw invalid("Add a shipping address before registering kits. FedEx needs it for the return label.");
+    if (!customer.addresses.length) {
+      if (!newAddress) throw invalid("Add a shipping address before registering kits. FedEx needs it for the return label.");
+      const [saved] = await tx.insert(s.addresses).values({ customerId, ...newAddress, isDefault: true }).returning();
+      customer.addresses.push(saved!);
+      await recordEvent(tx, { entityType: "customer", entityId: customerId, type: "customer.profile_updated", ...actor, payload: { addressChanged: true, via: "registration" } });
+    }
 
     const petIds = [...new Set(requested.map((r) => r.petId))];
     const pets = await tx.select().from(s.pets).where(and(inArray(s.pets.id, petIds), eq(s.pets.customerId, customerId)));

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, TextInput, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Lightbulb, Plus, ScanLine, Trash2 } from "lucide-react-native";
 import { MAX_KITS_PER_MAILER, PANEL_LABEL, SPECIES_LABEL, kitCodeFromQr, normalizeKitCode, type Panel, type Species } from "@petwealth/domain";
 import { Button, ErrorBanner, Header, KitImage, LoadError, Loading, PetAvatar, Screen, T } from "@/components/ui";
 import { Scanner } from "@/components/kit/scanner";
-import { errorMessage, keys, useApi, type Home, type KitCheck } from "@/lib/api";
+import { AddressFields, emptyAddress, type AddressValues } from "@/components/forms/fields";
+import { formErrors } from "@/components/forms/errors";
+import { errorMessage, keys, useApi, type Home, type KitCheck, type Profile } from "@/lib/api";
 import { colors, fonts } from "@/lib/theme";
 
 interface Row {
@@ -34,6 +36,8 @@ export default function RegisterScreen() {
   const params = useLocalSearchParams<{ kit?: string | string[]; kits?: string | string[]; code?: string | string[]; pet?: string | string[] }>();
   const api = useApi();
   const home = useQuery({ queryKey: keys.home, queryFn: () => api.get<Home>("home") });
+  // No address on file means no FedEx label: the form asks for one instead of failing at the end.
+  const profile = useQuery({ queryKey: keys.profile, queryFn: () => api.get<Profile>("profile") });
   const newPetId = (Array.isArray(params.pet) ? params.pet.at(-1) : params.pet) ?? null;
 
   // Coming back from Add Pet: make sure the new pet is in the list.
@@ -42,11 +46,13 @@ export default function RegisterScreen() {
     if (newPetId) refetchHome();
   }, [newPetId, refetchHome]);
 
-  if (home.isPending) return <Loading />;
+  if (home.isPending || profile.isPending) return <Loading />;
   if (home.isError) return <LoadError message={errorMessage(home.error)} onRetry={() => home.refetch()} />;
+  if (profile.isError) return <LoadError message={errorMessage(profile.error)} onRetry={() => profile.refetch()} />;
 
   return (
-    <Screen header={<Header />}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+      <Screen header={<Header />}>
       <T size={17} color={colors.zinc500} style={{ marginTop: 8 }}>
         Step 2 of 2
       </T>
@@ -59,17 +65,20 @@ export default function RegisterScreen() {
       <T size={19} color={colors.zinc500} style={{ marginTop: 16, marginBottom: 32 }}>
         Each tube you scan shows up here. Tell us which pet each kit is for; no tracking number needed, your shipping label is made for you.
       </T>
-      <RegisterForm pets={home.data.pets} initialCodes={codesFrom(params)} newPetId={newPetId} />
-    </Screen>
+      <RegisterForm pets={home.data.pets} initialCodes={codesFrom(params)} newPetId={newPetId} needsAddress={profile.data.addresses.length === 0} />
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
-function RegisterForm({ pets, initialCodes, newPetId }: { pets: Home["pets"]; initialCodes: string[]; newPetId: string | null }) {
+function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Home["pets"]; initialCodes: string[]; newPetId: string | null; needsAddress: boolean }) {
   const api = useApi();
   const qc = useQueryClient();
   const [rows, setRows] = useState<Row[]>(initialCodes.length ? initialCodes.map((code) => ({ ...emptyRow(), code })) : [emptyRow()]);
   const [scanFor, setScanFor] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<unknown>(null);
+  const [address, setAddress] = useState<AddressValues>(emptyAddress);
+  const errs = formErrors(error, "Check your address: use a 2-letter state and a 5-digit ZIP.");
   const [pending, setPending] = useState(false);
   // The pets list changes after Add Pet; checks read the latest one.
   const petsRef = useRef(pets);
@@ -130,11 +139,14 @@ function RegisterForm({ pets, initialCodes, newPetId }: { pets: Home["pets"]; in
     setError(null);
     setPending(true);
     try {
-      const res = await api.post<{ firstCode: string; codes: string[] }>("kits/register", { kits: ready.map((r) => ({ kitCode: r.code, petId: r.petId })) });
-      await qc.invalidateQueries({ queryKey: keys.home });
+      const res = await api.post<{ firstCode: string; codes: string[] }>("kits/register", {
+        kits: ready.map((r) => ({ kitCode: r.code, petId: r.petId })),
+        ...(needsAddress ? { address } : {}),
+      });
+      await Promise.all([qc.invalidateQueries({ queryKey: keys.home }), qc.invalidateQueries({ queryKey: keys.profile })]);
       router.replace({ pathname: "/kits/[code]", params: { code: res.firstCode, registered: "1" } });
     } catch (e) {
-      setError(errorMessage(e));
+      setError(e);
     } finally {
       setPending(false);
     }
@@ -290,7 +302,19 @@ function RegisterForm({ pets, initialCodes, newPetId }: { pets: Home["pets"]; in
         </T>
       </View>
 
-      <ErrorBanner message={error} />
+      {needsAddress ? (
+        <View style={{ gap: 12, borderRadius: 24, backgroundColor: colors.paper, padding: 20 }}>
+          <T accessibilityRole="header" weight="semibold" size={23}>
+            Your shipping address
+          </T>
+          <T size={16} color={colors.zinc500}>
+            FedEx needs it for your return label. We&apos;ll save it to your account.
+          </T>
+          <AddressFields value={address} onChange={setAddress} error={errs.address} labels={{ line1: "Street address", state: "State" }} />
+        </View>
+      ) : null}
+
+      <ErrorBanner message={error && !errs.address ? errorMessage(error) : null} />
       <Button
         title={pending ? "Registering…" : `Register ${ready.length || ""} kit${ready.length === 1 ? "" : "s"}`.replace("  ", " ")}
         disabled={pending || !ready.length || blocked}
