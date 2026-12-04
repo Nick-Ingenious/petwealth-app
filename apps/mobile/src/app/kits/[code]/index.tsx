@@ -76,7 +76,8 @@ export default function KitScreen() {
   const state = (s: JourneyStep): StepState => (kit.journey.done.includes(s) ? "done" : kit.journey.step === s ? "current" : "todo");
   const shipState = state("ship");
   const waitingToShip = kit.journey.step === "ship";
-  const resultsState: StepState = kit.journey.done.includes("results") ? "done" : kit.journey.step === "results" ? "current" : "todo";
+  // "Sample mailed" is checked once the kit has shipped; the step's text says we're awaiting results.
+  const resultsState: StepState = kit.journey.done.includes("results") || kit.journey.step === "results" ? "done" : "todo";
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas, paddingTop: insets.top }}>

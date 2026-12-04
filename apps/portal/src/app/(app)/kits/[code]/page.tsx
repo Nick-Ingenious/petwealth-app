@@ -246,7 +246,8 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                 </>
               )}
 
-              <Step title="Sample mailed" state={kit.journey.done.includes("results") ? "done" : kit.journey.step === "results" ? "current" : "todo"}>
+              {/* Checked once the kit has shipped; the text says we're awaiting results. */}
+              <Step title="Sample mailed" state={kit.journey.done.includes("results") || kit.journey.step === "results" ? "done" : "todo"}>
                 <h3 className="text-2xl font-semibold">{kit.status === "completed" ? `${petName}'s results are ready` : `Awaiting ${petName}'s test results`}</h3>
                 <p className="mt-1 text-lg text-zinc-600">
                   {kit.status === "completed"
