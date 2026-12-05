@@ -48,7 +48,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
           label="Revenue · Today"
           value={formatCents(d.kpis.todayRevenueCents.value)}
           change={d.kpis.todayRevenueCents.changePct}
-          hint={`${plural(d.kpis.todayRevenueCents.orders, "order")} so far${d.kpis.todayRevenueCents.wholesaleCents ? `, ${formatCents(d.kpis.todayRevenueCents.wholesaleCents)} wholesale` : ""} · yesterday by now ${formatCents(d.kpis.todayRevenueCents.yesterdaySoFar)}`}
+          hint={`${plural(d.kpis.todayRevenueCents.orders, "order")} so far${d.kpis.todayRevenueCents.wholesaleCents ? `, ${formatCents(d.kpis.todayRevenueCents.wholesaleCents)} wholesale` : ""} · yesterday by now ${formatCents(d.kpis.todayRevenueCents.yesterdaySoFar)}${d.kpis.todayRevenueCents.yesterdayWholesaleCents ? `, plus ${formatCents(d.kpis.todayRevenueCents.yesterdayWholesaleCents)} wholesale` : ""}`}
         />
         <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total${wholesaleOrders} · change ${vs}`} />
         <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint={`${revenueHint} · change ${vs}`} />
