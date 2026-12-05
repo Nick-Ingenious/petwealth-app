@@ -9,7 +9,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
   {
     title: "Entry points",
     items: [
-      ["Home", "/", "Membership and referral cards under Recommendations"],
+      ["Home", "/", "Membership strip above your tests, membership and refer slides in the hero, cards under Recommendations"],
       ["Account menu", "/account", "My Membership and Refer a Friend rows"],
     ],
   },

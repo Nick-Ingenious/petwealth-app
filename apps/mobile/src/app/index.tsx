@@ -13,7 +13,7 @@ import { keys, useApi, type Home, type HomeKit } from "@/lib/api";
 import { useOpenPendingKit } from "@/lib/pending-kit";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors, fonts, shadow } from "@/lib/theme";
-import { PlanCard, ReferCard } from "@/components/revenue/ui";
+import { MembershipSlide, MembershipStrip, PlanCard, ReferCard, ReferSlide } from "@/components/revenue/ui";
 import { REVENUE_MOCKUPS } from "@/lib/mockups";
 
 type Tab = "all" | "registered" | "processing" | "completed";
@@ -221,7 +221,12 @@ export default function Dashboard() {
   }, [rows]);
   const q = query.trim().toLowerCase();
   const visible = rows.filter((r) => (tab === "all" || r.group === tab) && (!q || (r.petName ?? "").toLowerCase().includes(q)));
-  const light = slide !== 0;
+  // Which hero slides have a light background (dark logo, dots and status bar). Mockups add membership and refer slides after the tests one.
+  const lightSlides = REVENUE_MOCKUPS ? [false, true, false, true, true] : [false, true, true];
+  const light = lightSlides[slide] ?? true;
+  // The pet to name on the membership slide: the only pet on the account, else none.
+  const petNames = [...new Set(rows.map((r) => r.petName).filter((n): n is string => Boolean(n)))];
+  const onlyPet = petNames.length === 1 ? petNames[0] : null;
   const fg = light ? colors.ink : "#FFFFFF";
 
   return (
@@ -244,6 +249,8 @@ export default function Dashboard() {
           contentContainerStyle={{ paddingTop: 0 }}
         >
           <TestsSlide width={width} top={insets.top} greeting={greetingFor(home.data?.profile.firstName ?? null)} counts={counts} />
+          {REVENUE_MOCKUPS ? <MembershipSlide width={width} petName={onlyPet} /> : null}
+          {REVENUE_MOCKUPS ? <ReferSlide width={width} /> : null}
           <PawpSlide width={width} />
           <ExploreSlide width={width} />
         </ScrollView>
@@ -264,7 +271,7 @@ export default function Dashboard() {
           </View>
         </View>
         <View style={{ position: "absolute", left: 0, right: 0, bottom: 54, flexDirection: "row", justifyContent: "center", gap: 8 }}>
-          {[0, 1, 2].map((i) => (
+          {lightSlides.map((_, i) => (
             <Pressable
               key={i}
               accessibilityRole="button"
@@ -282,6 +289,7 @@ export default function Dashboard() {
 
       {/* Sheet */}
       <View style={{ marginTop: -25, borderTopLeftRadius: 18, borderTopRightRadius: 18, backgroundColor: colors.canvas, paddingHorizontal: 14, paddingTop: 12, gap: 14 }}>
+        {REVENUE_MOCKUPS ? <MembershipStrip /> : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }} style={{ borderRadius: 999, backgroundColor: colors.tabTrack }}>
           <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, padding: 4, flexGrow: 1 }}>
             {TABS.map((t) => {

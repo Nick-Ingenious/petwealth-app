@@ -11,7 +11,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
   {
     title: "Entry points",
     items: [
-      ["Home", "/", "Two new cards under Recommendations (sidebar on desktop), plus menu rows"],
+      ["Home", "/", "Membership strip above your tests, membership and refer slides in the hero (phones), cards under Recommendations, menu rows"],
       ["Results (released)", "/", "Open any completed test: membership and referral cards under Next recommended test"],
     ],
   },

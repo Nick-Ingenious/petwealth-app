@@ -147,7 +147,7 @@ export function PlanCard({ variant = "home", panel }: { variant?: "home" | "resu
           ? "See how this result changes over time. Members get regular health checks, a timeline of every result and clear next steps."
           : "Regular at-home health checks, a timeline of every result and clear next steps, in one membership."}
       </T>
-      <View style={{ marginTop: 16 }}>
+      <View style={{ marginTop: 16, alignSelf: "stretch", paddingHorizontal: 40 }}>
         <Pill label="Explore membership" onPress={() => router.push((panel ? `/plans?test=${panel}` : "/plans") as Href)} />
       </View>
     </View>
@@ -185,5 +185,80 @@ export function MemberBenefits({ compact, light }: { compact?: boolean; light?: 
         );
       })}
     </View>
+  );
+}
+
+/** "Tuffy's health." for one pet, "your pet's health." otherwise. */
+function healthOf(petName?: string | null) {
+  return petName ? `${petName}’s health.` : "your pet’s health.";
+}
+
+/** Home carousel slide, right after the tests slide. Light background, like the Explore slide. */
+export function MembershipSlide({ width, petName }: { width: number; petName?: string | null }) {
+  return (
+    <View style={{ width, height: "100%", alignItems: "center", justifyContent: "center", backgroundColor: colors.stone, paddingHorizontal: 24, paddingTop: 56, paddingBottom: 80 }}>
+      <Image source={require("../../../assets/home/explore-box.png")} style={{ height: 144, width: "100%" }} contentFit="contain" />
+      <View style={{ marginTop: 12 }}>
+        <Eyebrow>{MEMBERSHIP.name}</Eyebrow>
+      </View>
+      <Display size={28} style={{ marginTop: 8, textAlign: "center" }}>
+        {"Stay ahead of "}
+        <Display size={28} color={colors.teal} style={{ fontStyle: "italic" }}>
+          {healthOf(petName)}
+        </Display>
+      </Display>
+      <T size={14} color="#4B5563" style={{ marginTop: 8, maxWidth: 330, textAlign: "center", lineHeight: 21 }}>
+        Regular at-home health checks, a timeline of every result and clear next steps, in one membership.
+      </T>
+      <View style={{ marginTop: 16, alignSelf: "stretch", paddingHorizontal: 40 }}>
+        <Pill label="Explore membership" onPress={() => router.push("/plans" as Href)} />
+      </View>
+    </View>
+  );
+}
+
+/** Home carousel slide: the referral offer on the dark brand gradient. */
+export function ReferSlide({ width }: { width: number }) {
+  return (
+    <LinearGradient colors={darkGradient} style={{ width, height: "100%", alignItems: "center", justifyContent: "center", paddingHorizontal: 24, paddingTop: 56, paddingBottom: 80 }}>
+      <Eyebrow light>Refer a friend</Eyebrow>
+      <Display size={40} color="#FFFFFF" style={{ marginTop: 12, textAlign: "center", lineHeight: 44 }}>
+        {"Give 20%.\n"}
+        <Display size={40} color={colors.lilac} style={{ fontStyle: "italic", lineHeight: 44 }}>
+          Get 20%.
+        </Display>
+      </Display>
+      <T size={14} color="rgba(255,255,255,0.8)" style={{ marginTop: 12, maxWidth: 320, textAlign: "center", lineHeight: 21 }}>
+        {"Know a pet parent who'd want answers too? Your friend gets 20% off their first order. You get 20% off your next one."}
+      </T>
+      <View style={{ marginTop: 20, alignSelf: "stretch", paddingHorizontal: 40 }}>
+        <Pill label="Invite friends" bg="#FFFFFF" fg={colors.ink} onPress={() => router.push("/refer" as Href)} />
+      </View>
+    </LinearGradient>
+  );
+}
+
+/** Slim membership prompt at the top of the tests list, so the offer is visible without swiping. */
+export function MembershipStrip() {
+  return (
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`${MEMBERSHIP.name}: make prevention a routine`}
+      onPress={() => router.push("/plans" as Href)}
+      style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, backgroundColor: colors.stone, paddingVertical: 12, paddingLeft: 16, paddingRight: 12 }}
+    >
+      <Image source={require("../../../assets/home/explore-box.png")} style={{ height: 40, width: 60 }} contentFit="contain" />
+      <View style={{ flex: 1 }}>
+        <T weight="bold" size={11} color="#6F6A64" style={{ letterSpacing: 1.1, textTransform: "uppercase" }}>
+          {MEMBERSHIP.name}
+        </T>
+        <T weight="semibold" size={14.5} numberOfLines={1}>
+          Make prevention a routine
+        </T>
+      </View>
+      <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: colors.ink, alignItems: "center", justifyContent: "center" }}>
+        <ArrowRight size={16} color="#FFFFFF" />
+      </View>
+    </Pressable>
   );
 }

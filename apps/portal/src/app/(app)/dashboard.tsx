@@ -6,7 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { useClerk } from "@clerk/nextjs";
 import { ArrowRight, ArrowUpRight, ChevronRight, Menu, PencilLine, Search, X } from "lucide-react";
 import { cn } from "@petwealth/ui";
-import { PlanCard, ReferCard } from "@/components/revenue/entry-cards";
+import { MembershipSlide, MembershipStrip, PlanCard, ReferCard, ReferSlide } from "@/components/revenue/entry-cards";
 
 export type TestTab = "all" | "registered" | "processing" | "completed";
 
@@ -242,7 +242,12 @@ export function Dashboard({
 
   const q = query.trim().toLowerCase();
   const visible = rows.filter((r) => (tab === "all" || r.group === tab) && (!q || (r.petName ?? "").toLowerCase().includes(q)));
-  const light = slide !== 0;
+  // Which carousel slides have a light background (dark logo and dots). Mockups add membership and refer slides after the tests one.
+  const lightSlides = mockups ? [false, true, false, true, true] : [false, true, true];
+  const light = lightSlides[slide] ?? true;
+  // The pet to name in the membership prompts: the only pet on the account, else none.
+  const petNames = [...new Set(rows.map((r) => r.petName).filter((n): n is string => Boolean(n)))];
+  const onlyPet = petNames.length === 1 ? petNames[0] : null;
 
   return (
     <div className="min-h-dvh bg-[#FBF8F4]">
@@ -276,12 +281,18 @@ export function Dashboard({
           >
             <TestsSlide greeting={greeting} counts={counts} />
             <div className="contents lg:hidden">
+              {mockups ? (
+                <>
+                  <MembershipSlide petName={onlyPet} />
+                  <ReferSlide />
+                </>
+              ) : null}
               <PawpSlide />
               <ExploreSlide />
             </div>
           </div>
           <div className="absolute inset-x-0 bottom-[54px] flex justify-center gap-2 lg:hidden">
-            {[0, 1, 2].map((i) => (
+            {lightSlides.map((_, i) => (
               <button
                 key={i}
                 type="button"
@@ -296,6 +307,7 @@ export function Dashboard({
         {/* Sheet */}
         <div className="lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
           <main className="relative -mt-[25px] space-y-3.5 rounded-t-[18px] bg-[#FBF8F4] px-3.5 pb-12 pt-3 lg:mt-0 lg:px-0 lg:pt-0">
+            {mockups ? <MembershipStrip petName={onlyPet} /> : null}
             <div role="tablist" aria-label="Tests" className="flex h-12 gap-1 overflow-x-auto rounded-full bg-[#EFE9E1] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {TABS.map((t) => {
                 const active = tab === t.key;
