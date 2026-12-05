@@ -34,6 +34,7 @@ import {
 import { AskAVet, CareTab, EmergencySigns, InfoCard, KitJourney, KitLinks, NextTestCard, PathogenCard, fmt, openVet } from "@/components/report/sections";
 import { PlanCard, ReferCard } from "@/components/revenue/ui";
 import { REVENUE_MOCKUPS } from "@/lib/mockups";
+import { statusBar } from "@/lib/status-bar";
 
 const HEADER_TINT = {
   oral: "rgba(168,85,247,0.3)",
@@ -96,7 +97,7 @@ function Report({ report, refreshing, onRefresh }: { report: LabReport; refreshi
   return (
     <View style={{ flex: 1, backgroundColor: colors.canvas }}>
       {/* Light clock and battery over the dark report header. */}
-      <Stack.Screen options={{ statusBarStyle: "light" }} />
+      <Stack.Screen options={statusBar("light")} />
       <ScrollView
         contentContainerStyle={{ paddingBottom: insets.bottom + 48 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor="#FFFFFF" />}

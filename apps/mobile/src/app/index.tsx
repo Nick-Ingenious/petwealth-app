@@ -15,6 +15,7 @@ import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors, fonts, shadow } from "@/lib/theme";
 import { MembershipSlide, MembershipStrip, PlanCard, ReferCard, ReferSlide } from "@/components/revenue/ui";
 import { REVENUE_MOCKUPS } from "@/lib/mockups";
+import { statusBar } from "@/lib/status-bar";
 
 type Tab = "all" | "registered" | "processing" | "completed";
 
@@ -237,7 +238,7 @@ export default function Dashboard() {
       refreshControl={<RefreshControl refreshing={pull.refreshing} onRefresh={pull.onRefresh} tintColor={colors.ink} />}
     >
       {/* Light clock and battery over the dark hero slide. */}
-      <Stack.Screen options={{ statusBarStyle: light ? "dark" : "light" }} />
+      <Stack.Screen options={statusBar(light ? "dark" : "light")} />
       {/* Hero carousel */}
       <View style={{ height: 555 + insets.top, backgroundColor: colors.ink }}>
         <ScrollView
