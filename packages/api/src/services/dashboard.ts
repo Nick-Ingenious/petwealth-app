@@ -154,13 +154,20 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
         wholesaleCents: Number(cur?.wholesaleRevenue ?? 0),
         changePct: pctChange(cur?.revenue ?? 0, prev?.revenue ?? 0),
       },
-      /** Today so far (US Eastern), whatever the range; compared with yesterday up to the same time. */
+      /**
+       * Today so far (US Eastern), whatever the range. `value` includes wholesale.
+       * The comparison with yesterday up to the same time leaves wholesale out on
+       * both sides: a wholesale order has a date but no time, so it always falls
+       * inside "yesterday by now" and one large order would swamp the change.
+       */
       todayRevenueCents: {
         value: todayRow?.revenue ?? 0,
         wholesaleCents: Number(todayRow?.wholesaleRevenue ?? 0),
         orders: todayRow?.n ?? 0,
-        yesterdaySoFar: yesterdayRow?.revenue ?? 0,
-        changePct: pctChange(todayRow?.revenue ?? 0, yesterdayRow?.revenue ?? 0),
+        /** Consumer (non-wholesale) revenue yesterday up to this time of day. */
+        yesterdaySoFar: Number(yesterdayRow?.consumerRevenue ?? 0),
+        yesterdayWholesaleCents: Number(yesterdayRow?.wholesaleRevenue ?? 0),
+        changePct: pctChange(Number(todayRow?.consumerRevenue ?? 0), Number(yesterdayRow?.consumerRevenue ?? 0)),
       },
       /** Average order value of consumer (non-wholesale) orders: their revenue / paid orders, in cents. */
       aovCents: { value: aov(cur), paidOrders: Number(cur?.paid ?? 0), changePct: aov(prev) ? pctChange(aov(cur), aov(prev)) : null },

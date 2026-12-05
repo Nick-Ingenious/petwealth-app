@@ -168,6 +168,29 @@ describe.skipIf(!run)("wholesale orders (db)", () => {
     expect(second.account.name).toBe(company);
   });
 
+  it("leaves wholesale out of today's comparison with yesterday", async () => {
+    const yesterday = new Date(Date.now() - 864e5).toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+    const before = (await getDashboard(superAdmin, {})).kpis.todayRevenueCents;
+    const made = [];
+    for (const orderDate of [today, yesterday]) {
+      made.push(
+        await createWholesaleOrder(superAdmin, {
+          newAccountName: company,
+          orderDate,
+          total: 5000,
+          items: [{ species: "dog", panel: "fecal", quantity: 100 }],
+        }),
+      );
+    }
+    const after = (await getDashboard(superAdmin, {})).kpis.todayRevenueCents;
+    // Today's total includes it; yesterday by now and the change don't move.
+    expect(after.value - before.value).toBe(500000);
+    expect(after.yesterdayWholesaleCents - before.yesterdayWholesaleCents).toBe(500000);
+    expect(after.yesterdaySoFar).toBe(before.yesterdaySoFar);
+    expect(after.changePct).toBe(before.changePct);
+    await Promise.all(made.map((o) => deleteWholesaleOrder(superAdmin, o.id)));
+  });
+
   it("removes a deleted order from revenue", async () => {
     const before = await getDashboard(superAdmin, { range: "this_month" });
     const extra = await createWholesaleOrder(superAdmin, {
