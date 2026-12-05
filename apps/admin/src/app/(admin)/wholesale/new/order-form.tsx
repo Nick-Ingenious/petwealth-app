@@ -1,10 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { startTransition, useActionState, useState } from "react";
-import { PANEL_LABEL, PANELS, SPECIES, SPECIES_LABEL, formatCents } from "@petwealth/domain";
+import {
+  PANEL_LABEL,
+  PANELS,
+  SPECIES,
+  SPECIES_LABEL,
+  formatCents,
+  type Panel,
+  type Species,
+} from "@petwealth/domain";
 import { Button, Field, Input, Select } from "@petwealth/ui";
 import type { ActionResult } from "@/lib/action";
-import { createWholesaleOrderAction } from "../actions";
+import { createWholesaleOrderAction, updateWholesaleOrderAction } from "../actions";
 import { NEW_ACCOUNT, qtyField } from "../shared";
 
 const toNumber = (v: string) => {
@@ -12,17 +21,43 @@ const toNumber = (v: string) => {
   return Number.isFinite(n) && n > 0 ? n : 0;
 };
 
-export function WholesaleOrderForm({ accounts, today }: { accounts: { id: string; name: string }[]; today: string }) {
-  const [state, action, pending] = useActionState<ActionResult | null, FormData>(createWholesaleOrderAction, null);
-  const [account, setAccount] = useState(accounts.length ? "" : NEW_ACCOUNT);
-  const [qty, setQty] = useState<Record<string, string>>({});
-  const [total, setTotal] = useState("");
+/** A recorded order, to edit it. */
+export interface WholesaleOrderValues {
+  id: string;
+  accountId: string;
+  orderDate: string;
+  totalCents: number;
+  kits: { species: Species; panel: Panel; quantity: number }[];
+  note: string | null;
+}
+
+export function WholesaleOrderForm({
+  accounts,
+  today,
+  order,
+}: {
+  accounts: { id: string; name: string }[];
+  today: string;
+  order?: WholesaleOrderValues;
+}) {
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(
+    order ? updateWholesaleOrderAction : createWholesaleOrderAction,
+    null,
+  );
+  const [account, setAccount] = useState(order?.accountId ?? (accounts.length ? "" : NEW_ACCOUNT));
+  const [qty, setQty] = useState<Record<string, string>>(() =>
+    Object.fromEntries(
+      (order?.kits ?? []).map((k) => [qtyField(k.species, k.panel), String(k.quantity)]),
+    ),
+  );
+  const [total, setTotal] = useState(order ? (order.totalCents / 100).toFixed(2) : "");
   const [newName, setNewName] = useState("");
-  const [date, setDate] = useState(today);
-  const [note, setNote] = useState("");
+  const [date, setDate] = useState(order?.orderDate ?? today);
+  const [note, setNote] = useState(order?.note ?? "");
   const errors = state && !state.ok ? state.fieldErrors : undefined;
   const kits = Object.values(qty).reduce((sum, v) => sum + Math.floor(toNumber(v)), 0);
-  const perKit = kits && toNumber(total) ? formatCents(Math.round((toNumber(total) * 100) / kits)) : null;
+  const perKit =
+    kits && toNumber(total) ? formatCents(Math.round((toNumber(total) * 100) / kits)) : null;
 
   return (
     <form
@@ -36,9 +71,16 @@ export function WholesaleOrderForm({ accounts, today }: { accounts: { id: string
       }}
       className="space-y-6"
     >
+      {order ? <input type="hidden" name="id" value={order.id} /> : null}
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Company" htmlFor="ws-account" error={errors?.accountId?.[0]}>
-          <Select id="ws-account" name="accountId" value={account} onChange={(e) => setAccount(e.target.value)} required>
+          <Select
+            id="ws-account"
+            name="accountId"
+            value={account}
+            onChange={(e) => setAccount(e.target.value)}
+            required
+          >
             {accounts.length ? (
               <option value="" disabled>
                 Choose a company
@@ -53,24 +95,66 @@ export function WholesaleOrderForm({ accounts, today }: { accounts: { id: string
           </Select>
         </Field>
         {account === NEW_ACCOUNT ? (
-          <Field label="New company name" htmlFor="ws-new-account" error={errors?.newAccountName?.[0]} hint="Added to the list for next time.">
-            <Input id="ws-new-account" name="newAccountName" placeholder="e.g. Chewy" maxLength={120} required autoFocus={accounts.length > 0} value={newName} onChange={(e) => setNewName(e.target.value)} />
+          <Field
+            label="New company name"
+            htmlFor="ws-new-account"
+            error={errors?.newAccountName?.[0]}
+            hint="Added to the list for next time."
+          >
+            <Input
+              id="ws-new-account"
+              name="newAccountName"
+              placeholder="e.g. Chewy"
+              maxLength={120}
+              required
+              autoFocus={accounts.length > 0}
+              value={newName}
+              onChange={(e) => setNewName(e.target.value)}
+            />
           </Field>
         ) : null}
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Order date" htmlFor="ws-date" error={errors?.orderDate?.[0]} hint="Revenue counts in this date's month.">
-          <Input id="ws-date" name="orderDate" type="date" value={date} onChange={(e) => setDate(e.target.value)} max={today} required />
+        <Field
+          label="Order date"
+          htmlFor="ws-date"
+          error={errors?.orderDate?.[0]}
+          hint="Revenue counts in this date's month."
+        >
+          <Input
+            id="ws-date"
+            name="orderDate"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            max={today}
+            required
+          />
         </Field>
-        <Field label="Order total ($)" htmlFor="ws-total" error={errors?.total?.[0]} hint="What the company is paying for the whole order.">
-          <Input id="ws-total" name="total" inputMode="decimal" placeholder="0.00" value={total} onChange={(e) => setTotal(e.target.value)} required />
+        <Field
+          label="Order total ($)"
+          htmlFor="ws-total"
+          error={errors?.total?.[0]}
+          hint="What the company is paying for the whole order."
+        >
+          <Input
+            id="ws-total"
+            name="total"
+            inputMode="decimal"
+            placeholder="0.00"
+            value={total}
+            onChange={(e) => setTotal(e.target.value)}
+            required
+          />
         </Field>
       </div>
 
       <fieldset>
         <legend className="text-sm font-medium text-ink">Kits</legend>
-        <p className="mt-0.5 text-sm text-ink-subtle">How many of each. Leave a box empty for none.</p>
+        <p className="mt-0.5 text-sm text-ink-subtle">
+          How many of each. Leave a box empty for none.
+        </p>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[420px] text-sm">
             <thead>
@@ -114,7 +198,9 @@ export function WholesaleOrderForm({ accounts, today }: { accounts: { id: string
           </table>
         </div>
         <p className="mt-2 text-sm text-ink-muted tabular-nums" aria-live="polite">
-          {kits ? `${kits.toLocaleString()} ${kits === 1 ? "kit" : "kits"}${perKit ? ` · ${perKit} per kit` : ""}` : "No kits yet"}
+          {kits
+            ? `${kits.toLocaleString()} ${kits === 1 ? "kit" : "kits"}${perKit ? ` · ${perKit} per kit` : ""}`
+            : "No kits yet"}
         </p>
         {errors?.items?.[0] ? (
           <p className="mt-1 text-sm text-red-600" role="alert">
@@ -123,7 +209,12 @@ export function WholesaleOrderForm({ accounts, today }: { accounts: { id: string
         ) : null}
       </fieldset>
 
-      <Field label="Note (optional)" htmlFor="ws-note" error={errors?.note?.[0]} hint="A PO number or anything worth keeping with the order.">
+      <Field
+        label="Note (optional)"
+        htmlFor="ws-note"
+        error={errors?.note?.[0]}
+        hint="A PO number or anything worth keeping with the order."
+      >
         <textarea
           id="ws-note"
           name="note"
@@ -137,8 +228,16 @@ export function WholesaleOrderForm({ accounts, today }: { accounts: { id: string
 
       <div className="flex flex-wrap items-center gap-3 border-t border-line pt-5">
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : "Record order"}
+          {pending ? "Saving…" : order ? "Save changes" : "Record order"}
         </Button>
+        {order ? (
+          <Link
+            href={`/wholesale/${order.id}` as never}
+            className="text-sm font-medium text-ink-muted hover:text-ink hover:underline"
+          >
+            Cancel
+          </Link>
+        ) : null}
         {state && !state.ok ? (
           <p role="alert" className="text-sm font-semibold text-red-600">
             {state.error}

@@ -1,4 +1,11 @@
-import { KIT_CLOSE_REASON_META, KIT_CLOSE_REASONS, KIT_STATUS_META, KIT_STATUSES, type KitCloseReason, type KitStatus } from "@petwealth/domain";
+import {
+  KIT_CLOSE_REASON_META,
+  KIT_CLOSE_REASONS,
+  KIT_STATUS_META,
+  KIT_STATUSES,
+  type KitCloseReason,
+  type KitStatus,
+} from "@petwealth/domain";
 import { formatDateTime } from "@/lib/format";
 
 export interface EventRow {
@@ -11,8 +18,10 @@ export interface EventRow {
   occurredAt: Date;
 }
 
-const isStatus = (v: unknown): v is KitStatus => typeof v === "string" && (KIT_STATUSES as readonly string[]).includes(v);
-const isCloseReason = (v: unknown): v is KitCloseReason => typeof v === "string" && (KIT_CLOSE_REASONS as readonly string[]).includes(v);
+const isStatus = (v: unknown): v is KitStatus =>
+  typeof v === "string" && (KIT_STATUSES as readonly string[]).includes(v);
+const isCloseReason = (v: unknown): v is KitCloseReason =>
+  typeof v === "string" && (KIT_CLOSE_REASONS as readonly string[]).includes(v);
 
 const LABELS: Record<string, string> = {
   "order.created": "Order placed",
@@ -23,6 +32,7 @@ const LABELS: Record<string, string> = {
   "order.tracking_added": "Outbound tracking added",
   "order.tracking_updated": "Outbound tracking changed",
   "order.wholesale_recorded": "Wholesale order recorded",
+  "order.wholesale_updated": "Wholesale order updated",
   "kit.created": "Kit ordered",
   "kit.reset": "Kit ID removed, waiting for its tube again",
   "kit.deleted": "Kit deleted",
@@ -39,22 +49,56 @@ const LABELS: Record<string, string> = {
 
 export function describeEvent(e: EventRow): string {
   if (e.type === "kit.status_changed" && e.payload.to === "closed") {
-    const reason = isCloseReason(e.payload.reason) ? `: ${KIT_CLOSE_REASON_META[e.payload.reason].label}` : "";
-    const replacement = typeof e.payload.replacementKitCode === "string" ? `, replaced by ${e.payload.replacementKitCode}` : "";
+    const reason = isCloseReason(e.payload.reason)
+      ? `: ${KIT_CLOSE_REASON_META[e.payload.reason].label}`
+      : "";
+    const replacement =
+      typeof e.payload.replacementKitCode === "string"
+        ? `, replaced by ${e.payload.replacementKitCode}`
+        : "";
     return `Closed out${reason}${replacement}`;
   }
   if (e.type === "kit.replacement_linked") {
-    return typeof e.payload.replacesKitCode === "string" ? `Sent as a replacement for ${e.payload.replacesKitCode}` : "Sent as a replacement kit";
+    return typeof e.payload.replacesKitCode === "string"
+      ? `Sent as a replacement for ${e.payload.replacesKitCode}`
+      : "Sent as a replacement kit";
   }
   if (e.type === "kit.status_changed" && isStatus(e.payload.to)) {
     const pet = typeof e.payload.petName === "string" ? ` (${e.payload.petName})` : "";
     return `${KIT_STATUS_META[e.payload.to].label}${pet}`;
   }
+  if (
+    e.type === "order.wholesale_updated" &&
+    e.payload.before &&
+    typeof e.payload.before === "object"
+  ) {
+    const before = e.payload.before as Record<string, unknown>;
+    const fields: [string, string][] = [
+      ["account", "company"],
+      ["orderDate", "date"],
+      ["totalCents", "total"],
+      ["kits", "kits"],
+      ["note", "note"],
+    ];
+    const changed = fields
+      .filter(([k]) => JSON.stringify(before[k]) !== JSON.stringify(e.payload[k]))
+      .map(([, label]) => label);
+    if (changed.length) return `Wholesale order updated: ${listOf(changed)}`;
+  }
   return LABELS[e.type] ?? e.type;
 }
 
+const listOf = (words: string[]) =>
+  words.length < 2 ? words.join("") : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
 /** Audit timeline (newest first) built from the `events` table. */
-export function Timeline({ events, kitCodes }: { events: EventRow[]; kitCodes?: Map<string, string | null> }) {
+export function Timeline({
+  events,
+  kitCodes,
+}: {
+  events: EventRow[];
+  kitCodes?: Map<string, string | null>;
+}) {
   if (!events.length) return <p className="text-sm text-ink-muted">No activity yet.</p>;
   return (
     <ol className="relative ml-1 space-y-5 border-l border-line pl-6">
@@ -62,7 +106,10 @@ export function Timeline({ events, kitCodes }: { events: EventRow[]; kitCodes?: 
         const code = kitCodes?.get(e.entityId);
         return (
           <li key={e.id} className="relative">
-            <span className="absolute -left-[29px] top-1.5 size-2.5 rounded-full bg-brand-500 ring-4 ring-surface" aria-hidden />
+            <span
+              className="absolute -left-[29px] top-1.5 size-2.5 rounded-full bg-brand-500 ring-4 ring-surface"
+              aria-hidden
+            />
             <p className="text-sm font-medium text-ink">
               {describeEvent(e)}
               {code ? <span className="ml-2 font-mono text-xs text-ink-muted">{code}</span> : null}
