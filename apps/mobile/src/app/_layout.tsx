@@ -103,6 +103,14 @@ function RootNavigator() {
         <Stack.Screen name="pets/[id]" />
         <Stack.Screen name="my-information" />
         <Stack.Screen name="delete-account" />
+        {/* Revenue mockups (design review only; each screen redirects home unless the flag is on). */}
+        <Stack.Screen name="refer/index" />
+        <Stack.Screen name="refer/invites" />
+        <Stack.Screen name="plans/index" />
+        <Stack.Screen name="plans/[id]" />
+        <Stack.Screen name="plans/checkout" />
+        <Stack.Screen name="subscription" />
+        <Stack.Screen name="mockups" />
       </Stack.Protected>
     </Stack>
   );

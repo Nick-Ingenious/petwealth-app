@@ -1,0 +1,154 @@
+import type { ReactNode } from "react";
+import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { Redirect, router, type Href } from "expo-router";
+import { ArrowRight, Check } from "lucide-react-native";
+import { Display, T } from "@/components/ui";
+import { REVENUE_MOCKUPS } from "@/lib/mockups";
+import { colors, shadow } from "@/lib/theme";
+
+/** Send the user home if the mockup flag is off (deep links, stale routes). */
+export function MockGate({ children }: { children: ReactNode }) {
+  if (!REVENUE_MOCKUPS) return <Redirect href="/" />;
+  return <>{children}</>;
+}
+
+/** An amount that isn't decided yet, highlighted so reviewers can't mistake it for a real number. */
+export function Ph({ size = 15 }: { size?: number }) {
+  return (
+    <T weight="semibold" size={size} color="#6B4E12" style={{ backgroundColor: "#FDF3D0" }}>
+      {" $XX "}
+    </T>
+  );
+}
+
+/** Thin bar on every mockup screen so nobody mistakes it for a live screen. */
+export function MockBanner() {
+  return (
+    <Pressable accessibilityRole="link" onPress={() => router.push("/mockups" as Href)} style={{ backgroundColor: colors.ink, paddingVertical: 8, paddingHorizontal: 16 }}>
+      <T weight="medium" size={12} color={colors.lilac} style={{ textAlign: "center" }}>
+        Design mockup, not live. Nothing is saved or charged. All screens ›
+      </T>
+    </Pressable>
+  );
+}
+
+/** Small uppercase label with a short drawn rule before it. */
+export function Eyebrow({ children, light }: { children: string; light?: boolean }) {
+  const c = light ? "rgba(255,255,255,0.7)" : colors.muted;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ width: 24, height: 1, backgroundColor: c }} />
+      <T weight="bold" size={11} color={c} style={{ letterSpacing: 1.3, textTransform: "uppercase" }}>
+        {children}
+      </T>
+    </View>
+  );
+}
+
+/** Lilac check circle with a dark tick, one benefit per line. */
+export function CheckList({ items }: { items: string[] }) {
+  return (
+    <View style={{ gap: 10 }}>
+      {items.map((item) => (
+        <View key={item} style={{ flexDirection: "row", gap: 10, alignItems: "flex-start" }}>
+          <View style={{ marginTop: 1, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.lilac, alignItems: "center", justifyContent: "center" }}>
+            <Check size={12} color={colors.ink} strokeWidth={3} />
+          </View>
+          <T size={14.5} style={{ flex: 1 }}>
+            {item}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+const TONE = {
+  neutral: { bg: "#F1F5F9", fg: "#334155" },
+  lilac: { bg: colors.lilac100, fg: colors.violet },
+  amber: { bg: "#FFF7ED", fg: "#C2410C" },
+  green: { bg: colors.successBg, fg: colors.success },
+  muted: { bg: "#F1F5F9", fg: "#64748B" },
+} as const;
+
+export function Chip({ tone, label }: { tone: keyof typeof TONE; label: string }) {
+  return (
+    <View style={{ borderRadius: 7, paddingHorizontal: 8, paddingVertical: 3, backgroundColor: TONE[tone].bg }}>
+      <T weight="bold" size={11} color={TONE[tone].fg}>
+        {label}
+      </T>
+    </View>
+  );
+}
+
+/** White rounded card with the app's soft shadow. */
+export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return <View style={[{ backgroundColor: colors.paper, borderRadius: 24, padding: 20, ...shadow.card }, style]}>{children}</View>;
+}
+
+/** Full-width pill button that hugs nothing: icon after the label. */
+export function Pill({ label, onPress, bg = colors.ink, fg = "#FFFFFF", disabled }: { label: string; onPress?: () => void; bg?: string; fg?: string; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      onPress={disabled ? undefined : onPress}
+      style={({ pressed }) => ({ height: 48, borderRadius: 999, backgroundColor: bg, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: disabled ? 0.5 : pressed ? 0.85 : 1 })}
+    >
+      <T weight="semibold" size={15} color={fg}>
+        {label}
+      </T>
+      <ArrowRight size={16} color={fg} />
+    </Pressable>
+  );
+}
+
+export const darkGradient = ["#19242B", "#143E4A"] as const;
+
+/** Refer-a-friend card: home recommendations and the results screen. */
+export function ReferCard({ variant = "home" }: { variant?: "home" | "results" }) {
+  return (
+    <LinearGradient colors={darkGradient} style={{ borderRadius: 25, padding: 20 }}>
+      <Eyebrow light>Refer a friend</Eyebrow>
+      <Display size={25} color="#FFFFFF" style={{ marginTop: 8 }}>
+        {variant === "results" ? "Know a pet parent who'd want answers too? " : "Give 20%. "}
+        <Display size={25} color={colors.lilac} style={{ fontStyle: "italic" }}>
+          {variant === "results" ? "Give 20%, get 20%." : "Get 20%."}
+        </Display>
+      </Display>
+      <T size={14} color="rgba(255,255,255,0.8)" style={{ marginTop: 8 }}>
+        Your friend gets 20% off their first order. You get 20% off your next one.
+      </T>
+      <View style={{ marginTop: 16 }}>
+        <Pill label="Invite friends" bg="#FFFFFF" fg={colors.ink} onPress={() => router.push("/refer" as Href)} />
+      </View>
+    </LinearGradient>
+  );
+}
+
+/** Subscription card: home recommendations and the results screen. */
+export function PlanCard({ variant = "home", panel }: { variant?: "home" | "results"; panel?: string }) {
+  return (
+    <View style={{ borderRadius: 25, padding: 20, backgroundColor: colors.stone }}>
+      <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
+        <View style={{ flex: 1 }}>
+          <Eyebrow>{variant === "results" ? "Stay on schedule" : "Health plans"}</Eyebrow>
+          <Display size={23} style={{ marginTop: 8 }}>
+            {variant === "results" ? "Make the next test automatic." : "Test on a schedule."}
+          </Display>
+        </View>
+        <Image source={require("../../../assets/home/explore-box.png")} style={{ width: 84, height: 56 }} contentFit="contain" />
+      </View>
+      <T size={14} color={colors.body} style={{ marginTop: 8 }}>
+        {"A plan ships the next kit when it's time. Save "}
+        <Ph size={14} />
+        {" on every kit, skip or cancel anytime."}
+      </T>
+      <View style={{ marginTop: 16 }}>
+        <Pill label="See plans" onPress={() => router.push((panel ? `/plans?test=${panel}` : "/plans") as Href)} />
+      </View>
+    </View>
+  );
+}

@@ -32,6 +32,8 @@ import {
   whyWeRan,
 } from "@/components/report/copy";
 import { AskAVet, CareTab, EmergencySigns, InfoCard, KitJourney, KitLinks, NextTestCard, PathogenCard, fmt, openVet } from "@/components/report/sections";
+import { PlanCard, ReferCard } from "@/components/revenue/ui";
+import { REVENUE_MOCKUPS } from "@/lib/mockups";
 
 const HEADER_TINT = {
   oral: "rgba(168,85,247,0.3)",
@@ -249,6 +251,12 @@ function Report({ report, refreshing, onRefresh }: { report: LabReport; refreshi
                 </InfoCard>
 
                 <NextTestCard base={report.journey.collectedAt ?? report.releasedAt} />
+                {REVENUE_MOCKUPS ? (
+                  <>
+                    <PlanCard variant="results" panel={report.panel} />
+                    <ReferCard variant="results" />
+                  </>
+                ) : null}
 
                 <View style={{ borderRadius: 12, backgroundColor: "#F4F0FF", padding: 20, alignItems: "center" }}>
                   <Sparkles size={24} color="#5B21B6" />

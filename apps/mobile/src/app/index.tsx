@@ -13,6 +13,8 @@ import { keys, useApi, type Home, type HomeKit } from "@/lib/api";
 import { useOpenPendingKit } from "@/lib/pending-kit";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors, fonts, shadow } from "@/lib/theme";
+import { PlanCard, ReferCard } from "@/components/revenue/ui";
+import { REVENUE_MOCKUPS } from "@/lib/mockups";
 
 type Tab = "all" | "registered" | "processing" | "completed";
 
@@ -413,6 +415,12 @@ export default function Dashboard() {
               <ArrowRight size={16} color={colors.ink} />
             </Pressable>
           </LinearGradient>
+          {REVENUE_MOCKUPS ? (
+            <>
+              <PlanCard />
+              <ReferCard />
+            </>
+          ) : null}
           <Pressable accessibilityRole="link" onPress={() => open(STORE_URL)} style={styles.shortcut}>
             <Image source={require("../../assets/home/shortcut-tube.png")} style={{ width: 40, height: 40 }} contentFit="contain" />
             <T weight="semibold" size={14.5} color={colors.inkSoft} style={{ flex: 1 }}>

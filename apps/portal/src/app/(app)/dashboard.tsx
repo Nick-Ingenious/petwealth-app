@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { useClerk } from "@clerk/nextjs";
 import { ArrowRight, ArrowUpRight, ChevronRight, Menu, PencilLine, Search, X } from "lucide-react";
 import { cn } from "@petwealth/ui";
+import { PlanCard, ReferCard } from "@/components/revenue/entry-cards";
 
 export type TestTab = "all" | "registered" | "processing" | "completed";
 
@@ -148,7 +149,7 @@ function SignOut() {
   );
 }
 
-function Drawer({ name, onClose, clerk }: { name: string | null; onClose: () => void; clerk: boolean }) {
+function Drawer({ name, onClose, clerk, mockups }: { name: string | null; onClose: () => void; clerk: boolean; mockups: boolean }) {
   const initial = (name ?? "").trim().slice(0, 1).toUpperCase();
   const row = "flex h-14 items-center justify-between rounded-[20px] bg-[#EAE0FF]/50 px-5 text-base font-semibold text-[#19242B]";
   return (
@@ -179,6 +180,21 @@ function Drawer({ name, onClose, clerk }: { name: string | null; onClose: () => 
           <Link href="/register" className={row} onClick={onClose}>
             Register New Test Kit <ChevronRight className="size-5" aria-hidden />
           </Link>
+          {/* Revenue mockups (flagged, design review only). */}
+          {mockups ? (
+            <>
+              <Link href={"/subscription" as never} className={row} onClick={onClose}>
+                My Subscription <ChevronRight className="size-5" aria-hidden />
+              </Link>
+              <Link href={"/refer" as never} className={row} onClick={onClose}>
+                <span className="flex items-center gap-2">
+                  Refer a Friend
+                  <span className="rounded-full bg-[#CAB3FF] px-2 py-0.5 text-[11px] font-bold text-[#19242B]">Give 20%</span>
+                </span>
+                <ChevronRight className="size-5" aria-hidden />
+              </Link>
+            </>
+          ) : null}
           <a href={`mailto:${SUPPORT_EMAIL}`} className={row}>
             Help center <ChevronRight className="size-5" aria-hidden />
           </a>
@@ -198,7 +214,20 @@ function Drawer({ name, onClose, clerk }: { name: string | null; onClose: () => 
 
 // ── Screen ───────────────────────────────────────────────────────────────
 
-export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: string; firstName: string | null; rows: TestRow[]; clerk: boolean }) {
+export function Dashboard({
+  greeting,
+  firstName,
+  rows,
+  clerk,
+  mockups = false,
+}: {
+  greeting: string;
+  firstName: string | null;
+  rows: TestRow[];
+  clerk: boolean;
+  /** Show the flagged revenue mockups (refer a friend, subscriptions). */
+  mockups?: boolean;
+}) {
   const [slide, setSlide] = useState(0);
   const [tab, setTab] = useState<TestTab>("all");
   const [query, setQuery] = useState("");
@@ -374,6 +403,12 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
             <section className="space-y-3 pt-4 lg:hidden">
               <h2 className="text-[14.5px] font-bold text-[#19242B]">Recommendations</h2>
               <AskAVetCard rows={rows} />
+              {mockups ? (
+                <>
+                  <PlanCard />
+                  <ReferCard />
+                </>
+              ) : null}
               <a href={STORE_URL} target="_blank" rel="noopener noreferrer" className="flex h-16 items-center gap-3 rounded-2xl bg-[#F6F1EA] px-4">
                 <Image src="/home/shortcut-tube.png" alt="" width={192} height={192} className="size-10 object-contain" />
                 <span className="flex-1 text-[14.5px] font-semibold text-[#101828]">Purchase a health panel</span>
@@ -396,6 +431,12 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
             <div className="overflow-hidden rounded-[24px] [&>div]:pb-8 [&>div]:pt-8">
               <ExploreSlide />
             </div>
+            {mockups ? (
+              <>
+                <PlanCard />
+                <ReferCard />
+              </>
+            ) : null}
             <section className="space-y-3">
               <h2 className="text-[14.5px] font-bold text-[#19242B]">Recommendations</h2>
               <a href={STORE_URL} target="_blank" rel="noopener noreferrer" className="flex h-16 items-center gap-3 rounded-2xl bg-[#F6F1EA] px-4">
@@ -412,7 +453,7 @@ export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: stri
           </aside>
         </div>
       </div>
-      {menuOpen ? <Drawer name={firstName} onClose={() => setMenuOpen(false)} clerk={clerk} /> : null}
+      {menuOpen ? <Drawer name={firstName} onClose={() => setMenuOpen(false)} clerk={clerk} mockups={mockups} /> : null}
     </div>
   );
 }
