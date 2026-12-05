@@ -184,7 +184,7 @@ function Drawer({ name, onClose, clerk, mockups }: { name: string | null; onClos
           {mockups ? (
             <>
               <Link href={"/subscription" as never} className={row} onClick={onClose}>
-                My Subscription <ChevronRight className="size-5" aria-hidden />
+                My Membership <ChevronRight className="size-5" aria-hidden />
               </Link>
               <Link href={"/refer" as never} className={row} onClick={onClose}>
                 <span className="flex items-center gap-2">

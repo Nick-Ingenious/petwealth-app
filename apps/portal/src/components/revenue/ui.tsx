@@ -1,7 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronLeft, Check } from "lucide-react";
+import { CalendarCheck, ChevronLeft, Check, ClipboardList, LineChart, Stethoscope, Tag, type LucideIcon } from "lucide-react";
 import { cn } from "@petwealth/ui";
+import { MEMBERSHIP, type BenefitIcon } from "./data";
 
 /** An amount that isn't decided yet, highlighted so reviewers can't mistake it for a real number. */
 export function Ph({ children = "$XX" }: { children?: ReactNode }) {
@@ -87,5 +88,29 @@ export function WithPh({ text }: { text: string }) {
         </span>
       ))}
     </>
+  );
+}
+
+const BENEFIT_ICON: Record<BenefitIcon, LucideIcon> = { schedule: CalendarCheck, timeline: LineChart, plan: ClipboardList, vet: Stethoscope, price: Tag };
+
+/** What every membership includes, as icon rows. `compact` drops the body lines. */
+export function MemberBenefits({ className, compact, light }: { className?: string; compact?: boolean; light?: boolean }) {
+  return (
+    <ul className={cn("space-y-4", className)}>
+      {MEMBERSHIP.benefits.map((b) => {
+        const Icon = BENEFIT_ICON[b.icon];
+        return (
+          <li key={b.title} className="flex gap-3">
+            <span className={cn("grid size-10 shrink-0 place-items-center rounded-full", light ? "bg-white/10 text-[#CAB3FF]" : "bg-[#F2ECFF] text-[#5B3FA8]")} aria-hidden>
+              <Icon className="size-5" />
+            </span>
+            <span className="min-w-0 flex-1 pt-0.5">
+              <span className={cn("block text-[15px] font-semibold", light ? "text-white" : "text-[#19242B]")}>{b.title}</span>
+              {compact ? null : <span className={cn("block text-[13.5px] leading-[20px]", light ? "text-white/70" : "text-[#4A5565]")}>{b.body}</span>}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

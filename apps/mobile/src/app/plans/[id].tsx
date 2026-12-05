@@ -4,8 +4,8 @@ import { Image } from "expo-image";
 import { Redirect, router, useLocalSearchParams, type Href } from "expo-router";
 import { Check, Plus } from "lucide-react-native";
 import { Display, Header, KitImage, Screen, T } from "@/components/ui";
-import { MOCK_PETS, PANEL_NAME, REGULAR_PRICE, RESULTS_FOOTNOTE, kitLabel, planById, type TestPanel } from "@/components/revenue/data";
-import { CheckList, Eyebrow, MockBanner, MockGate, Panel, Ph, Pill } from "@/components/revenue/ui";
+import { MEMBERSHIP, MOCK_PETS, PANEL_NAME, RESULTS_FOOTNOTE, planById, type TestPanel } from "@/components/revenue/data";
+import { CheckList, Eyebrow, MemberBenefits, MockBanner, MockGate, Panel, Ph, Pill } from "@/components/revenue/ui";
 import { colors } from "@/lib/theme";
 
 const PANELS: TestPanel[] = ["fecal", "oral", "respiratory"];
@@ -30,13 +30,13 @@ export default function PlanScreen() {
         header={
           <>
             <MockBanner />
-            <Header title={plan.name} />
+            <Header title={`${plan.name} membership`} />
           </>
         }
         contentStyle={{ gap: 16 }}
       >
         <View style={{ borderRadius: 24, backgroundColor: colors.stone, padding: 24 }}>
-          <Eyebrow>{plan.cadence}</Eyebrow>
+          <Eyebrow>{`${MEMBERSHIP.name}: ${plan.name}`}</Eyebrow>
           <Display size={29} style={{ marginTop: 12 }}>
             {`${plan.summary}.`}
           </Display>
@@ -44,11 +44,31 @@ export default function PlanScreen() {
             {plan.blurb}
           </T>
           {plan.kit === "complete" ? (
-            <Image source={require("../../../assets/home/explore-box.png")} style={{ height: 170, marginTop: 12 }} contentFit="contain" />
+            <Image source={require("../../../assets/home/explore-box.png")} style={{ height: 140, marginTop: 12 }} contentFit="contain" />
           ) : (
-            <KitImage species="cat" panel={test} style={{ marginTop: 12 }} />
+            <KitImage species="cat" panel={test} style={{ marginTop: 12, width: "100%", maxWidth: 260, alignSelf: "center" }} />
           )}
         </View>
+
+        <Panel>
+          <T weight="semibold" size={17} style={{ marginBottom: 16 }}>
+            What your membership includes
+          </T>
+          <MemberBenefits />
+        </Panel>
+
+        <Panel>
+          <T weight="semibold" size={17}>
+            Testing included
+          </T>
+          <T size={13.5} color={colors.body} style={{ marginTop: 2, marginBottom: 16 }}>
+            {`${plan.cadence}.`}
+          </T>
+          <CheckList items={plan.includes} />
+          <T size={12} color={colors.muted} style={{ marginTop: 14 }}>
+            {RESULTS_FOOTNOTE}
+          </T>
+        </Panel>
 
         <Panel>
           <T weight="semibold" size={17}>
@@ -56,7 +76,7 @@ export default function PlanScreen() {
           </T>
           {plan.multiPet ? (
             <T size={13.5} color={colors.body} style={{ marginTop: 2 }}>
-              Choose 2 to 4 pets. Dogs and cats can share a plan.
+              Choose 2 to 4 pets. Dogs and cats can share a membership.
             </T>
           ) : null}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10, marginTop: 16 }}>
@@ -107,10 +127,10 @@ export default function PlanScreen() {
         {plan.kit === "single" ? (
           <Panel>
             <T weight="semibold" size={17}>
-              Which test?
+              What should we watch?
             </T>
             <T size={13.5} color={colors.body} style={{ marginTop: 2 }}>
-              You can switch tests between shipments.
+              Pick the area you most want to watch. You can switch between checks.
             </T>
             <View style={{ flexDirection: "row", gap: 8, marginTop: 16 }} accessibilityRole="radiogroup">
               {PANELS.map((p) => {
@@ -121,13 +141,10 @@ export default function PlanScreen() {
                     accessibilityRole="radio"
                     accessibilityState={{ selected: on }}
                     onPress={() => setTest(p)}
-                    style={{ flex: 1, borderRadius: 16, borderWidth: 1, paddingVertical: 12, alignItems: "center", borderColor: on ? colors.ink : colors.line, backgroundColor: on ? colors.ink : "#FFFFFF" }}
+                    style={{ flex: 1, borderRadius: 16, borderWidth: 1, paddingVertical: 16, alignItems: "center", borderColor: on ? colors.ink : colors.line, backgroundColor: on ? colors.ink : "#FFFFFF" }}
                   >
                     <T weight="semibold" size={14.5} color={on ? "#FFFFFF" : colors.ink}>
                       {PANEL_NAME[p]}
-                    </T>
-                    <T size={11.5} color={on ? "rgba(255,255,255,0.7)" : colors.muted}>
-                      Regularly ${REGULAR_PRICE[p]}
                     </T>
                   </Pressable>
                 );
@@ -136,29 +153,38 @@ export default function PlanScreen() {
           </Panel>
         ) : null}
 
-        <Panel>
-          <T weight="semibold" size={17} style={{ marginBottom: 16 }}>
-            {"What's included"}
-          </T>
-          <CheckList items={plan.includes} />
-          <T size={12} color={colors.muted} style={{ marginTop: 14 }}>
-            {RESULTS_FOOTNOTE}
-          </T>
-        </Panel>
-
         <View style={{ borderRadius: 24, backgroundColor: colors.ink, padding: 20 }}>
           <T weight="semibold" size={17} color="#FFFFFF">
-            Each shipment
+            Your membership
           </T>
           <View style={{ gap: 8, marginTop: 12 }}>
             {chosen.map((p) => (
               <View key={p.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
                 <T size={14} color="rgba(255,255,255,0.8)" style={{ flex: 1 }}>
-                  {`${kitLabel(plan, p.species, test)} for ${p.name}`}
+                  {`${plan.name} membership for ${p.name}`}
                 </T>
-                <Ph size={14} />
+                <T size={14} color="#FFFFFF" numberOfLines={1} style={{ flexShrink: 0 }}>
+                  <Ph size={14} />
+                  {` ${MEMBERSHIP.billing}`}
+                </T>
               </View>
             ))}
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+              <T size={14} color="rgba(255,255,255,0.8)" style={{ flex: 1 }}>
+                {`${plan.kit === "single" ? `${PANEL_NAME[test]} health check` : "Full health check"} ${plan.every}`}
+              </T>
+              <T size={14} color="#FFFFFF">
+                Included
+              </T>
+            </View>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
+              <T size={14} color="rgba(255,255,255,0.8)" style={{ flex: 1 }}>
+                Timeline, care plan and vet support
+              </T>
+              <T size={14} color="#FFFFFF">
+                Included
+              </T>
+            </View>
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
               <T size={14} color="rgba(255,255,255,0.8)">
                 Shipping and prepaid return label
@@ -169,17 +195,17 @@ export default function PlanScreen() {
             </View>
           </View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.15)", marginTop: 12, paddingTop: 12 }}>
-            <T size={14} color="rgba(255,255,255,0.8)">{`Total, ${plan.every}`}</T>
+            <T size={14} color="rgba(255,255,255,0.8)">{`Total, ${MEMBERSHIP.billing}`}</T>
             <Ph size={20} />
           </View>
           <T size={13} color={colors.lilac} style={{ marginTop: 8 }}>
-            {"You save "}
+            {"Save "}
             <Ph size={13} />
-            {" each shipment."}
+            {" a year compared with testing on your own."}
           </T>
           <View style={{ marginTop: 20 }}>
             <Pill
-              label={tooFew ? "Choose at least 2 pets" : "Continue to checkout"}
+              label={tooFew ? "Choose at least 2 pets" : "Continue"}
               bg={colors.lilac}
               fg={colors.ink}
               disabled={tooFew}
@@ -187,7 +213,7 @@ export default function PlanScreen() {
             />
           </View>
           <T size={12} color="rgba(255,255,255,0.6)" style={{ marginTop: 12, textAlign: "center" }}>
-            Skip, change or cancel anytime in the app.
+            {MEMBERSHIP.cancelAnytime}
           </T>
         </View>
       </Screen>

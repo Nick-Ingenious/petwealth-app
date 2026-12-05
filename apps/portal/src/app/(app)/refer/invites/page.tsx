@@ -39,7 +39,7 @@ export default async function InvitesPage() {
           </span>
           <span className="flex-1">
             <span className="block text-[15px] font-semibold text-[#19242B]">20% off your next order is ready</span>
-            <span className="block text-[13px] text-[#4A5565]">Applied automatically at checkout or on your next subscription shipment.</span>
+            <span className="block text-[13px] text-[#4A5565]">Applied automatically at checkout or on your next membership month.</span>
           </span>
         </section>
 

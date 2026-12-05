@@ -67,8 +67,8 @@ export default async function ReferPage() {
               <ChevronRight className="size-5 text-[#6F6963]" aria-hidden />
             </Link>
             <p className="px-1 text-[12px] leading-[18px] text-[#6F6A64]">
-              Your friend&apos;s 20% applies to their first order. Your 20% unlocks {REFERRAL.trigger} and applies to your next order, including a subscription
-              shipment. Full terms to be confirmed before launch.
+              Your friend&apos;s 20% applies to their first order. Your 20% unlocks {REFERRAL.trigger} and applies to your next order, including a membership
+              month. Full terms to be confirmed before launch.
             </p>
           </div>
 

@@ -1,9 +1,9 @@
 /**
- * MOCKUP DATA for the refer-a-friend and subscription screens. Design review only: nothing here is
+ * MOCKUP DATA for the refer-a-friend and membership screens. Design review only: nothing here is
  * live, nothing is saved, and no payment is taken.
  *
  * Referral offer (from the owner, Dec 5 2026): 20% off the friend's first order, and 20% off the
- * referrer's next order. Subscription prices are placeholders ("$XX") until they're approved; the
+ * referrer's next order. Membership prices are placeholders ("$XX") until they're approved; the
  * only other real numbers are the regular kit prices (copy-and-claims.md, Nov 2026).
  *
  * The mobile app has an identical copy at apps/mobile/src/components/revenue/data.ts: keep the two in sync.
@@ -65,85 +65,115 @@ export const INVITES: Invite[] = [
   { id: "i5", name: "Chris M.", via: "Email", sent: "Sep 30", status: "expired" },
 ];
 
-// ── Subscriptions ───────────────────────────────────────────────────────
+// ── Membership ──────────────────────────────────────────────────────────
+//
+// Framed as a health membership, not a kit subscription: the member pays monthly for an ongoing
+// relationship (scheduled checks, a timeline of results, next steps, vet support), and kits are
+// how the checks arrive. Monthly billing is a proposal for review, like every $XX here.
+
+export type BenefitIcon = "schedule" | "timeline" | "plan" | "vet" | "price";
+
+export interface Benefit {
+  icon: BenefitIcon;
+  title: string;
+  body: string;
+}
+
+export const MEMBERSHIP = {
+  name: "Petwealth Membership",
+  headline: "Stay ahead of your pet's health.",
+  intro:
+    "Pets often hide how they feel. Membership keeps a regular check on what's happening inside, shows how it changes over time, and turns every result into next steps for happier, healthier years together.",
+  /** Shared by every tier. Vet support and member pricing are proposals to confirm before launch. */
+  benefits: [
+    { icon: "schedule", title: "Health checks on a schedule", body: "At-home tests arrive when it's time, so prevention becomes routine." },
+    { icon: "timeline", title: "Your pet's health timeline", body: "Every result in one place, compared with the last, so you can see what's changing." },
+    { icon: "plan", title: "A personal care plan", body: "Clear next steps after every result. Answers you can act on." },
+    { icon: "vet", title: "Vet support", body: "Talk through any result with a licensed vet." },
+    { icon: "price", title: "Member pricing", body: "Save on any extra test between checks." },
+  ] as Benefit[],
+  billing: "a month",
+  cancelAnytime: "Change or cancel anytime in the app.",
+} as const;
 
 export type PlanId = "quarterly" | "complete" | "multi-pet";
 
 export interface Plan {
   id: PlanId;
+  /** Tier name, shown as "{name} membership". */
   name: string;
-  /** One line under the name. */
+  /** One line under the name: the health outcome first. */
   summary: string;
+  /** How often a health check (kit) arrives. */
   cadence: string;
-  /** Short form for prices: "every 3 months". */
   every: string;
   months: number;
   kit: "single" | "complete";
   multiPet: boolean;
   tag?: string;
-  /** Regular price per shipment per pet, for the "from" line. */
-  regularFrom: number;
+  /** Testing included per pet per year at regular one-off prices, for the value line. */
+  testingValue: number;
   blurb: string;
+  /** The testing this tier includes (the shared benefits list the rest). */
   includes: string[];
 }
 
 export const PLANS: Plan[] = [
   {
     id: "quarterly",
-    name: "Quarterly Test",
-    summary: "One test for one pet, every 3 months",
-    cadence: "Every 3 months",
+    name: "Essential",
+    summary: "Keep a close eye on one area of health",
+    cadence: "A health check every 3 months",
     every: "every 3 months",
     months: 3,
     kit: "single",
     multiPet: false,
-    regularFrom: REGULAR_PRICE.oral,
-    blurb: "Pick the fecal, oral or respiratory test and keep an eye on it all year. Test routinely, even when symptoms aren't obvious.",
+    testingValue: REGULAR_PRICE.fecal * 4,
+    blurb: "For a pet with one area to watch. Check it every season and see the trend, even when there are no obvious symptoms.",
     includes: [
       "Your choice of the fecal, oral or respiratory test",
-      "A new kit every 3 months, 4 a year",
+      "A health check every 3 months, 4 a year",
+      "Switch tests between checks",
       "Free shipping and a prepaid return label",
       "Results in 24 to 48 hours* in the app",
-      "Skip, change or cancel anytime",
     ],
   },
   {
     id: "complete",
-    name: "Complete Health",
-    summary: "The Complete Health Kit, twice a year",
-    cadence: "Every 6 months",
+    name: "Complete",
+    summary: "Your pet's full health picture, twice a year",
+    cadence: "A full health check every 6 months",
     every: "every 6 months",
     months: 6,
     kit: "complete",
     multiPet: false,
-    tag: "All 3 tests",
-    regularFrom: REGULAR_PRICE.complete,
-    blurb: "Fecal, oral and respiratory testing in one box, every 6 months. The fullest picture of your pet's health, on a schedule.",
+    tag: "Full picture",
+    testingValue: REGULAR_PRICE.complete * 2,
+    blurb: "Fecal, oral and respiratory testing together, twice a year. The fullest view of your pet's wellbeing, and how it changes over time.",
     includes: [
-      "Fecal, oral and respiratory tests in one box",
-      "A new Complete Health Kit every 6 months",
+      "Fecal, oral and respiratory testing",
+      "A full health check every 6 months",
       "Free shipping and a prepaid return label",
       "Results in 24 to 48 hours* in the app",
-      "Skip, change or cancel anytime",
     ],
   },
   {
     id: "multi-pet",
-    name: "Multi-Pet",
-    summary: "A Complete Health Kit for each pet, twice a year",
-    cadence: "Every 6 months",
+    name: "Household",
+    summary: "Complete membership for every pet at home",
+    cadence: "A full health check every 6 months",
     every: "every 6 months",
     months: 6,
     kit: "complete",
     multiPet: true,
-    regularFrom: REGULAR_PRICE.complete,
-    blurb: "One plan for the whole household: a Complete Health Kit for every dog and cat, all shipped together.",
+    testingValue: REGULAR_PRICE.complete * 2,
+    blurb: "One membership for the whole household. Every dog and cat gets a full health check twice a year, with each pet's own timeline and care plan.",
     includes: [
-      "A Complete Health Kit for each pet (2 to 4 pets)",
-      "Dogs and cats on one plan, shipped together",
+      "Complete membership for each pet (2 to 4 pets)",
+      "Dogs and cats on one membership, checks shipped together",
+      "A timeline and care plan for each pet",
       "Free shipping and a prepaid return label for each kit",
       "Results in 24 to 48 hours* in the app",
-      "Add or remove a pet anytime",
     ],
   },
 ];
@@ -182,7 +212,7 @@ export function addMonths(d: Date, months: number): Date {
 
 export const fmtDate = (d: Date) => dateFmt.format(d);
 
-/** The sample subscription shown on "My subscription". */
+/** The sample membership shown on "My membership". */
 export function mockSubscription(now = new Date()) {
   const plan = planById("complete")!;
   const started = addMonths(now, -5);

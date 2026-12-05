@@ -12,7 +12,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
     title: "Entry points",
     items: [
       ["Home", "/", "Two new cards under Recommendations (sidebar on desktop), plus menu rows"],
-      ["Results (released)", "/", "Open any completed test: plan and referral cards under Next recommended test"],
+      ["Results (released)", "/", "Open any completed test: membership and referral cards under Next recommended test"],
     ],
   },
   {
@@ -23,16 +23,16 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
     ],
   },
   {
-    title: "Subscriptions",
+    title: "Membership",
     items: [
-      ["Plans", "/plans", "Quarterly Test, Complete Health, Multi-Pet"],
-      ["Plan details: Quarterly", "/plans/quarterly", "Pet and test choice, per-shipment summary"],
-      ["Plan details: Multi-Pet", "/plans/multi-pet", "Choose 2 to 4 pets"],
-      ["Checkout handoff", "/plans/complete/checkout?pets=luna", "Stripe Checkout or Payment Element (toggle)"],
-      ["My subscription", "/subscription", "Next shipment, skip, change plan, payment, cancel"],
-      ["Just subscribed", "/subscription?welcome=complete", "After checkout"],
-      ["No plan yet", "/subscription?state=none", "Empty state"],
-      ["Change plan", "/plans?current=complete", "Plans with the current one marked"],
+      ["Membership", "/plans", "What membership includes, then Essential, Complete and Household"],
+      ["Details: Essential", "/plans/quarterly", "Pet and focus test, monthly summary"],
+      ["Details: Household", "/plans/multi-pet", "Choose 2 to 4 pets"],
+      ["Join (checkout handoff)", "/plans/complete/checkout?pets=luna", "Stripe Checkout or Payment Element (toggle)"],
+      ["My membership", "/subscription", "Next health check, benefits, reschedule, change, payment, cancel"],
+      ["Just joined", "/subscription?welcome=complete", "After checkout"],
+      ["Not a member yet", "/subscription?state=none", "Empty state"],
+      ["Change membership", "/plans?current=complete", "Tiers with the current one marked"],
     ],
   },
 ];
@@ -44,8 +44,8 @@ export default async function MockupsIndex() {
     <Screen size="medium">
       <PageHeader title="Revenue mockups" />
       <p className="text-[14.5px] leading-[22px] text-[#4A5565]">
-        Clickable mockups for review. Nothing is saved or charged, and the pets, invites and subscription are sample data. Referral reward: 20% for both sides.
-        Plan prices show as <Ph /> until they&apos;re approved.
+        Clickable mockups for review. Nothing is saved or charged, and the pets, invites and membership are sample data. Referral reward: 20% for both sides.
+        Membership prices show as <Ph /> until they&apos;re approved.
       </p>
       {GROUPS.map((g) => (
         <section key={g.title} className="mt-6">

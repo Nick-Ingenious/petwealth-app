@@ -4,7 +4,7 @@ import { Redirect, router, useLocalSearchParams, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Gift, Lock, MapPin, X } from "lucide-react-native";
 import { Display, Header, Screen, T } from "@/components/ui";
-import { MOCK_PETS, kitLabel, planById, type TestPanel } from "@/components/revenue/data";
+import { MEMBERSHIP, MOCK_PETS, kitLabel, planById, type TestPanel } from "@/components/revenue/data";
 import { MockBanner, MockGate, Panel, Ph, Pill } from "@/components/revenue/ui";
 import { colors } from "@/lib/theme";
 
@@ -14,7 +14,7 @@ type Mode = "sheet" | "web";
  * Checkout handoff. Two ways to wire Stripe in the app, shown for review:
  *  - Payment Sheet (@stripe/stripe-react-native): native sheet with Apple Pay and saved cards.
  *  - Stripe Checkout in an in-app browser (expo-web-browser), returning to the app by deep link.
- * Neither is wired: both end on "My subscription".
+ * Neither is wired: both end on "My membership".
  */
 export default function CheckoutScreen() {
   const insets = useSafeAreaInsets();
@@ -50,25 +50,28 @@ export default function CheckoutScreen() {
         header={
           <>
             <MockBanner />
-            <Header title="Checkout" />
+            <Header title="Join" />
           </>
         }
         contentStyle={{ gap: 16 }}
       >
         <Panel>
           <T weight="bold" size={12} color={colors.muted} style={{ letterSpacing: 1.2, textTransform: "uppercase" }}>
-            {plan.cadence}
+            {MEMBERSHIP.name}
           </T>
           <T weight="semibold" size={20}>
-            {plan.name}
+            {`${plan.name} membership`}
+          </T>
+          <T size={13.5} color={colors.body} style={{ marginTop: 2 }}>
+            {plan.cadence}
           </T>
           <View style={{ gap: 8, marginTop: 14 }}>
             {pets.map((p) => (
               <View key={p.id} style={{ flexDirection: "row", justifyContent: "space-between", gap: 12 }}>
                 <T size={14} color={colors.body} style={{ flex: 1 }}>
-                  {`${kitLabel(plan, p.species, test)} for ${p.name}`}
+                  {`${p.name}: ${kitLabel(plan, p.species, test)} to start`}
                 </T>
-                <Ph size={14} />
+                <T size={14}>Included</T>
               </View>
             ))}
             <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
@@ -88,23 +91,21 @@ export default function CheckoutScreen() {
           </View>
           <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "flex-end", borderTopWidth: 1, borderTopColor: colors.lineSoft, marginTop: 12, paddingTop: 12 }}>
             <T weight="semibold" size={15}>
-              Due today
+              First month, due today
             </T>
             <Ph size={20} />
           </View>
           <T size={13} color={colors.body} style={{ marginTop: 4 }}>
             {"Then "}
             <Ph size={13} />
-            {` ${plan.every}. You save `}
-            <Ph size={13} />
-            {" each shipment."}
+            {` ${MEMBERSHIP.billing}. Your first health check ships when you join.`}
           </T>
         </Panel>
 
         <View style={{ flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, backgroundColor: colors.lilac100, padding: 16 }}>
           <Gift size={20} color={colors.violet} />
           <T size={14} style={{ flex: 1 }}>
-            Your referral reward applies: 20% off this first shipment.
+            Your referral reward applies: 20% off your first month.
           </T>
         </View>
 
@@ -175,9 +176,9 @@ export default function CheckoutScreen() {
             )}
           </View>
           <T size={12} color={colors.muted} style={{ marginTop: 14 }}>
-            {`Your plan renews ${plan.every} at `}
+            {"Your membership renews monthly at "}
             <Ph size={12} />
-            {" until you cancel. You can skip a shipment, change plans or cancel anytime in the app."}
+            {" until you cancel. You can move a health check, change your membership or cancel anytime in the app."}
           </T>
         </Panel>
       </Screen>
@@ -217,7 +218,7 @@ export default function CheckoutScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <T weight="semibold" size={15} color="#FFFFFF">
-                Start subscription
+                Start membership
               </T>
             )}
           </Pressable>

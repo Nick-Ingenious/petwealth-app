@@ -146,7 +146,7 @@ export default function ReferScreen() {
         </View>
 
         <T size={12} color={colors.muted}>
-          {`Your friend's 20% applies to their first order. Your 20% unlocks ${REFERRAL.trigger} and applies to your next order, including a subscription shipment. Full terms to be confirmed before launch.`}
+          {`Your friend's 20% applies to their first order. Your 20% unlocks ${REFERRAL.trigger} and applies to your next order, including a membership month. Full terms to be confirmed before launch.`}
         </T>
       </Screen>
     </MockGate>

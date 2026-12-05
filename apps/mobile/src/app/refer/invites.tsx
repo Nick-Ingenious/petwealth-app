@@ -45,7 +45,7 @@ export default function InvitesScreen() {
               20% off your next order is ready
             </T>
             <T size={13} color={colors.body}>
-              Applied automatically at checkout or on your next subscription shipment.
+              Applied automatically at checkout or on your next membership month.
             </T>
           </View>
         </View>

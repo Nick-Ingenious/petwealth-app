@@ -80,7 +80,7 @@ export default function AccountScreen() {
         <Row label="Register New Test Kit" onPress={() => go("/register")} />
         {REVENUE_MOCKUPS ? (
           <>
-            <Row label="My Subscription" onPress={() => go("/subscription" as Href)} />
+            <Row label="My Membership" onPress={() => go("/subscription" as Href)} />
             <Row label="Refer a Friend: give 20%, get 20%" onPress={() => go("/refer" as Href)} />
           </>
         ) : null}

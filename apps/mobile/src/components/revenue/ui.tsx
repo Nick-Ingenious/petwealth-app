@@ -3,10 +3,11 @@ import { Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, type Href } from "expo-router";
-import { ArrowRight, Check } from "lucide-react-native";
+import { ArrowRight, CalendarCheck, Check, ClipboardList, LineChart, Stethoscope, Tag, type LucideIcon } from "lucide-react-native";
 import { Display, T } from "@/components/ui";
 import { REVENUE_MOCKUPS } from "@/lib/mockups";
 import { colors, shadow } from "@/lib/theme";
+import { MEMBERSHIP, type BenefitIcon } from "./data";
 
 /** Send the user home if the mockup flag is off (deep links, stale routes). */
 export function MockGate({ children }: { children: ReactNode }) {
@@ -128,27 +129,61 @@ export function ReferCard({ variant = "home" }: { variant?: "home" | "results" }
   );
 }
 
-/** Subscription card: home recommendations and the results screen. */
+/** Membership card: home recommendations and the results screen. */
 export function PlanCard({ variant = "home", panel }: { variant?: "home" | "results"; panel?: string }) {
   return (
     <View style={{ borderRadius: 25, padding: 20, backgroundColor: colors.stone }}>
       <View style={{ flexDirection: "row", gap: 12, alignItems: "flex-start" }}>
         <View style={{ flex: 1 }}>
-          <Eyebrow>{variant === "results" ? "Stay on schedule" : "Health plans"}</Eyebrow>
+          <Eyebrow>{MEMBERSHIP.name}</Eyebrow>
           <Display size={23} style={{ marginTop: 8 }}>
-            {variant === "results" ? "Make the next test automatic." : "Test on a schedule."}
+            {variant === "results" ? "Make prevention a routine." : MEMBERSHIP.headline}
           </Display>
         </View>
         <Image source={require("../../../assets/home/explore-box.png")} style={{ width: 84, height: 56 }} contentFit="contain" />
       </View>
       <T size={14} color={colors.body} style={{ marginTop: 8 }}>
-        {"A plan ships the next kit when it's time. Save "}
-        <Ph size={14} />
-        {" on every kit, skip or cancel anytime."}
+        {variant === "results"
+          ? "See how this result changes over time. Members get regular health checks, a timeline of every result and clear next steps."
+          : "Regular at-home health checks, a timeline of every result and clear next steps, in one membership."}
       </T>
       <View style={{ marginTop: 16 }}>
-        <Pill label="See plans" onPress={() => router.push((panel ? `/plans?test=${panel}` : "/plans") as Href)} />
+        <Pill label="Explore membership" onPress={() => router.push((panel ? `/plans?test=${panel}` : "/plans") as Href)} />
       </View>
+    </View>
+  );
+}
+
+const BENEFIT_ICON: Record<BenefitIcon, LucideIcon> = { schedule: CalendarCheck, timeline: LineChart, plan: ClipboardList, vet: Stethoscope, price: Tag };
+
+/** What every membership includes, as icon rows. `compact` drops the body lines. */
+export function MemberBenefits({ compact, light }: { compact?: boolean; light?: boolean }) {
+  return (
+    <View style={{ gap: 16 }}>
+      {MEMBERSHIP.benefits.map((b) => {
+        const Icon = BENEFIT_ICON[b.icon];
+        return (
+          <View key={b.title} style={{ flexDirection: "row", gap: 12, alignItems: compact ? "center" : "flex-start" }}>
+            <View
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              style={{ width: 40, height: 40, borderRadius: 20, alignItems: "center", justifyContent: "center", backgroundColor: light ? "rgba(255,255,255,0.1)" : "#F2ECFF" }}
+            >
+              <Icon size={20} color={light ? colors.lilac : "#5B3FA8"} />
+            </View>
+            <View style={{ flex: 1, paddingTop: compact ? 0 : 2 }}>
+              <T weight="semibold" size={15} color={light ? "#FFFFFF" : colors.ink}>
+                {b.title}
+              </T>
+              {compact ? null : (
+                <T size={13.5} color={light ? "rgba(255,255,255,0.7)" : colors.body}>
+                  {b.body}
+                </T>
+              )}
+            </View>
+          </View>
+        );
+      })}
     </View>
   );
 }
