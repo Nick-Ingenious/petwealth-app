@@ -69,12 +69,15 @@ describe.skipIf(!run)("shipping costs and unit costs (db)", () => {
     const cost = await addUnitCost(staff, { item: "oral", component: "unit", effectiveFrom: `${year}-03-01`, amount: "8.10" });
     expect(cost.cents).toBe(810);
     await expect(addUnitCost(staff, { item: "oral", component: "unit", effectiveFrom: `${year}-03-01`, amount: "9" })).rejects.toThrow(/already a cost/);
-    await expect(addUnitCost(staff, { item: "complete", component: "lab_processing", effectiveFrom: `${year}-03-01`, amount: "9" })).rejects.toThrow();
+    const kitLab = await addUnitCost(staff, { item: "complete", component: "lab_processing", effectiveFrom: `${year}-03-01`, amount: "9" });
+    expect(kitLab).toMatchObject({ item: "complete", component: "lab_processing", cents: 900 });
+    await expect(addUnitCost(staff, { item: "hat", component: "unit", effectiveFrom: `${year}-03-01`, amount: "9" })).rejects.toThrow();
 
     const book = await loadCostBook();
     expect(book.cents("oral", "unit", new Date(`${year}-03-02T12:00:00Z`))).toBe(810);
 
     await deleteUnitCost(staff, cost.id);
+    await deleteUnitCost(staff, kitLab.id);
     expect((await loadCostBook()).cents("oral", "unit", new Date(`${year}-03-02T12:00:00Z`))).not.toBe(810);
     const events = await getDb().select().from(s.events).where(eq(s.events.entityId, cost.id));
     expect(events.map((e) => e.type).sort()).toEqual(["unit_cost.added", "unit_cost.deleted"]);

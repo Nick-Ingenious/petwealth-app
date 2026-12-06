@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useState } from "react";
-import { COSTED_ITEMS, UNIT_COST_COMPONENT_LABEL, type UnitCostComponent } from "@petwealth/domain";
+import { startTransition, useActionState, useEffect, useState } from "react";
+import { COSTED_ITEMS, UNIT_COST_COMPONENT_LABEL, componentsForItem, type UnitCostComponent } from "@petwealth/domain";
 import { Button, Field, Input, Select } from "@petwealth/ui";
 import type { ActionResult } from "@/lib/action";
 import { addUnitCostAction, deleteUnitCostAction } from "./actions";
@@ -16,16 +16,44 @@ function Result({ state }: { state: ActionResult | null }) {
   );
 }
 
-/** Add a cost that applies from a date on. Earlier orders keep the cost they had. */
+/**
+ * Add a cost that applies from a date on. Earlier orders keep the cost they had.
+ *
+ * The Cost list only offers what applies to the chosen item. The form submits
+ * without React's automatic reset: that reset put the Item list back to its
+ * first entry while the Cost list still showed the previous item's costs, so
+ * staff could pick a cost the server then refused. The item and cost stay
+ * chosen after saving, and only the amount clears.
+ */
 export function AddCostForm({ today }: { today: string }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(addUnitCostAction, null);
   const [item, setItem] = useState(COSTED_ITEMS[0]!.item as string);
-  const components = COSTED_ITEMS.find((c) => c.item === item)!.components;
+  const components = componentsForItem(item);
+  const [component, setComponent] = useState<UnitCostComponent>(components[0]!);
+  const [amount, setAmount] = useState("");
   const errors = state && !state.ok ? state.fieldErrors : undefined;
+
+  const chooseItem = (next: string) => {
+    setItem(next);
+    const allowed = componentsForItem(next);
+    if (!allowed.includes(component)) setComponent(allowed[0]!);
+  };
+
+  useEffect(() => {
+    if (state?.ok) setAmount("");
+  }, [state]);
+
   return (
-    <form action={action} className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.4fr_0.8fr_0.9fr_auto] lg:items-end">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="grid gap-4 sm:grid-cols-2 lg:grid-cols-[1.2fr_1.4fr_0.8fr_0.9fr_auto] lg:items-end"
+    >
       <Field label="Item" htmlFor="cost-item" error={errors?.item?.[0]}>
-        <Select id="cost-item" name="item" value={item} onChange={(e) => setItem(e.target.value)}>
+        <Select id="cost-item" name="item" value={item} onChange={(e) => chooseItem(e.target.value)}>
           {COSTED_ITEMS.map((c) => (
             <option key={c.item} value={c.item}>
               {ITEM_LABEL[c.item]}
@@ -33,9 +61,14 @@ export function AddCostForm({ today }: { today: string }) {
           ))}
         </Select>
       </Field>
-      <Field label="Cost" htmlFor="cost-component" error={errors?.component?.[0]}>
-        <Select id="cost-component" name="component" key={item}>
-          {components.map((c: UnitCostComponent) => (
+      <Field
+        label="Cost"
+        htmlFor="cost-component"
+        error={errors?.component?.[0]}
+        hint={item === "complete" && component === "lab_processing" ? "What the lab charges for the whole kit, all three tests." : undefined}
+      >
+        <Select id="cost-component" name="component" value={component} onChange={(e) => setComponent(e.target.value as UnitCostComponent)}>
+          {components.map((c) => (
             <option key={c} value={c}>
               {UNIT_COST_COMPONENT_LABEL[c]}
             </option>
@@ -43,7 +76,7 @@ export function AddCostForm({ today }: { today: string }) {
         </Select>
       </Field>
       <Field label="Amount ($)" htmlFor="cost-amount" error={errors?.amount?.[0]}>
-        <Input id="cost-amount" name="amount" inputMode="decimal" placeholder="0.00" required />
+        <Input id="cost-amount" name="amount" inputMode="decimal" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} required />
       </Field>
       <Field label="Applies from" htmlFor="cost-from" error={errors?.effectiveFrom?.[0]}>
         <Input id="cost-from" name="effectiveFrom" type="date" defaultValue={today} required />
