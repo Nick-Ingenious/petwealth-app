@@ -400,6 +400,22 @@ export const kitCodes = pgTable(
  * Lifecycle: pending (label being created) → label_created → in_transit →
  * delivered, or failed (carrier error — retry from admin) / exception / voided.
  */
+/** A booked carrier pickup. Dates and times are local to the pickup address. */
+export interface ShipmentPickup {
+  confirmationCode: string;
+  /** Carrier dispatch location, needed to cancel. */
+  location: string;
+  /** "YYYY-MM-DD" */
+  date: string;
+  /** "HH:MM" */
+  readyTime: string;
+  /** "HH:MM" */
+  latestTime: string;
+  instructions: string | null;
+  /** ISO timestamp. */
+  scheduledAt: string;
+}
+
 export const shipments = pgTable(
   "shipments",
   {
@@ -439,6 +455,11 @@ export const shipments = pgTable(
     /** Last pricing attempt, so a shipment FedEx can't price is retried daily, not every run. */
     costCheckedAt: timestamp({ withTimezone: true }),
     costError: text(),
+    /**
+     * A FedEx driver pickup the customer booked for this return mailer (it then
+     * carries a printed label). Null when they drop it off themselves or cancelled.
+     */
+    pickup: jsonb().$type<ShipmentPickup>(),
     legacyId: text().unique(),
     ...timestamps,
   },

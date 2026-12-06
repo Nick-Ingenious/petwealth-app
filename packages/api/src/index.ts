@@ -27,6 +27,7 @@ export * from "./services/pets";
 export * from "./services/portal";
 export * from "./services/breed-avatars";
 export * from "./services/returns";
+export * from "./services/pickups";
 export * from "./services/shopify";
 export * from "./services/staff";
 export * from "./mcp/tools";

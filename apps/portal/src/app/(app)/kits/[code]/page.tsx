@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, BookOpen, Info, Lightbulb, TestTube2, TriangleAlert } from "lucide-react";
-import { AppError, getMyKit, getMyLabReport, printableLabelsEnabled, type JourneyStep } from "@petwealth/api";
+import { AppError, fedexPickupsEnabled, getMyKit, getMyLabReport, printableLabelsEnabled, type JourneyStep } from "@petwealth/api";
 import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
 import { Header, KitImage, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
@@ -12,6 +12,7 @@ import { PackGate } from "./pack-gate";
 import { Locked, Step, type StepState } from "./steps";
 import { SaveLabelButton } from "./save-label-button";
 import { PrintableLabelButton } from "./printable-label-button";
+import { PickupBooked, SchedulePickup } from "./pickup";
 import { COLLECT, PACK, type InstructionRow } from "./instructions";
 
 export const metadata = { title: "Your kit" };
@@ -65,6 +66,7 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
   const shipState = state("ship");
   const mailer = kit.mailer;
   const labelUrl = mailer ? `/api/mailers/${mailer.id}/label` : null;
+  const pickupsOn = fedexPickupsEnabled();
 
   // Step 4 once it can start: the FedEx code (or why it isn't ready yet).
   const shipDetails =
@@ -89,8 +91,20 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                 <p className="text-lg text-zinc-600">We&apos;re preparing your FedEx code. It will appear here shortly.</p>
               ) : state("ship") === "done" ? (
                 <p className="text-lg text-zinc-500">On its way to the lab with FedEx · {mailer.rmaNumber}</p>
+              ) : pickupsOn && mailer.pickup ? (
+                // A FedEx driver is coming: the booking, then the label to print and attach.
+                <div className="space-y-4">
+                  <PickupBooked code={kit.code} mailerId={mailer.id} pickup={mailer.pickup} />
+                  <a href={labelUrl!} target="_blank" rel="noreferrer" className="flex h-14 items-center justify-center rounded-full bg-lilac-300 text-lg font-semibold">
+                    Print Shipping Label
+                  </a>
+                  <a href={`${labelUrl}?download=1`} className="flex h-14 items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold">
+                    Download Shipping Label
+                  </a>
+                </div>
               ) : (
                 <div className="space-y-4">
+                  {pickupsOn ? <SchedulePickup code={kit.code} mailerId={mailer.id} hasQrCode={mailer.labelFormat === "qr_png"} /> : null}
                   <h3 className="text-2xl font-semibold">{mailer.labelFormat === "pdf" ? "Your return shipping label is ready!" : "Your shipping label is ready"}</h3>
                   <p className="text-lg text-zinc-600">
                     {mailer.labelFormat === "pdf"

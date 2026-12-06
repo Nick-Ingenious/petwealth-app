@@ -352,7 +352,7 @@ export async function getPortalHome(ctx: CustomerContext) {
       orderBy: desc(s.kits.statusChangedAt),
       with: {
         pet: { columns: { id: true, name: true, species: true, photoUrl: true } },
-        shipmentLinks: { with: { shipment: { columns: { id: true, direction: true, rmaNumber: true, status: true, labelFormat: true, createdAt: true } } } },
+        shipmentLinks: { with: { shipment: { columns: { id: true, direction: true, rmaNumber: true, status: true, labelFormat: true, pickup: true, createdAt: true } } } },
         replacedBy: { columns: { code: true, customerId: true } },
       },
     }),
