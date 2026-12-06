@@ -3,7 +3,7 @@
  * the admin Costs page and read by the profit report. A change is a new
  * dated entry, so past months keep the cost they had.
  */
-import { COSTED_ITEMS, CostBook, UNIT_COST_COMPONENTS, type UnitCostEntry } from "@petwealth/domain";
+import { COSTED_ITEMS, CostBook, UNIT_COST_COMPONENTS, componentsForItem, type UnitCostEntry } from "@petwealth/domain";
 import { asc, eq, getDb, schema as s } from "@petwealth/db";
 import { z } from "zod";
 import { recordEvent } from "../audit";
@@ -20,7 +20,7 @@ export const unitCostInputSchema = z
     /** Dollars as typed, e.g. "14.00". */
     amount: z.coerce.number().min(0, "A cost can't be negative.").max(10_000, "That looks too high for one kit."),
   })
-  .refine((v) => COSTED_ITEMS.find((c) => c.item === v.item)!.components.includes(v.component), { message: "That cost doesn't apply to this item.", path: ["component"] });
+  .refine((v) => componentsForItem(v.item).includes(v.component), { message: "That cost doesn't apply to this item.", path: ["component"] });
 
 /** Every unit cost on file, oldest first. */
 export async function loadUnitCosts(): Promise<(UnitCostEntry & { id: string; createdAt: Date })[]> {
