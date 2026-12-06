@@ -8,6 +8,7 @@ import { AuthedImage, Button, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type Kit } from "@/lib/api";
 import { colors } from "@/lib/theme";
 import { downloadAuthed, saveImageToPhotos, shareFile } from "./files";
+import { PickupBooked, SchedulePickup } from "./pickup";
 import { Tip } from "./steps";
 
 export const SUPPORT_EMAIL = "support@petwealth.com";
@@ -58,8 +59,18 @@ function LabelReady({ kit, mailer }: { kit: Kit; mailer: Mailer }) {
   const pdf = mailer.labelFormat === "pdf";
   const labelPath = `/api/mailers/${mailer.id}/label`;
   const [zoom, setZoom] = useState(false);
+  if (kit.pickups && mailer.pickup) {
+    // A FedEx driver is coming: the booking, then the label to print and attach.
+    return (
+      <View style={{ gap: 16 }}>
+        <PickupBooked code={kit.code} mailerId={mailer.id} pickup={mailer.pickup} />
+        <PdfButtons mailer={mailer} />
+      </View>
+    );
+  }
   return (
     <View style={{ gap: 16 }}>
+      {kit.pickups ? <SchedulePickup code={kit.code} mailerId={mailer.id} hasQrCode={mailer.labelFormat === "qr_png"} /> : null}
       <T weight="semibold" size={23}>
         {pdf ? "Your return shipping label is ready!" : "Your shipping label is ready"}
       </T>

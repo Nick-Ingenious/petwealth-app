@@ -1,6 +1,6 @@
 import { FedExCarrier, type FedExReturnsConfig } from "./fedex";
 import { TestCarrier } from "./test-carrier";
-import type { Carrier } from "./types";
+import type { Carrier, Pickups } from "./types";
 
 export * from "./fedex";
 export * from "./test-carrier";
@@ -15,7 +15,7 @@ export * from "./types";
  * Vercel production requires FedEx with QR returns: a missing setting is an
  * error there, never fake codes or a silent switch to printed labels.
  */
-export function getCarrier(env: Record<string, string | undefined> = process.env): Carrier {
+export function getCarrier(env: Record<string, string | undefined> = process.env): Carrier & Pickups {
   const production = env.VERCEL_ENV === "production";
   // Trimmed: a key pasted into Vercel with a stray tab or line break fails
   // FedEx OAuth with a misleading "credentials not valid".

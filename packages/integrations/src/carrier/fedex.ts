@@ -16,7 +16,25 @@
  * test account can't ship Ground, so previews use FEDEX_RETURN_SERVICE_TYPE=FEDEX_2_DAY.
  */
 import QRCode from "qrcode";
-import { CarrierError, RmaInUseError, type Address, type Carrier, type CreatedShipment, type RateQuote, type RateQuoteRequest, type ReturnShipmentRequest, type TrackStatus, type TrackingUpdate } from "./types";
+import {
+  CarrierError,
+  RmaInUseError,
+  type Address,
+  type Carrier,
+  type CreatedShipment,
+  type PickupDay,
+  type PickupRequest,
+  type Pickups,
+  type RateQuote,
+  type RateQuoteRequest,
+  type ReturnShipmentRequest,
+  type ScheduledPickup,
+  type TrackStatus,
+  type TrackingUpdate,
+} from "./types";
+
+/** FedEx "HH:MM:SS" → "HH:MM". */
+const hhmm = (t: string) => t.slice(0, 5);
 
 export interface FedExReturnsConfig {
   /** FedEx Returns retailer id (FEDEX_RETAILER_ID). */
@@ -140,7 +158,7 @@ function weightInLbs(w: { unit?: string; value?: string | number }[] | undefined
 
 const normEmail = (e: string | undefined) => (e ?? "").trim().toLowerCase();
 
-export class FedExCarrier implements Carrier {
+export class FedExCarrier implements Carrier, Pickups {
   readonly name = "fedex" as const;
   private token: { value: string; expiresAt: number } | null = null;
   private readonly http: typeof fetch;
@@ -149,7 +167,7 @@ export class FedExCarrier implements Carrier {
     this.http = cfg.fetch ?? fetch;
   }
 
-  private async request<T>(path: string, body: unknown, opts: { form?: boolean; returnsApi?: boolean } = {}): Promise<T> {
+  private async request<T>(path: string, body: unknown, opts: { form?: boolean; returnsApi?: boolean; method?: "POST" | "PUT" } = {}): Promise<T> {
     let headers: Record<string, string>;
     if (opts.form) {
       headers = { "content-type": "application/x-www-form-urlencoded" };
@@ -162,7 +180,7 @@ export class FedExCarrier implements Carrier {
     let res: Response;
     try {
       res = await this.http(`${BASE_URL[this.cfg.environment]}${path}`, {
-        method: "POST",
+        method: opts.method ?? "POST",
         headers,
         body: opts.form ? new URLSearchParams(body as Record<string, string>).toString() : JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -340,6 +358,86 @@ export class FedExCarrier implements Carrier {
     const cents = netChargeCents(reply?.ratedShipmentDetails);
     if (cents == null) throw new CarrierError(`FedEx gave no rate for ${req.serviceType} ${req.fromPostalCode} to ${req.toPostalCode}`, false, res);
     return { cents, serviceType: reply?.serviceType ?? req.serviceType };
+  }
+
+  // ── Pickups ──────────────────────────────────────────────────────────────
+  // Pickup Request API, verified against the FedEx sandbox on 2026-12-06.
+  // The package must already carry a printed label: a driver can't use a QR code.
+
+  /** Express labels (FedEx 2Day) need an Express pickup; Ground labels a Ground one. */
+  private get pickupCarrierCode() {
+    return /GROUND|HOME_DELIVERY/.test(this.cfg.returnServiceType) ? "FDXG" : "FDXE";
+  }
+
+  async pickupDays(address: Address): Promise<PickupDay[]> {
+    const res = await this.request<{
+      output?: {
+        options?: {
+          available?: boolean;
+          pickupDate?: string;
+          readyTimeOptions?: string[];
+          latestTimeOptions?: string[];
+          defaultReadyTime?: string;
+          defaultLatestTimeOptions?: string;
+        }[];
+      };
+    }>("/pickup/v1/pickups/availabilities", {
+      pickupAddress: { ...toFedExParty(address).address, residential: true },
+      pickupRequestType: ["SAME_DAY", "FUTURE_DAY"],
+      dispatchDate: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }),
+      carriers: [this.pickupCarrierCode],
+      countryRelationship: "DOMESTIC",
+    });
+    const days = new Map<string, PickupDay>();
+    for (const o of res.output?.options ?? []) {
+      if (!o.available || !o.pickupDate || !o.readyTimeOptions?.length || days.has(o.pickupDate)) continue;
+      days.set(o.pickupDate, {
+        date: o.pickupDate,
+        readyTimes: o.readyTimeOptions.map(hhmm),
+        latestTimes: (o.latestTimeOptions ?? []).map(hhmm),
+        defaultReadyTime: o.defaultReadyTime ? hhmm(o.defaultReadyTime) : null,
+        defaultLatestTime: o.defaultLatestTimeOptions ? hhmm(o.defaultLatestTimeOptions) : null,
+      });
+    }
+    return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  }
+
+  async schedulePickup(req: PickupRequest): Promise<ScheduledPickup> {
+    const party = toFedExParty(req.address);
+    const res = await this.request<{ output?: { pickupConfirmationCode?: string; location?: string } }>("/pickup/v1/pickups", {
+      associatedAccountNumber: { value: this.cfg.accountNumber },
+      originDetail: {
+        pickupLocation: { contact: party.contact, address: { ...party.address, residential: true } },
+        // FedEx reads this as local time at the pickup address.
+        readyDateTimestamp: `${req.date}T${req.readyTime}:00Z`,
+        customerCloseTime: `${req.latestTime}:00`,
+        packageLocation: "FRONT",
+      },
+      totalWeight: { units: "LB", value: Math.max(1, req.weightLbs) },
+      packageCount: req.packageCount,
+      carrierCode: this.pickupCarrierCode,
+      countryRelationships: "DOMESTIC",
+      ...(req.trackingNumber ? { trackingNumber: req.trackingNumber } : {}),
+      remarks: ["Petwealth sample return", req.instructions].filter(Boolean).join(". ").slice(0, 60),
+    });
+    const confirmationCode = res.output?.pickupConfirmationCode;
+    if (!confirmationCode) throw new CarrierError("FedEx scheduled no pickup (no confirmation number)", false, res);
+    return { confirmationCode, location: res.output?.location ?? "" };
+  }
+
+  async cancelPickup(p: ScheduledPickup & { date: string }): Promise<void> {
+    await this.request(
+      "/pickup/v1/pickups/cancel",
+      {
+        associatedAccountNumber: { value: this.cfg.accountNumber },
+        pickupConfirmationCode: p.confirmationCode,
+        scheduledDate: p.date,
+        location: p.location,
+        carrierCode: this.pickupCarrierCode,
+        remarks: "Cancelled by the customer",
+      },
+      { method: "PUT" },
+    );
   }
 
   // ── Tracking ─────────────────────────────────────────────────────────────

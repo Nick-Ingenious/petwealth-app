@@ -254,6 +254,62 @@ describe("FedExCarrier QR returns (FedEx Returns API)", () => {
   });
 });
 
+describe("FedExCarrier pickups", () => {
+  const cfg = { ...fedexCfg, returnServiceType: "FEDEX_2_DAY" };
+
+  it("lists pickup days with their times, skipping unavailable ones", async () => {
+    const { fn, calls } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/pickup/v1/pickups/availabilities": {
+        body: {
+          output: {
+            options: [
+              { carrier: "FDXE", available: false, pickupDate: "2026-12-07", readyTimeOptions: ["09:00:00"] },
+              { carrier: "FDXE", available: true, pickupDate: "2026-12-08", readyTimeOptions: ["08:00:00", "08:30:00"], latestTimeOptions: ["13:00:00"], defaultReadyTime: "12:00:00", defaultLatestTimeOptions: "18:00:00" },
+            ],
+          },
+        },
+      },
+    });
+    const days = await new FedExCarrier({ ...cfg, fetch: fn }).pickupDays(req.from);
+    expect(days).toEqual([{ date: "2026-12-08", readyTimes: ["08:00", "08:30"], latestTimes: ["13:00"], defaultReadyTime: "12:00", defaultLatestTime: "18:00" }]);
+    const body = JSON.parse(String(calls[1]!.init.body));
+    expect(body).toMatchObject({ carriers: ["FDXE"], pickupAddress: { postalCode: "94110", residential: true } });
+  });
+
+  it("books an Express pickup for 2Day labels and cancels it with PUT", async () => {
+    const { fn, calls } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/pickup/v1/pickups": { body: { output: { pickupConfirmationCode: "3034", location: "NQAA" } } },
+      "/pickup/v1/pickups/cancel": { body: { output: { cancelConfirmationMessage: "Requested pickup has been cancelled Successfully." } } },
+    });
+    const c = new FedExCarrier({ ...cfg, fetch: fn });
+    const booked = await c.schedulePickup({ address: req.from, date: "2026-12-08", readyTime: "09:00", latestTime: "17:00", packageCount: 1, weightLbs: 1, trackingNumber: "794600000001", instructions: "Front porch" });
+    expect(booked).toEqual({ confirmationCode: "3034", location: "NQAA" });
+    const body = JSON.parse(String(calls[1]!.init.body));
+    expect(body).toMatchObject({
+      associatedAccountNumber: { value: "740561073" },
+      carrierCode: "FDXE",
+      trackingNumber: "794600000001",
+      originDetail: { readyDateTimestamp: "2026-12-08T09:00:00Z", customerCloseTime: "17:00:00", pickupLocation: { address: { residential: true } } },
+      remarks: "Petwealth sample return. Front porch",
+    });
+
+    await c.cancelPickup({ ...booked, date: "2026-12-08" });
+    expect(calls[2]!.init.method).toBe("PUT");
+    expect(JSON.parse(String(calls[2]!.init.body))).toMatchObject({ pickupConfirmationCode: "3034", location: "NQAA", scheduledDate: "2026-12-08", carrierCode: "FDXE" });
+  });
+
+  it("books a Ground pickup for Ground labels", async () => {
+    const { fn, calls } = fakeFetch({
+      "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },
+      "/pickup/v1/pickups": { body: { output: { pickupConfirmationCode: "1", location: "X" } } },
+    });
+    await new FedExCarrier({ ...fedexCfg, fetch: fn }).schedulePickup({ address: req.from, date: "2026-12-08", readyTime: "09:00", latestTime: "17:00", packageCount: 1, weightLbs: 1 });
+    expect(JSON.parse(String(calls[1]!.init.body)).carrierCode).toBe("FDXG");
+  });
+});
+
 describe("TestCarrier", () => {
   it("creates a scannable QR label and simulates tracking over time", async () => {
     let now = Date.parse("2026-11-22T12:00:00Z");
