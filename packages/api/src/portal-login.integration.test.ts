@@ -8,7 +8,7 @@ import { ALL_PERMISSIONS } from "@petwealth/domain";
 import { and, eq, getDb, schema as s } from "@petwealth/db";
 import type { StaffContext } from "./context";
 import { resetPortalLogin } from "./services/customers";
-import { resolveCustomerContext } from "./services/portal";
+import { relinkPreviewLogin, resolveCustomerContext } from "./services/portal";
 
 const run = process.env.RUN_DB_TESTS === "1";
 const staff: StaffContext = {
@@ -64,5 +64,31 @@ describe.skipIf(!run)("portal login (db)", () => {
     expect(await resetPortalLogin(staff, c.id)).toEqual({ reset: false });
     const viewer: StaffContext = { ...staff, role: "customer_support", permissions: new Set(["customers.view"]) };
     await expect(resetPortalLogin(viewer, c.id)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("moves a production customer's row onto the preview's Clerk user, on previews only", async () => {
+    const c = await importedCustomer();
+    const production = clerkId();
+    await resolveCustomerContext({ clerkUserId: production, email: c.email });
+    const preview = clerkId();
+    expect(await resolveCustomerContext({ clerkUserId: preview, email: c.email })).toBeNull();
+
+    expect(await relinkPreviewLogin({ clerkUserId: preview, email: c.email }, { VERCEL_ENV: "production" })).toBeNull();
+    expect((await byId(c.id))?.clerkUserId).toBe(production);
+
+    expect(await relinkPreviewLogin({ clerkUserId: preview, email: c.email.toUpperCase() }, { VERCEL_ENV: "preview" })).toMatchObject({ customerId: c.id });
+    expect((await byId(c.id))?.clerkUserId).toBe(preview);
+    const events = await getDb().select().from(s.events).where(and(eq(s.events.entityId, c.id), eq(s.events.type, "customer.login_relinked_preview")));
+    expect(events).toHaveLength(1);
+  });
+
+  it("leaves rows alone when the preview's Clerk user already has another customer", async () => {
+    const a = await importedCustomer();
+    const b = await importedCustomer();
+    const user = clerkId();
+    await resolveCustomerContext({ clerkUserId: clerkId(), email: a.email });
+    await resolveCustomerContext({ clerkUserId: user, email: b.email });
+    expect(await relinkPreviewLogin({ clerkUserId: user, email: a.email }, { VERCEL_ENV: "preview" })).toBeNull();
+    expect((await byId(b.id))?.clerkUserId).toBe(user);
   });
 });
