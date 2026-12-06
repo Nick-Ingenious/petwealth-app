@@ -2,6 +2,7 @@ import { getPortalHome } from "@petwealth/api";
 import { kitDisplayName, type KitStatus } from "@petwealth/domain";
 import { requireCustomer } from "@/lib/auth";
 import { CLERK_ENABLED } from "@/lib/env";
+import { REVENUE_MOCKUPS } from "@/lib/mockups";
 import { Dashboard, type TestRow } from "./dashboard";
 
 export const metadata = { title: "Dashboard" };
@@ -44,5 +45,5 @@ export default async function HomePage() {
     .sort((a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime())
     .map(({ registeredAt, ...r }) => ({ ...r, date: dateFmt.format(new Date(registeredAt)) }));
 
-  return <Dashboard greeting={greetingFor(home.profile.firstName)} firstName={home.profile.firstName} rows={rows} clerk={CLERK_ENABLED} />;
+  return <Dashboard greeting={greetingFor(home.profile.firstName)} firstName={home.profile.firstName} rows={rows} clerk={CLERK_ENABLED} mockups={REVENUE_MOCKUPS} />;
 }

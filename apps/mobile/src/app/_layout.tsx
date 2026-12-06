@@ -12,6 +12,7 @@ import { ApiError, DEV_BYPASS, keys, useApi, type Home } from "@/lib/api";
 import { usePushRegistration } from "@/lib/push";
 import { colors, fontFiles } from "@/lib/theme";
 import { LoadError, Loading } from "@/components/ui";
+import { statusBar } from "@/lib/status-bar";
 
 SplashScreen.preventAutoHideAsync();
 
@@ -82,7 +83,7 @@ function RootNavigator() {
   const needsOnboarding = Boolean(home.data?.profile.needsOnboarding);
 
   return (
-    <Stack screenOptions={{ headerShown: false, statusBarStyle: "dark", contentStyle: { backgroundColor: colors.canvas } }}>
+    <Stack screenOptions={{ headerShown: false, ...statusBar("dark"), contentStyle: { backgroundColor: colors.canvas } }}>
       <Stack.Protected guard={!signedIn}>
         <Stack.Screen name="sign-in" />
         <Stack.Screen name="sign-up" />
@@ -110,6 +111,14 @@ function RootNavigator() {
         <Stack.Screen name="pets/[id]" />
         <Stack.Screen name="my-information" />
         <Stack.Screen name="delete-account" />
+        {/* Revenue mockups (design review only; each screen redirects home unless the flag is on). */}
+        <Stack.Screen name="refer/index" />
+        <Stack.Screen name="refer/invites" />
+        <Stack.Screen name="plans/index" />
+        <Stack.Screen name="plans/[id]" />
+        <Stack.Screen name="plans/checkout" />
+        <Stack.Screen name="subscription" />
+        <Stack.Screen name="mockups" />
       </Stack.Protected>
     </Stack>
   );
