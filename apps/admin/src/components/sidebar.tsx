@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Barcode, BookOpen, Building2, ChartColumn, FileUp, FlaskConical, ImageIcon, KeyRound, LayoutGrid, Megaphone, Microscope, Package, PawPrint, QrCode, Receipt, Send, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
+import { Barcode, BookOpen, Building2, ChartColumn, CircleDollarSign, FileUp, FlaskConical, ImageIcon, KeyRound, LayoutGrid, Megaphone, Microscope, Package, PawPrint, QrCode, Receipt, Send, ShieldCheck, Truck, Users, type LucideIcon } from "lucide-react";
 import { cn } from "@petwealth/ui";
 import type { NavItem } from "./nav";
 
 const ICONS: Record<string, LucideIcon> = {
-  dashboard: LayoutGrid, reports: ChartColumn, acquisition: Megaphone, orders: Package, kits: FlaskConical, kitIds: QrCode, customers: Users, pets: PawPrint, breedPictures: ImageIcon, messages: Send,
+  dashboard: LayoutGrid, reports: ChartColumn, revenue: CircleDollarSign, acquisition: Megaphone, orders: Package, kits: FlaskConical, kitIds: QrCode, customers: Users, pets: PawPrint, breedPictures: ImageIcon, messages: Send,
   receive: Barcode, results: Microscope, upload: FileUp, returns: Truck,
   wholesale: Building2, costs: Receipt, users: ShieldCheck, permissions: KeyRound, api: BookOpen,
 };
 
 export function Sidebar({ sections }: { sections: { section: string; items: NavItem[] }[] }) {
   const pathname = usePathname();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  // The longest matching item wins, so /reports/revenue highlights Revenue and not Reports.
+  const hrefs = sections.flatMap((s) => s.items.map((i) => i.href));
+  const matches = (href: string) =>
+    href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
+  const isActive = (href: string) =>
+    matches(href) && !hrefs.some((h) => h.length > href.length && h.startsWith(href) && matches(h));
   return (
     <nav aria-label="Main" className="flex flex-col gap-6 px-3 py-4">
       {sections.map((s) => (

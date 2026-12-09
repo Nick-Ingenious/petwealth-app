@@ -37,6 +37,7 @@ import {
   type AcquisitionChannel,
   PANELS,
   ROLE_KEYS,
+  SALES_CHANNELS,
   SPECIES,
   TEST_TYPES,
   type ControlReading,
@@ -81,6 +82,7 @@ export const notificationStatusEnum = pgEnum("notification_status", ["queued", "
 export const actorTypeEnum = pgEnum("actor_type", ["staff", "customer", "system", "integration"]);
 export const webhookStatusEnum = pgEnum("webhook_status", ["received", "processed", "ignored", "failed"]);
 export const adPlatformEnum = pgEnum("ad_platform", AD_PLATFORMS);
+export const salesChannelEnum = pgEnum("sales_channel", SALES_CHANNELS);
 
 const id = () => uuid().primaryKey().default(sql`gen_random_uuid()`);
 const timestamps = {
@@ -221,6 +223,8 @@ export const wholesaleAccounts = pgTable(
   {
     id: id(),
     name: text().notNull(),
+    /** Which revenue plan line this company's orders count towards (Chewy is retail). */
+    channel: salesChannelEnum().notNull().default("independents"),
     createdByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
     ...timestamps,
   },
@@ -265,6 +269,9 @@ export const orders = pgTable(
     utmCampaign: text(),
     gclid: text(),
     fbclid: text(),
+    /** Shopify order tags (Faire orders are tagged "Wholesale") and sales channel, for the Revenue report. */
+    shopifyTags: text().array(),
+    shopifySourceName: text(),
     ...timestamps,
   },
   (t) => [
@@ -769,6 +776,27 @@ export const unitCosts = pgTable(
     ...timestamps,
   },
   (t) => [uniqueIndex("unit_costs_item_component_from_idx").on(t.item, t.component, t.effectiveFrom)],
+);
+
+/**
+ * Monthly revenue targets per sales channel, edited on the admin Revenue plan
+ * page and read by the Revenue report. Kept out of code because the repo is
+ * public. `month` is the first of the month.
+ */
+export const revenuePlan = pgTable(
+  "revenue_plan",
+  {
+    id: id(),
+    month: date({ mode: "string" }).notNull(),
+    channel: salesChannelEnum().notNull(),
+    cents: integer().notNull(),
+    updatedByStaffId: uuid().references(() => staffUsers.id, { onDelete: "set null" }),
+    ...timestamps,
+  },
+  (t) => [
+    uniqueIndex("revenue_plan_month_channel_idx").on(t.month, t.channel),
+    check("revenue_plan_first_of_month", sql`extract(day from ${t.month}) = 1`),
+  ],
 );
 
 /** Last sync per platform, so the page can say how fresh the numbers are. */

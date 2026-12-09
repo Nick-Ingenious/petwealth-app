@@ -19,7 +19,14 @@
  * Every path is idempotent: Shopify retries deliveries and can send the same
  * event twice, so re-processing an already-handled order is a no-op.
  */
-import { isUnresolvedGoogleVisit, panelsForTestType, parseKitProductTitle, type KitStatus } from "@petwealth/domain";
+import {
+  SALES_CHANNEL_INFO,
+  isUnresolvedGoogleVisit,
+  panelsForTestType,
+  parseKitProductTitle,
+  salesChannelFor,
+  type KitStatus,
+} from "@petwealth/domain";
 import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import {
   ShopifyPayloadError,
@@ -165,6 +172,15 @@ export function attributionColumns(order: NormalizedOrder) {
   };
 }
 
+/** Tags and the creating sales channel, which decide the order's line on the Revenue report. */
+export const tagColumns = (order: NormalizedOrder) => ({
+  shopifyTags: order.tags,
+  shopifySourceName: order.sourceName,
+});
+
+const sameTags = (a: readonly string[] | null, b: readonly string[]) =>
+  (a ?? []).join("\n") === b.join("\n");
+
 export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIntakeOptions): Promise<IntakeResult> {
   if (order.isTest && !opts.acceptTestOrders) return { status: "ignored", reason: "Shopify test order" };
   if (order.cancelledAt) return { status: "ignored", reason: "Order is already cancelled in Shopify" };
@@ -200,6 +216,7 @@ export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
         shippingAddressId: address?.id ?? null,
         placedAt: order.placedAt,
         ...attributionColumns(order),
+        ...tagColumns(order),
       })
       // orders/create and orders/paid can arrive together for the same order.
       .onConflictDoNothing({ target: s.orders.shopifyOrderId })
@@ -341,7 +358,7 @@ export async function refundShopifyOrder(order: NormalizedOrder): Promise<Intake
 export async function updateShopifyOrder(order: NormalizedOrder, opts: ShopifyIntakeOptions): Promise<IntakeResult> {
   const known = await getDb().query.orders.findFirst({
     where: eq(s.orders.shopifyOrderId, order.shopifyOrderId),
-    columns: { id: true, acquisitionChannel: true },
+    columns: { id: true, acquisitionChannel: true, shopifyTags: true, shopifySourceName: true },
   });
   if (!known) {
     if (order.cancelledAt || order.financialStatus === "refunded") return { status: "ignored", reason: "Never imported, and cancelled or refunded" };
@@ -351,8 +368,13 @@ export async function updateShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
   if (known.acquisitionChannel == null && order.attribution.channel !== "unknown") {
     await getDb().update(s.orders).set(attributionColumns(order)).where(eq(s.orders.id, known.id));
   }
+  // Staff tag wholesale orders in Shopify, sometimes after the order came in.
+  const tagsChanged =
+    !sameTags(known.shopifyTags, order.tags) || known.shopifySourceName !== order.sourceName;
+  if (tagsChanged)
+    await getDb().update(s.orders).set(tagColumns(order)).where(eq(s.orders.id, known.id));
   if (order.financialStatus === "refunded") return refundShopifyOrder(order);
-  return { status: "ignored", reason: "No change we track" };
+  return { status: "ignored", reason: tagsChanged ? "Tags updated" : "No change we track" };
 }
 
 // ── Fulfilments ───────────────────────────────────────────────────────
@@ -756,6 +778,115 @@ export async function backfillOrderAttribution(opts: {
           result.updated++;
           const channel = cols.acquisitionChannel ?? "unknown";
           result.byChannel[channel] = (result.byChannel[channel] ?? 0) + 1;
+        } catch (e) {
+          result.errors.push(
+            `${String(payload.name)}: ${e instanceof Error ? e.message : String(e)}`,
+          );
+        }
+      }
+      opts.onPage?.(result);
+    }
+  } catch (e) {
+    if (e instanceof ShopifyPayloadError) throw invalid(e.message);
+    throw e;
+  }
+  return result;
+}
+
+export interface OrderTagBackfillResult {
+  /** Orders Shopify returned for the date range. */
+  checked: number;
+  /** Not in our database. */
+  notHere: number;
+  /** Tags already match. */
+  unchanged: number;
+  /** Written (or, on a dry run, would be). */
+  updated: number;
+  /** Updated orders that now count as wholesale on the Revenue report. */
+  wholesale: number;
+  errors: string[];
+}
+
+/**
+ * Copy Shopify order tags and source name onto orders we already have, for
+ * orders created from `from` up to `to` (YYYY-MM-DD, `to` exclusive). Faire
+ * orders are tagged Wholesale, which moves them off direct-to-consumer on the
+ * Revenue report. Safe to rerun. Run from `pnpm --filter @petwealth/api tags:backfill`.
+ */
+export async function backfillOrderTags(opts: {
+  from: string;
+  to: string;
+  dryRun?: boolean;
+  shopDomain?: string | null;
+  clientId?: string | null;
+  clientSecret?: string | null;
+  accessToken?: string | null;
+  apiVersion?: string;
+  fetchImpl?: typeof fetch;
+  onPage?: (soFar: OrderTagBackfillResult) => void;
+}): Promise<OrderTagBackfillResult> {
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (!day.test(opts.from) || !day.test(opts.to) || opts.from >= opts.to)
+    throw invalid("Choose a start date before the end date.");
+  const accessToken = await adminToken(opts);
+  const api = {
+    shopDomain: opts.shopDomain!,
+    accessToken,
+    apiVersion: opts.apiVersion,
+    fetchImpl: opts.fetchImpl,
+  };
+  const db = getDb();
+  const result: OrderTagBackfillResult = {
+    checked: 0,
+    notHere: 0,
+    unchanged: 0,
+    updated: 0,
+    wholesale: 0,
+    errors: [],
+  };
+  try {
+    for await (const payloads of pageOrdersCreatedBetween(api, opts.from, opts.to)) {
+      result.checked += payloads.length;
+      const ids = payloads.map((p) => String(p.id));
+      const rows = ids.length
+        ? await db
+            .select({
+              id: s.orders.id,
+              shopifyOrderId: s.orders.shopifyOrderId,
+              source: s.orders.source,
+              tags: s.orders.shopifyTags,
+              sourceName: s.orders.shopifySourceName,
+            })
+            .from(s.orders)
+            .where(inArray(s.orders.shopifyOrderId, ids))
+        : [];
+      const here = new Map(rows.map((r) => [r.shopifyOrderId!, r]));
+      for (const payload of payloads) {
+        const mine = here.get(String(payload.id));
+        if (!mine) {
+          result.notHere++;
+          continue;
+        }
+        try {
+          const order = normalizeShopifyOrder(payload);
+          if (sameTags(mine.tags, order.tags) && mine.sourceName === order.sourceName) {
+            result.unchanged++;
+            continue;
+          }
+          if (!opts.dryRun)
+            await db.update(s.orders).set(tagColumns(order)).where(eq(s.orders.id, mine.id));
+          result.updated++;
+          if (
+            SALES_CHANNEL_INFO[
+              salesChannelFor({
+                source: mine.source,
+                shopifyTags: order.tags,
+                shopifySourceName: order.sourceName,
+              })
+            ].segment === "wholesale"
+          ) {
+            result.wholesale++;
+          }
         } catch (e) {
           result.errors.push(`${String(payload.name)}: ${e instanceof Error ? e.message : String(e)}`);
         }

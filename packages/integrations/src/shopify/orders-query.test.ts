@@ -31,6 +31,23 @@ function node(id: number, firstVisit?: FirstVisit | null) {
 
 const attribution = (n: ReturnType<typeof node>) => normalizeShopifyOrder(graphqlOrderToWebhookPayload(n)).attribution;
 
+describe("graphqlOrderToWebhookPayload tags", () => {
+  it("joins GraphQL tags into the webhook's comma-separated string", () => {
+    const o = normalizeShopifyOrder(
+      graphqlOrderToWebhookPayload({
+        ...node(9),
+        tags: ["Wholesale", "Faire"],
+        sourceName: "faire",
+      }),
+    );
+    expect(o).toMatchObject({ tags: ["Wholesale", "Faire"], sourceName: "faire" });
+    expect(normalizeShopifyOrder(graphqlOrderToWebhookPayload(node(10)))).toMatchObject({
+      tags: [],
+      sourceName: null,
+    });
+  });
+});
+
 describe("ORDERS_CREATED_QUERY", () => {
   it("asks for the first visit from the customer journey, and still no customer or product fields", () => {
     expect(ORDERS_CREATED_QUERY).toMatch(/customerJourneySummary \{\s*firstVisit \{ landingPage referrerUrl source utmParameters \{ source medium campaign \} \}/);

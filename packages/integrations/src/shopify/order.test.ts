@@ -36,6 +36,16 @@ describe("normalizeShopifyOrder", () => {
     expect(paid.attribution).toMatchObject({ channel: "meta_ads", utmCampaign: "bf", fbclid: "IwAR1" });
   });
 
+  it("reads tags and the sales channel that created the order", () => {
+    expect(order).toMatchObject({ tags: ["ignored"], sourceName: null });
+    const faire = normalizeShopifyOrder({
+      ...JSON.parse(fixture),
+      tags: "Wholesale, Faire",
+      source_name: "faire",
+    });
+    expect(faire).toMatchObject({ tags: ["Wholesale", "Faire"], sourceName: "faire" });
+  });
+
   it("maps money to integer cents", () => {
     expect(order).toMatchObject({ subtotalCents: 37800, discountCents: 3780, taxCents: 2466, totalCents: 36486, shippingCents: 0 });
   });
