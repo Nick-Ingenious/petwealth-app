@@ -39,6 +39,8 @@ export const ORDERS_CREATED_QUERY = /* GraphQL */ `
         totalTaxSet { shopMoney { amount } }
         totalPriceSet { shopMoney { amount } }
         totalShippingPriceSet { shopMoney { amount } }
+        tags
+        sourceName
         customerJourneySummary {
           firstVisit { landingPage referrerUrl source utmParameters { source medium campaign } }
         }
@@ -101,6 +103,8 @@ export function graphqlOrderToWebhookPayload(o: Gql): Record<string, unknown> {
     total_tax: amount(o.totalTaxSet as Money),
     total_price: amount(o.totalPriceSet as Money),
     total_shipping_price_set: { shop_money: { amount: amount(o.totalShippingPriceSet as Money) } },
+    tags: Array.isArray(o.tags) ? o.tags.join(", ") : null,
+    source_name: typeof o.sourceName === "string" ? o.sourceName : null,
     landing_site: visit?.landingPage ?? null,
     referring_site: visit?.referrerUrl ?? null,
     utm_source: visit?.utmParameters?.source ?? null,
