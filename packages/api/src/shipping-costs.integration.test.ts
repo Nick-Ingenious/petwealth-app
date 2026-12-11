@@ -10,7 +10,7 @@ import { eq, getDb, schema as s } from "@petwealth/db";
 import { TestCarrier } from "@petwealth/integrations/carrier";
 import type { StaffContext } from "./context";
 import { priceShipments, shipmentsToPrice } from "./services/shipping-costs";
-import { addUnitCost, deleteUnitCost, loadCostBook } from "./services/unit-costs";
+import { addUnitCost, deleteUnitCost, updateUnitCost, loadCostBook } from "./services/unit-costs";
 
 const run = process.env.RUN_DB_TESTS === "1";
 
@@ -76,10 +76,20 @@ describe.skipIf(!run)("shipping costs and unit costs (db)", () => {
     const book = await loadCostBook();
     expect(book.cents("oral", "unit", new Date(`${year}-03-02T12:00:00Z`))).toBe(810);
 
+    // Edit corrects the amount and date in place, but won't land on another cost's date.
+    const edited = await updateUnitCost(staff, cost.id, { amount: "8.25", effectiveFrom: `${year}-02-15` });
+    expect(edited).toMatchObject({ cents: 825, effectiveFrom: `${year}-02-15` });
+    expect((await loadCostBook()).cents("oral", "unit", new Date(`${year}-02-20T12:00:00Z`))).toBe(825);
+    const later = await addUnitCost(staff, { item: "oral", component: "unit", effectiveFrom: `${year}-04-01`, amount: "9" });
+    await expect(updateUnitCost(staff, cost.id, { amount: "8.25", effectiveFrom: `${year}-04-01` })).rejects.toThrow(/already a cost/);
+    await expect(updateUnitCost(staff, cost.id, { amount: "-1", effectiveFrom: `${year}-02-15` })).rejects.toThrow();
+    await deleteUnitCost(staff, later.id);
+
     await deleteUnitCost(staff, cost.id);
     await deleteUnitCost(staff, kitLab.id);
     expect((await loadCostBook()).cents("oral", "unit", new Date(`${year}-03-02T12:00:00Z`))).not.toBe(810);
     const events = await getDb().select().from(s.events).where(eq(s.events.entityId, cost.id));
-    expect(events.map((e) => e.type).sort()).toEqual(["unit_cost.added", "unit_cost.deleted"]);
+    expect(events.map((e) => e.type).sort()).toEqual(["unit_cost.added", "unit_cost.deleted", "unit_cost.updated"]);
+    expect(events.find((e) => e.type === "unit_cost.updated")?.payload).toMatchObject({ from: { cents: 810 }, to: { cents: 825 } });
   });
 });

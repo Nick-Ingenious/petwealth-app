@@ -4,7 +4,7 @@ import { startTransition, useActionState, useEffect, useState } from "react";
 import { COSTED_ITEMS, UNIT_COST_COMPONENT_LABEL, componentsForItem, type UnitCostComponent } from "@petwealth/domain";
 import { Button, Field, Input, Select } from "@petwealth/ui";
 import type { ActionResult } from "@/lib/action";
-import { addUnitCostAction, deleteUnitCostAction } from "./actions";
+import { addUnitCostAction, deleteUnitCostAction, updateUnitCostAction } from "./actions";
 import { ITEM_LABEL } from "./shared";
 
 function Result({ state }: { state: ActionResult | null }) {
@@ -106,6 +106,68 @@ export function DeleteCostButton({ id, label }: { id: string; label: string }) {
         {pending ? "Deleting…" : "Delete"}
       </button>
       {state && !state.ok ? <span className="text-xs font-semibold text-pw-bad">{state.error}</span> : null}
+    </form>
+  );
+}
+
+/**
+ * Edit and Delete for one cost on file. Edit corrects the amount or date in
+ * place (every order it covers is recosted); a price change from a date on is
+ * a new cost instead, added above.
+ */
+export function CostActions({ id, cents, effectiveFrom, label }: { id: string; cents: number; effectiveFrom: string; label: string }) {
+  const [editing, setEditing] = useState(false);
+  const [state, action, pending] = useActionState<ActionResult | null, FormData>(updateUnitCostAction, null);
+  const errors = state && !state.ok ? state.fieldErrors : undefined;
+
+  useEffect(() => {
+    if (state?.ok) setEditing(false);
+  }, [state]);
+
+  if (!editing) {
+    return (
+      <span className="inline-flex items-center gap-3">
+        <button type="button" onClick={() => setEditing(true)} className="text-xs font-medium text-pw-ink-3 hover:text-pw-teal hover:underline">
+          Edit
+        </button>
+        <DeleteCostButton id={id} label={label} />
+      </span>
+    );
+  }
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="flex w-full flex-wrap items-center justify-end gap-2 pt-1"
+    >
+      <input type="hidden" name="id" value={id} />
+      <label className="sr-only" htmlFor={`edit-amount-${id}`}>
+        Amount ($)
+      </label>
+      <Input
+        id={`edit-amount-${id}`}
+        name="amount"
+        inputMode="decimal"
+        defaultValue={(cents / 100).toFixed(2)}
+        aria-invalid={!!errors?.amount}
+        className="h-8 w-24 text-sm tabular-nums"
+        required
+        autoFocus
+      />
+      <label className="sr-only" htmlFor={`edit-from-${id}`}>
+        Applies from
+      </label>
+      <Input id={`edit-from-${id}`} name="effectiveFrom" type="date" defaultValue={effectiveFrom} aria-invalid={!!errors?.effectiveFrom} className="h-8 w-40 text-sm" required />
+      <Button type="submit" size="sm" disabled={pending}>
+        {pending ? "Saving…" : "Save"}
+      </Button>
+      <button type="button" onClick={() => setEditing(false)} className="text-xs font-medium text-pw-ink-3 hover:underline">
+        Cancel
+      </button>
+      {state && !state.ok ? <span className="basis-full text-right text-xs font-semibold text-pw-bad">{errors?.amount?.[0] ?? errors?.effectiveFrom?.[0] ?? state.error}</span> : null}
     </form>
   );
 }
