@@ -143,8 +143,38 @@ export interface OrderProfit extends CostBreakdown {
   pendingCents: number;
   /** Shipping (both ways) that came from FedEx prices rather than the unit cost estimate. */
   actualShipCents: number;
+  /** Counts behind the average cost of each line (see `CostCounts`). */
+  counts: CostCounts;
   items: { testType: TestType; units: number; revenueCents: number; costCents: number }[];
 }
+
+/** What each cost line was spread over, to show its average. */
+export interface CostCounts {
+  /** Kits sold (a Complete Health Kit is one). */
+  unitsSold: number;
+  /** 1 when FedEx priced every outbound shipment of the order, with what it charged. */
+  shipOutPricedOrders: number;
+  shipOutPricedCents: number;
+  /** Kits counted as shipped back, and those whose return mailer FedEx priced, with what it charged. */
+  returnUnits: number;
+  returnPricedUnits: number;
+  returnPricedCents: number;
+  /** Times the lab charged us: each kit tested (a Complete Health Kit priced as a bundle is one), plus each rerun. */
+  labRuns: number;
+  /** 1 when the order paid a card fee. */
+  cardOrders: number;
+}
+
+export const emptyCostCounts = (): CostCounts => ({
+  unitsSold: 0,
+  shipOutPricedOrders: 0,
+  shipOutPricedCents: 0,
+  returnUnits: 0,
+  returnPricedUnits: 0,
+  returnPricedCents: 0,
+  labRuns: 0,
+  cardOrders: 0,
+});
 
 /** Revenue, costs and gross profit of one order. */
 export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
@@ -174,6 +204,11 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
   const totals: CostBreakdown = { productCents: 0, shipToCustomerCents: 0, returnShipCents: 0, labCents: 0, paymentFeeCents: 0 };
   let pendingCents = 0;
   let actualShipCents = actualOut ?? 0;
+  const counts = emptyCostCounts();
+  if (actualOut != null) {
+    counts.shipOutPricedOrders = 1;
+    counts.shipOutPricedCents = actualOut;
+  }
   const items = o.items.map((i, idx) => {
     const kits = kitsByItem.get(i.id)!;
     const panels = panelsForTestType(i.testType);
@@ -189,6 +224,10 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
     const unitsKnown = Math.min(backUnits, perPanel(priced));
     const returnShip = knownCents + returnEstimate * (backUnits - unitsKnown);
     actualShipCents += knownCents;
+    counts.unitsSold += i.quantity;
+    counts.returnUnits += backUnits;
+    counts.returnPricedUnits += unitsKnown;
+    counts.returnPricedCents += unitsKnown > 0 ? knownCents : 0;
 
     const product = (cost(i.testType, "unit") + cost(i.testType, "air_freight")) * i.quantity;
     const shipOut = shipOutFor(idx);
@@ -199,9 +238,11 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
       const labUnits = Math.min(i.quantity, perPanel((k) => k.returned));
       const labPendingUnits = Math.min(i.quantity - labUnits, perPanel((k) => k.pending));
       lab = perKit * labUnits + kits.reduce((a, k) => a + (k.returned && k.reruns > 0 ? cost(k.panel, "lab_processing") * k.reruns : 0), 0);
+      counts.labRuns += labUnits + kits.reduce((a, k) => a + (k.returned ? k.reruns : 0), 0);
       pendingCents += returnEstimate * pendingUnits + perKit * labPendingUnits;
     } else {
       lab = kits.reduce((a, k) => a + (k.returned ? cost(k.panel, "lab_processing") * (1 + k.reruns) : 0), 0);
+      counts.labRuns += kits.reduce((a, k) => a + (k.returned ? 1 + k.reruns : 0), 0);
       pendingCents += returnEstimate * pendingUnits + kits.reduce((a, k) => a + (k.pending ? cost(k.panel, "lab_processing") : 0), 0);
     }
     totals.productCents += product;
@@ -213,6 +254,7 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
   });
 
   totals.paymentFeeCents = o.cardFee ? paymentFeeCents(o.totalCents) : 0;
+  if (totals.paymentFeeCents > 0) counts.cardOrders = 1;
   const costCents = totals.productCents + totals.shipToCustomerCents + totals.returnShipCents + totals.labCents + totals.paymentFeeCents;
-  return { revenueCents, ...totals, costCents, grossProfitCents: revenueCents - costCents, pendingCents, actualShipCents, items };
+  return { revenueCents, ...totals, costCents, grossProfitCents: revenueCents - costCents, pendingCents, actualShipCents, counts, items };
 }

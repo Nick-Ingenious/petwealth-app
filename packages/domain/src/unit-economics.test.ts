@@ -83,6 +83,36 @@ describe("orderProfit", () => {
     expect(p).toMatchObject({ shipToCustomerCents: 1234, returnShipCents: 900, actualShipCents: 1234 + 900 });
   });
 
+  it("counts what each cost line is spread over, for the averages", () => {
+    const p = orderProfit(
+      order({
+        items: [{ id: "i1", testType: "fecal", quantity: 2, unitPriceCents: 13900 }],
+        subtotalCents: 27800,
+        totalCents: 27800,
+        outboundShipCents: 1100,
+        kits: [kit("fecal", "returned", { reruns: 1, returnShipCents: 700 }), kit("fecal", "returned")],
+      }),
+      book(),
+    );
+    expect(p.counts).toEqual({
+      unitsSold: 2,
+      shipOutPricedOrders: 1,
+      shipOutPricedCents: 1100,
+      returnUnits: 2,
+      returnPricedUnits: 1,
+      returnPricedCents: 700,
+      labRuns: 3, // two kits tested, one of them twice
+      cardOrders: 1,
+    });
+    // A Complete Health Kit priced as a bundle is one lab run, plus its reruns.
+    const bundle = orderProfit(
+      order({ kits: [kit("fecal", "returned", { reruns: 1 }), kit("oral", "returned"), kit("respiratory", "returned")] }),
+      new CostBook([...entries, { item: "complete", component: "lab_processing", effectiveFrom: FROM, cents: 5000 }]),
+    );
+    expect(bundle.counts).toMatchObject({ unitsSold: 1, labRuns: 2, shipOutPricedOrders: 0, cardOrders: 1 });
+    expect(orderProfit(order({ cardFee: false }), book()).counts.cardOrders).toBe(0);
+  });
+
   it("splits a known outbound cost across lines and estimates unpriced returns", () => {
     const p = orderProfit(
       order({

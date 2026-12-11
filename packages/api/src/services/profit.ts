@@ -6,7 +6,7 @@
  * (see shipping-costs.ts). Return shipping counts once the customer ships a
  * kit back, and lab work once it reaches the lab.
  */
-import { orderProfit, panelsForTestType, type CostBreakdown, type Panel, type ProfitItem, type ProfitKit, type TestType } from "@petwealth/domain";
+import { emptyCostCounts, orderProfit, panelsForTestType, type CostBreakdown, type CostCounts, type Panel, type ProfitItem, type ProfitKit, type TestType } from "@petwealth/domain";
 import { getDb, schema as s, sql } from "@petwealth/db";
 import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
@@ -28,6 +28,7 @@ interface Totals extends CostBreakdown {
   grossProfitCents: number;
   pendingCents: number;
   actualShipCents: number;
+  counts: CostCounts;
 }
 const emptyTotals = (): Totals => ({
   orders: 0,
@@ -41,12 +42,36 @@ const emptyTotals = (): Totals => ({
   returnShipCents: 0,
   labCents: 0,
   paymentFeeCents: 0,
+  counts: emptyCostCounts(),
 });
 const SUMMED = ["revenueCents", "costCents", "grossProfitCents", "pendingCents", "actualShipCents", "productCents", "shipToCustomerCents", "returnShipCents", "labCents", "paymentFeeCents"] as const;
-const add = (t: Totals, o: Record<(typeof SUMMED)[number], number>) => {
+const add = (t: Totals, o: Record<(typeof SUMMED)[number], number> & { counts: CostCounts }) => {
   t.orders++;
   for (const k of SUMMED) t[k] += o[k];
+  for (const k of Object.keys(t.counts) as (keyof CostCounts)[]) t.counts[k] += o.counts[k];
 };
+
+/**
+ * What each cost line came to on average in a month, and what it's spread
+ * over. Shipping uses only what FedEx charged where it priced any packages,
+ * so it shows the real price rather than the estimate.
+ */
+function averageCosts(t: Totals) {
+  const c = t.counts;
+  const out = c.shipOutPricedOrders
+    ? { cents: per(c.shipOutPricedCents, c.shipOutPricedOrders), basis: `FedEx price for ${c.shipOutPricedOrders.toLocaleString("en-US")} of ${t.orders.toLocaleString("en-US")} orders`, estimated: false }
+    : { cents: per(t.shipToCustomerCents, t.orders), basis: "Estimate, no FedEx prices yet", estimated: true };
+  const back = c.returnPricedUnits
+    ? { cents: per(c.returnPricedCents, c.returnPricedUnits), basis: `FedEx price for ${c.returnPricedUnits.toLocaleString("en-US")} of ${c.returnUnits.toLocaleString("en-US")} kits sent back`, estimated: false }
+    : { cents: per(t.returnShipCents, c.returnUnits), basis: c.returnUnits ? "Estimate, no FedEx prices yet" : "No kits sent back yet", estimated: c.returnUnits > 0 };
+  return [
+    { key: "product", label: "Kits (landed cost + air freight)", per: "kit sold", cents: per(t.productCents, c.unitsSold), basis: `${c.unitsSold.toLocaleString("en-US")} kits sold`, estimated: false },
+    { key: "ship_out", label: "Shipping to customers", per: "order", ...out },
+    { key: "return_ship", label: "Return shipping", per: "kit sent back", ...back },
+    { key: "lab", label: "Lab processing", per: "test", cents: per(t.labCents, c.labRuns), basis: c.labRuns ? `${c.labRuns.toLocaleString("en-US")} tests run, reruns included` : "No kits at the lab yet", estimated: false },
+    { key: "card_fee", label: "Card fees (estimated)", per: "card order", cents: per(t.paymentFeeCents, c.cardOrders), basis: `${c.cardOrders.toLocaleString("en-US")} orders paid by card`, estimated: true },
+  ];
+}
 type MonthRow = { all: Totals; d2c: Totals; wholesale: Totals; firstOrders: Totals };
 const emptyMonth = (): MonthRow => ({ all: emptyTotals(), d2c: emptyTotals(), wholesale: emptyTotals(), firstOrders: emptyTotals() });
 
@@ -170,6 +195,7 @@ export async function getProfitReport(ctx: StaffContext, input: unknown, now = n
     const firstOrderProfit = per(row.firstOrders.grossProfitCents, newCustomers);
     return {
       ...row.all,
+      averageCosts: averageCosts(row.all),
       grossMarginPct: margin(row.all.grossProfitCents, row.all.revenueCents),
       adSpendCents,
       profitAfterAdsCents: row.all.grossProfitCents - adSpendCents,
