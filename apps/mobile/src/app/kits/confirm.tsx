@@ -9,6 +9,7 @@ import { Button, Display, KitImage, LoadError, Loading, T } from "@/components/u
 import { errorMessage, useApi, type KitCheck } from "@/lib/api";
 import { cleanKitCode } from "@/lib/pending-kit";
 import { colors } from "@/lib/theme";
+import { statusBar } from "@/lib/status-bar";
 
 /**
  * "Confirm your test kit": where a kit scanned with the phone's camera lands (see /activate).
@@ -40,7 +41,7 @@ export default function ConfirmKit() {
   return (
     <LinearGradient colors={[colors.ink, colors.teal]} style={{ flex: 1, paddingTop: insets.top + 32, paddingBottom: insets.bottom + 8, paddingHorizontal: 24 }}>
       {/* Light clock and battery over the dark screen. */}
-      <Stack.Screen options={{ statusBarStyle: "light" }} />
+      <Stack.Screen options={statusBar("light")} />
       <T weight="semibold" size={14} color="rgba(255,255,255,0.6)" style={{ letterSpacing: 1.4 }}>
         CONFIRM YOUR TEST KIT
       </T>
