@@ -40,6 +40,16 @@ export function printableLabelsEnabled(env: Record<string, string | undefined> =
 }
 
 /**
+ * "Schedule a free FedEx pickup" on the kit page. Pickups need a printed label
+ * on the mailer, so this also needs PRINTABLE_LABELS_ENABLED. Off until the
+ * FedEx project behind our production keys has the Pickup Request API; then
+ * set FEDEX_PICKUPS_ENABLED=true. Previews and local dev use the sandbox.
+ */
+export function fedexPickupsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.FEDEX_PICKUPS_ENABLED?.trim().toLowerCase() === "true" && printableLabelsEnabled(env);
+}
+
+/**
  * Shipments imported from the old app (legacy_id set) are history until
  * switchover: the old app still tracks them and messages those customers.
  * Set IMPORTED_SHIPMENTS_ACTIVE=true at switchover so the tracking poll and

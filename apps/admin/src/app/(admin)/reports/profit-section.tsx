@@ -80,6 +80,11 @@ export function Profit({ p }: { p: ProfitReport }) {
         </Card>
       </div>
 
+      <Card>
+        <CardTitle>Average cost of each line</CardTitle>
+        <AverageCosts c={c} />
+      </Card>
+
       <div className="flex flex-wrap gap-4">
         <Card className="min-w-0 flex-[3_1_520px]">
           <CardTitle>By product</CardTitle>
@@ -144,6 +149,43 @@ function Row({ label, value, tone, strong }: { label: string; value: string; ton
       <dt className={cn(strong ? "font-semibold" : "text-pw-ink-2")}>{label}</dt>
       <dd className={cn("whitespace-nowrap", strong && "font-bold", tone === "good" && "text-pw-good", tone === "bad" && "text-pw-bad")}>{value}</dd>
     </div>
+  );
+}
+
+/** What each cost line came to on average this month, with what it's spread over. */
+function AverageCosts({ c }: { c: ProfitReport["current"] }) {
+  return (
+    <>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="border-b border-pw-line text-left text-[10px] font-bold tracking-[0.12em] text-pw-ink-3">
+              <th className="py-2 font-bold">COST</th>
+              <th className="py-2 text-right font-bold">AVERAGE</th>
+              <th className="py-2 pl-3 font-bold">PER</th>
+              <th className="py-2 pl-6 font-bold">BASED ON</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-pw-line-2">
+            {c.averageCosts.map((a) => (
+              <tr key={a.key}>
+                <td className="py-2.5">{a.label}</td>
+                <td className="py-2.5 text-right font-semibold tabular-nums">{a.cents != null ? formatCents(a.cents) : "–"}</td>
+                <td className="py-2.5 pl-3 text-pw-ink-2">{a.per}</td>
+                <td className="py-2.5 pl-6 text-pw-ink-3">{a.basis}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-pw-ink-3">
+        Shipping averages use only what FedEx charged at our account rates. Kits and lab processing come from the{" "}
+        <Link href={"/costs" as never} className="font-medium text-pw-teal hover:underline">
+          unit costs
+        </Link>{" "}
+        in effect when each order was placed.
+      </p>
+    </>
   );
 }
 

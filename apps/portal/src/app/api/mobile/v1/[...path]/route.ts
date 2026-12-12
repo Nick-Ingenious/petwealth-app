@@ -1,7 +1,11 @@
 import { after } from "next/server";
 import {
   AppError,
+  cancelMyPickup,
   checkKitCode,
+  fedexPickupsEnabled,
+  getMyPickupDays,
+  scheduleMyPickup,
   completeOnboarding,
   createPet,
   deleteMyAccount,
@@ -109,7 +113,7 @@ const handler = createMobileApi([
   route("GET", "kits/:code", async (ctx, { params }) => {
     const kit = await getMyKit(ctx, params.code!);
     const hasReport = kit.status === "completed" && (await getMyLabReport(ctx, kit.code)) !== null;
-    return { ...kit, hasReport, printableLabels: printableLabelsEnabled() };
+    return { ...kit, hasReport, printableLabels: printableLabelsEnabled(), pickups: fedexPickupsEnabled() };
   }),
   route("POST", "kits/:code/collected", async (ctx, { params }) => {
     await markSampleCollected(ctx, params.code!);
@@ -124,6 +128,10 @@ const handler = createMobileApi([
     await switchMyMailerToPrintedLabel(ctx, params.id!);
     return { ok: true };
   }),
+  // FedEx pickup from the customer's door (same services as the portal's kit page).
+  route("GET", "mailers/:id/pickup-days", (ctx, { params }) => getMyPickupDays(ctx, params.id!)),
+  route("POST", "mailers/:id/pickup", (ctx, { params, body }) => scheduleMyPickup(ctx, params.id!, obj(body))),
+  route("POST", "mailers/:id/pickup/cancel", (ctx, { params }) => cancelMyPickup(ctx, params.id!)),
 
   // Push notifications: the app registers this device after sign-in and removes it on sign-out.
   route("POST", "push-tokens", (ctx, { body }) => savePushToken(ctx, obj(body))),

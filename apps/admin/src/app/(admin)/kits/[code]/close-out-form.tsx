@@ -44,7 +44,7 @@ export function CloseOutForm({ kitCode }: { kitCode: string }) {
       <Field
         label="Replacement kit ID"
         htmlFor="close-replacement"
-        hint="Optional. The kit sent to the customer instead."
+        hint="Optional. The kit sent to the customer instead, even one from stock that isn't in the system yet."
         error={fieldError("replacementKitCode")}
       >
         <Input

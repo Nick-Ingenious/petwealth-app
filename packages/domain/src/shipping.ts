@@ -14,6 +14,22 @@ export const MAX_KITS_PER_MAILER = 10;
 /** Days the customer has to drop the mailer off after collecting the sample. */
 export const DROP_OFF_WITHIN_DAYS = 6;
 
+/** A pickup day, "2026-12-08" → "Tuesday, December 8". The date is local to the address, so no time zone math. */
+export function formatPickupDate(date: string, opts: { short?: boolean } = {}): string {
+  return new Date(`${date}T12:00:00Z`).toLocaleDateString("en-US", {
+    weekday: opts.short ? "short" : "long",
+    month: opts.short ? "short" : "long",
+    day: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+/** A pickup time, "13:30" → "1:30 PM". */
+export function formatPickupTime(time: string): string {
+  const [h, m] = time.split(":").map(Number) as [number, number];
+  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+
 /** Customer-facing return authorisation number, e.g. 100172 → "PWR0100172". */
 export function formatRma(shipmentNumber: number): string {
   return `PWR${String(shipmentNumber).padStart(7, "0")}`;

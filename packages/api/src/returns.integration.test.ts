@@ -14,6 +14,7 @@ import { EmailError, TestEmailSender, type EmailSender } from "@petwealth/integr
 import { deliverQueuedEmails, MAIL_SAMPLE_REMINDER, queueMailSampleReminders } from "./services/notifications";
 import { receiveKit, transitionKit } from "./services/kits";
 import { listReturnShipments, refreshTracking, registerKitsAsStaff, retryReturnLabel, switchMyMailerToPrintedLabel } from "./services/returns";
+import { cancelMyPickup, getMyPickupDays, scheduleMyPickup } from "./services/pickups";
 
 const run = process.env.RUN_DB_TESTS === "1";
 const staff: StaffContext = {
@@ -187,6 +188,45 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
 
     await getDb().update(s.shipments).set({ status: "in_transit" }).where(eq(s.shipments.id, res.shipmentId));
     await expect(switchMyMailerToPrintedLabel(ctx, res.shipmentId, { carrier: new TestCarrier() })).rejects.toMatchObject({ status: 409 });
+    delete process.env.PRINTABLE_LABELS_ENABLED;
+  });
+
+  it("books a FedEx pickup on a printed label, and cancels it", async () => {
+    const { customer, cat } = await makeCustomer();
+    const res = await registerKitsAsStaff(staff, customer.id, { kits: [{ kitCode: await code("cat", "fecal"), petId: cat.id }] }, { carrier: new TestCarrier() });
+    const ctx = { kind: "customer", customerId: customer.id, email: customer.email } as never;
+    const carrier = new TestCarrier();
+    const env = { FEDEX_PICKUPS_ENABLED: "true", PRINTABLE_LABELS_ENABLED: "true" };
+
+    // Off until it's switched on.
+    await expect(getMyPickupDays(ctx, res.shipmentId, { carrier, env: {} })).rejects.toMatchObject({ status: 409 });
+    const other = await makeCustomer();
+    const otherCtx = { kind: "customer", customerId: other.customer.id, email: other.customer.email } as never;
+    await expect(getMyPickupDays(otherCtx, res.shipmentId, { carrier, env })).rejects.toMatchObject({ status: 404 });
+
+    const { address, days } = await getMyPickupDays(ctx, res.shipmentId, { carrier, env });
+    expect(address).toBe("1 Test St, Austin, TX 78701");
+    expect(days.length).toBeGreaterThan(0);
+    const day = days[0]!;
+    await expect(scheduleMyPickup(ctx, res.shipmentId, { date: day.date, readyTime: "15:00", latestTime: "12:00" }, { carrier, env })).rejects.toThrow(/after the ready time/);
+
+    // The QR code becomes a printed label: a driver can't scan a counter code.
+    process.env.PRINTABLE_LABELS_ENABLED = "true";
+    const pickup = await scheduleMyPickup(ctx, res.shipmentId, { date: day.date, readyTime: "09:00", latestTime: "17:00", instructions: " Front porch " }, { carrier, env });
+    expect(pickup).toMatchObject({ date: day.date, readyTime: "09:00", latestTime: "17:00", instructions: "Front porch", confirmationCode: expect.stringMatching(/^TEST/) });
+    const booked = await getDb().query.shipments.findFirst({ where: eq(s.shipments.id, res.shipmentId) });
+    expect(booked).toMatchObject({ labelFormat: "pdf", pickup: { confirmationCode: pickup.confirmationCode } });
+    await expect(scheduleMyPickup(ctx, res.shipmentId, { date: day.date, readyTime: "09:00", latestTime: "17:00" }, { carrier, env })).rejects.toMatchObject({ status: 409 });
+
+    expect(await cancelMyPickup(ctx, res.shipmentId, { carrier, env })).toEqual({ ok: true });
+    const cancelled = await getDb().query.shipments.findFirst({ where: eq(s.shipments.id, res.shipmentId) });
+    expect(cancelled).toMatchObject({ labelFormat: "pdf", pickup: null });
+    const events = await getDb().select({ type: s.events.type }).from(s.events).where(eq(s.events.entityId, res.shipmentId));
+    expect(events.map((e) => e.type)).toEqual(expect.arrayContaining(["shipment.switched_to_printed_label", "shipment.pickup_scheduled", "shipment.pickup_cancelled"]));
+
+    // Once FedEx has it, no more pickups.
+    await getDb().update(s.shipments).set({ status: "in_transit" }).where(eq(s.shipments.id, res.shipmentId));
+    await expect(scheduleMyPickup(ctx, res.shipmentId, { date: day.date, readyTime: "09:00", latestTime: "17:00" }, { carrier, env })).rejects.toMatchObject({ status: 409 });
     delete process.env.PRINTABLE_LABELS_ENABLED;
   });
 

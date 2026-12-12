@@ -85,6 +85,49 @@ export interface Carrier {
   quoteRate(req: RateQuoteRequest): Promise<RateQuote>;
 }
 
+/** A day the carrier can pick up from an address, with the times it offers (24h "HH:MM"). */
+export interface PickupDay {
+  /** "YYYY-MM-DD", in the pickup address's local time. */
+  date: string;
+  /** When the package can be ready, earliest first. */
+  readyTimes: string[];
+  /** Latest time someone is there to hand it over, earliest first. */
+  latestTimes: string[];
+  defaultReadyTime: string | null;
+  defaultLatestTime: string | null;
+}
+
+export interface PickupRequest {
+  /** Where the driver collects the package (the customer's home). */
+  address: Address;
+  /** "YYYY-MM-DD" */
+  date: string;
+  /** "HH:MM", local to the address. */
+  readyTime: string;
+  /** "HH:MM", local to the address. */
+  latestTime: string;
+  packageCount: number;
+  weightLbs: number;
+  /** Tracking number of the label already on the package. */
+  trackingNumber?: string;
+  /** Short note for the driver, e.g. "Front porch". */
+  instructions?: string;
+}
+
+export interface ScheduledPickup {
+  confirmationCode: string;
+  /** The carrier's dispatch location code, needed to cancel. */
+  location: string;
+}
+
+/** Booking a driver to collect a labelled package from the customer's door. */
+export interface Pickups {
+  /** The next days the carrier can pick up from this address. */
+  pickupDays(address: Address): Promise<PickupDay[]>;
+  schedulePickup(req: PickupRequest): Promise<ScheduledPickup>;
+  cancelPickup(pickup: ScheduledPickup & { date: string }): Promise<void>;
+}
+
 /** `retryable` = worth trying again later (timeouts, 5xx, rate limits). */
 export class CarrierError extends Error {
   override name = "CarrierError";

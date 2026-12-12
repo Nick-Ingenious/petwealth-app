@@ -3,7 +3,7 @@ import { Linking, Pressable, RefreshControl, ScrollView, StyleSheet, TextInput, 
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { BlurView } from "expo-blur";
-import { Stack, router, type Href } from "expo-router";
+import { Redirect, Stack, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, ArrowUpRight, ChevronRight, Menu, PencilLine, Search, X } from "lucide-react-native";
@@ -220,6 +220,8 @@ export default function Dashboard() {
     for (const r of rows) c[r.group]++;
     return c;
   }, [rows]);
+  // Still setting up their account (a new sign-up, or a Google/Apple login that opened the app here).
+  if (home.data?.profile.needsOnboarding) return <Redirect href="/onboarding" />;
   const q = query.trim().toLowerCase();
   const visible = rows.filter((r) => (tab === "all" || r.group === tab) && (!q || (r.petName ?? "").toLowerCase().includes(q)));
   // Which hero slides have a light background (dark logo, dots and status bar). Mockups add membership and refer slides after the tests one.
