@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, Download, Send } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
-import { NEXT_STEPS, PANEL_NAME, WHAT_IT_MEANS, detectedCount, headline, petById, planById, resultById } from "@/components/v2/data";
+import { PANEL_NAME, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
 import { Back, Card, Display, Eyebrow, FindingsBar, MockNote, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
@@ -17,7 +17,7 @@ export default async function V2Result({ params }: { params: Promise<{ id: strin
   const detected = r.findings.filter((f) => f.detected);
   const clear = r.findings.filter((f) => !f.detected);
   const essentials = planById("essentials");
-  const steps = NEXT_STEPS[r.panel].map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name) }));
+  const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name) }));
 
   return (
     <Shell tab="results" bleed>
@@ -32,7 +32,7 @@ export default async function V2Result({ params }: { params: Promise<{ id: strin
           {r.status === "processing"
             ? "We'll let you know the moment they're ready."
             : r.findings.length
-              ? `${n} detected · ${r.findings.length - n} not detected · ${r.tested} tested`
+              ? `${n} detected · ${r.tested - n} not detected · ${r.tested} tested`
               : `Nothing detected across the ${r.tested} pathogens we tested for.`}
         </p>
       </header>

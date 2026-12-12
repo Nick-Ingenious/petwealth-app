@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, Download, Send } from "lucide-react-native";
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
-import { NEXT_STEPS, PANEL_NAME, RESULTS, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, resultById } from "@/components/v2/data";
+import { PANEL_NAME, RESULTS, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
 import { Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 
@@ -17,7 +17,7 @@ export default function V2Result() {
   const detected = r.findings.filter((f) => f.detected);
   const clear = r.findings.filter((f) => !f.detected);
   const essentials = planById("essentials");
-  const steps = NEXT_STEPS[r.panel].map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name).replace("her routine", `${pet.pron} routine`) }));
+  const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name).replace("her routine", `${pet.pron} routine`) }));
   const insets = useSafeAreaInsets();
 
   return (
@@ -35,7 +35,7 @@ export default function V2Result() {
             {r.status === "processing"
               ? "We'll let you know the moment they're ready."
               : r.findings.length
-                ? `${n} detected · ${r.findings.length - n} not detected · ${r.tested} tested`
+                ? `${n} detected · ${r.tested - n} not detected · ${r.tested} tested`
                 : `Nothing detected across the ${r.tested} pathogens we tested for.`}
           </T>
         </LinearGradient>

@@ -16,6 +16,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Results", "/v2/results", "All results, filter by pet"],
       ["Result: 2 findings", "/v2/results/kaia-oral", "Detected, not detected, what it means, next steps, share, PDF"],
       ["Result: all clear", "/v2/results/kaia-fecal", "Nothing detected"],
+      ["Result: 1 finding on a big panel", "/v2/results/miso-fecal", "Giardia on a 27-pathogen fecal panel, Essentials recheck card"],
       ["Result: on the way", "/v2/results/miso-oral", "Sample in the lab, Essentials upsell"],
       ["Plan", "/v2/plan", "Health journey, action plan, brushing streak"],
       ["Ask", "/v2/ask", "Questions about results and care"],

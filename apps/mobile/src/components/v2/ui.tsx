@@ -395,7 +395,7 @@ export function StatusDot({ result, size = 10 }: { result: Result; size?: number
 export function countsLine(r: Result) {
   const n = r.findings.filter((f) => f.detected).length;
   if (r.status === "processing") return "Usually 24 to 48 hours once your sample reaches our lab";
-  return r.findings.length ? `${n} detected · ${r.findings.length - n} not detected · ${r.tested} tested` : `Nothing detected · ${r.tested} tested`;
+  return r.findings.length ? `${n} detected · ${r.tested - n} not detected · ${r.tested} tested` : `Nothing detected · ${r.tested} tested`;
 }
 
 // ── Pets ────────────────────────────────────────────────────────────────

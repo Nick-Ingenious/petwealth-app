@@ -63,7 +63,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
                 {latest.status === "processing"
                   ? "Usually 24 to 48 hours once your sample reaches our lab"
                   : latest.findings.length
-                    ? `${n} detected · ${latest.findings.length - n} not detected · ${latest.tested} tested`
+                    ? `${n} detected · ${latest.tested - n} not detected · ${latest.tested} tested`
                     : `Nothing detected · ${latest.tested} tested`}
               </p>
             </Card>

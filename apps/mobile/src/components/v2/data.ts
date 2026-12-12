@@ -82,7 +82,17 @@ export const RESULTS: Result[] = [
   { id: "kaia-fecal", petId: "kaia", panel: "fecal", date: "Dec 9, 2026", kit: "Complete Health Kit", status: "ready", tested: 28, findings: [] },
   { id: "kaia-respiratory", petId: "kaia", panel: "respiratory", date: "Dec 9, 2026", kit: "Complete Health Kit", status: "ready", tested: 11, findings: [] },
   { id: "miso-oral", petId: "miso", panel: "oral", date: "Dec 11, 2026", kit: "Oral Health Kit", status: "processing", tested: 4, findings: [] },
-  { id: "miso-fecal", petId: "miso", panel: "fecal", date: "Aug 14, 2026", kit: "Fecal Health Kit", status: "ready", tested: 27, findings: [] },
+  {
+    id: "miso-fecal",
+    petId: "miso",
+    panel: "fecal",
+    date: "Aug 14, 2026",
+    kit: "Fecal Health Kit",
+    status: "ready",
+    tested: 27,
+    // Fecal panels itemise only what was detected.
+    findings: [{ labCode: "Giardia spp._FGI", name: "Giardia", detected: true }],
+  },
 ];
 
 export const resultById = (id: string) => RESULTS.find((r) => r.id === id);
@@ -120,17 +130,33 @@ export const WHAT_IT_MEANS: Record<string, string> = {
     "One of the bacteria most closely linked to gum disease. It lives below the gumline, where brushing doesn't reach, often before there are any signs.",
   "Tannerella forsythia_VDP":
     "Often found alongside P. gingivalis. Together they are worth a closer look at the gumline at Kaia's next dental check.",
+  "Giardia spp._FGI":
+    "A microscopic parasite that's common in cats, especially in multi-cat homes. It can come and go, so a cat can carry it without obvious signs. It can pass to people, so wash your hands after cleaning the litter box.",
 };
 
+/** Next steps when something was detected, by panel. */
 export const NEXT_STEPS: Record<Panel, { title: string; body: string }[]> = {
   oral: [
     { title: "Share these results with her vet", body: "Ask about a dental exam. Your vet can confirm what's happening below the gumline." },
     { title: "Start a brushing routine", body: "A few minutes a day with a pet toothpaste. We'll keep your streak." },
     { title: "Recheck in 6 months", body: "Your follow-up oral test is included in Kaia's membership." },
   ],
-  fecal: [{ title: "Nothing to act on", body: "Keep up her routine. We'll remind you when the next check is due." }],
-  respiratory: [{ title: "Nothing to act on", body: "Keep up her routine. We'll remind you when the next check is due." }],
+  fecal: [
+    { title: "Share these results with her vet", body: "Your vet can confirm the finding and talk you through treatment." },
+    { title: "Keep things clean at home", body: "Clean up stool or the litter box promptly and wash your hands after. Some fecal pathogens can pass to people." },
+    { title: "Retest after treatment", body: "A follow-up fecal test shows whether it has cleared." },
+  ],
+  respiratory: [
+    { title: "Share these results with her vet", body: "Your vet can confirm the finding and recommend care." },
+    { title: "Keep an eye on symptoms", body: "Watch for coughing, sneezing or nasal discharge, and call your vet if they get worse." },
+    { title: "Retest after treatment", body: "A follow-up respiratory test shows whether it has cleared." },
+  ],
 };
+
+/** Next steps when nothing was detected. */
+export const CLEAR_STEPS = [{ title: "Nothing to act on", body: "Keep up the routine. We'll remind you when the next check is due." }];
+
+export const nextSteps = (r: Result) => (detectedCount(r) ? NEXT_STEPS[r.panel] : CLEAR_STEPS);
 
 // ── Membership ──────────────────────────────────────────────────────────
 

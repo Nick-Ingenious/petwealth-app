@@ -53,7 +53,7 @@ export default async function V2Results({ searchParams }: { searchParams: Promis
                 {r.status === "processing"
                   ? "Usually 24 to 48 hours once your sample reaches our lab"
                   : r.findings.length
-                    ? `${n} detected · ${r.findings.length - n} not detected · ${r.tested} tested`
+                    ? `${n} detected · ${r.tested - n} not detected · ${r.tested} tested`
                     : `Nothing detected · ${r.tested} tested`}
               </p>
             </Link>
