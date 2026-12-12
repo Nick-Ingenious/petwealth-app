@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User, type LucideIcon } from "lucide-react-native";
 import { Display as BaseDisplay, T } from "@/components/ui";
 import { fonts } from "@/lib/theme";
-import { STATUS, type Panel, type Pet, type Result, type Species } from "./data";
+import { STATUS, barSegments, type Panel, type Pet, type Result, type Species } from "./data";
 
 export { MockGate } from "@/components/revenue/ui";
 
@@ -371,17 +371,12 @@ export function Chip({ label, on, onPress, light }: { label: string; on?: boolea
 // ── Results ─────────────────────────────────────────────────────────────
 
 /** One bar segment per pathogen listed: orange detected, green not detected, grey waiting. */
+/** Proportional findings bar: green for clear, one orange pill per finding, grey while waiting. */
 export function FindingsBar({ result, style }: { result: Result; style?: StyleProp<ViewStyle> }) {
-  const segs =
-    result.status === "processing"
-      ? Array.from({ length: 4 }, () => STATUS.pending as string)
-      : result.findings.length
-        ? [...result.findings].sort((a, b) => Number(b.detected) - Number(a.detected)).map((f) => (f.detected ? STATUS.detected : STATUS.clear) as string)
-        : Array.from({ length: 4 }, () => STATUS.clear as string);
   return (
     <View style={[{ flexDirection: "row", gap: 6 }, style]}>
-      {segs.map((c, i) => (
-        <View key={i} style={{ flex: 1, height: 8, borderRadius: 4, backgroundColor: c }} />
+      {barSegments(result).map((s, i) => (
+        <View key={i} style={{ flexGrow: s.flex, flexBasis: 0, height: 8, borderRadius: 4, backgroundColor: s.color }} />
       ))}
     </View>
   );

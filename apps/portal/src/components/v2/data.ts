@@ -91,6 +91,22 @@ export function detectedCount(r: Result) {
   return r.findings.filter((f) => f.detected).length;
 }
 
+/**
+ * Findings bar, sized to the test: one green segment for everything that came back clear, sized
+ * by its share of the pathogens tested, then one pill per finding. A finding's pill never drops
+ * below about an eighth of the bar so it stays visible on a 28-pathogen panel.
+ */
+export function barSegments(r: Result): { color: string; flex: number }[] {
+  if (r.status === "processing") return [{ color: STATUS.pending, flex: 1 }];
+  const found = detectedCount(r);
+  const clear = r.tested - found;
+  const pill = Math.max(1, r.tested * 0.12);
+  return [
+    ...(clear > 0 ? [{ color: STATUS.clear, flex: clear }] : []),
+    ...Array.from({ length: found }, () => ({ color: STATUS.detected, flex: pill })),
+  ];
+}
+
 /** "2 findings to review" / "All clear" / "Results on the way". */
 export function headline(r: Result) {
   if (r.status === "processing") return "Results on the way";

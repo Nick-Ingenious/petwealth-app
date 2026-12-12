@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User } from "lucide-react";
-import { STATUS, type Pet, type Result } from "./data";
+import { STATUS, barSegments, type Pet, type Result } from "./data";
 
 /**
  * v2 customer app redesign: shared pieces for the web mockups. Design review only, behind the
@@ -166,18 +166,12 @@ export function NextPill({ to, children }: { to: string; children: ReactNode }) 
   );
 }
 
-/** One bar segment per pathogen listed: orange detected, green not detected, grey waiting. */
+/** Proportional findings bar: green for clear, one orange pill per finding, grey while waiting. */
 export function FindingsBar({ result, className = "" }: { result: Result; className?: string }) {
-  const segs =
-    result.status === "processing"
-      ? Array.from({ length: 4 }, () => STATUS.pending)
-      : result.findings.length
-        ? [...result.findings].sort((a, b) => Number(b.detected) - Number(a.detected)).map((f) => (f.detected ? STATUS.detected : STATUS.clear))
-        : Array.from({ length: 4 }, () => STATUS.clear);
   return (
     <div className={`flex gap-1.5 ${className}`}>
-      {segs.map((c, i) => (
-        <span key={i} className="h-2 flex-1 rounded-full" style={{ background: c }} />
+      {barSegments(result).map((s, i) => (
+        <span key={i} className="h-2 rounded-full" style={{ background: s.color, flexGrow: s.flex, flexBasis: 0 }} />
       ))}
     </div>
   );
