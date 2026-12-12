@@ -119,6 +119,8 @@ function RootNavigator() {
         <Stack.Screen name="plans/checkout" />
         <Stack.Screen name="subscription" />
         <Stack.Screen name="mockups" />
+        {/* v2 redesign mockups: its own stack, flag-gated per screen. */}
+        <Stack.Screen name="v2" />
       </Stack.Protected>
     </Stack>
   );

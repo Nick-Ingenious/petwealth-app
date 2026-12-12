@@ -67,7 +67,7 @@ export default async function MockupsIndex() {
       <PageHeader title="Revenue mockups" />
       <p className="text-[14.5px] leading-[22px] text-[#4A5565]">
         Clickable mockups for review. Nothing is saved or charged, and the pets, invites and membership are sample data. Referral reward: 20% for both sides.
-        Membership prices show as <Ph /> until they&apos;re approved.
+        The older membership mockups show prices as <Ph /> until they&apos;re approved. The v2 redesign uses the proposed annual prices ($349 Complete, $199 Essentials), pending Anya&apos;s sign-off.
       </p>
       {GROUPS.map((g) => (
         <section key={g.title} className="mt-6">

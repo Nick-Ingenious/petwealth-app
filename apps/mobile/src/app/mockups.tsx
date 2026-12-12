@@ -7,6 +7,29 @@ import { colors, shadow } from "@/lib/theme";
 
 const GROUPS: { title: string; items: [string, string, string][] }[] = [
   {
+    title: "Redesign (v2)",
+    items: [
+      ["Home", "/v2", "Kaia (member): photo hero, latest result, membership year, next step, shop, refer"],
+      ["Home: Miso", "/v2?pet=miso", "A pet without a membership: upsell card in place of the year"],
+      ["Results", "/v2/results", "Every result, filter by pet"],
+      ["Result: Kaia oral", "/v2/results/kaia-oral", "2 findings to review, next steps, follow-up included"],
+      ["Result: Kaia fecal", "/v2/results/kaia-fecal", "All clear"],
+      ["Result: Miso oral", "/v2/results/miso-oral", "Processing: results on the way"],
+      ["Result: Miso fecal", "/v2/results/miso-fecal", "All clear, with the Essentials recheck card (not a member)"],
+      ["Plan", "/v2/plan", "Health journey: winding timeline, action plan, brushing streak"],
+      ["Ask", "/v2/ask", "Questions for the care team (sample thread, not wired)"],
+      ["Profile", "/v2/profile", "Pets, membership, orders, refer, shop, notifications"],
+      ["Membership", "/v2/membership", "Paywall: Complete $349 / Essentials $199 per pet per year"],
+      ["Membership: Essentials", "/v2/membership?plan=essentials&pet=miso", "Paywall opened on Essentials for Miso"],
+      ["Manage membership", "/v2/membership/manage", "Plan, renewal, year progress, month 6 test, billing"],
+      ["Manage: just joined", "/v2/membership/manage?welcome=1", "Welcome state after joining"],
+      ["Give 20%, get 20%", "/v2/refer", "Rewards, link, text a friend, friends list"],
+      ["Shop tests", "/v2/shop", "One-off tests without membership, Essentials upsell"],
+      ["Shop: Oral Health Kit", "/v2/shop/oral", "One-time or with membership, what's tested, how it works"],
+      ["Nudges", "/v2/nudges", "Lock-screen preview of push copy"],
+    ],
+  },
+  {
     title: "Entry points",
     items: [
       ["Home", "/", "Membership strip above your tests, membership and refer slides in the hero, cards under Recommendations"],
@@ -42,7 +65,7 @@ export default function MockupsScreen() {
         <T size={14.5} color={colors.body}>
           {"Clickable mockups for review. Nothing is saved or charged; pets, invites and the membership are sample data. Referral reward: 20% for both sides. Membership prices show as "}
           <Ph size={14.5} />
-          {" until approved. Open a released result to see the membership and referral cards under Next recommended test."}
+          {" until approved (the v2 redesign uses the proposed $349 and $199 a year, pending Anya's sign-off). Open a released result to see the membership and referral cards under Next recommended test."}
         </T>
         {GROUPS.map((g) => (
           <View key={g.title} style={{ gap: 8, marginTop: 8 }}>

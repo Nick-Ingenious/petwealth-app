@@ -1,0 +1,217 @@
+import { Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { Image } from "expo-image";
+import { LinearGradient } from "expo-linear-gradient";
+import { Stack, router, useLocalSearchParams } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { ArrowRight, Check, Plus } from "lucide-react-native";
+import { T } from "@/components/ui";
+import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById } from "@/components/v2/data";
+import {
+  ArrowDot,
+  Avatar,
+  Card,
+  DarkCard,
+  Eyebrow,
+  FindingsBar,
+  MockGate,
+  NextPill,
+  Page,
+  PetPhoto,
+  SectionTitle,
+  StatusDot,
+  TextLink,
+  WORDMARK_WHITE,
+  countsLine,
+  go,
+  href,
+  money,
+  packshot,
+  softShadow,
+  v2,
+} from "@/components/v2/ui";
+import { fonts } from "@/lib/theme";
+import { statusBar } from "@/lib/status-bar";
+
+export default function V2Home() {
+  const { pet: petId } = useLocalSearchParams<{ pet?: string }>();
+  const pet = petById(petId);
+  const other = PETS.find((p) => p.id !== pet.id)!;
+  const latest = RESULTS.find((r) => r.petId === pet.id)!;
+  const plan = planById("complete");
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const heroH = Math.max(460, Math.round(height * 0.62));
+
+  return (
+    <MockGate>
+      <Stack.Screen options={statusBar("light")} />
+      <Page tab="home" bleed>
+        {/* Hero: the pet is the hero. */}
+        <View style={{ height: heroH, backgroundColor: v2.ink, overflow: "hidden" }}>
+          <PetPhoto pet={pet} />
+          <LinearGradient
+            colors={["rgba(25,36,43,0.45)", "rgba(25,36,43,0)", "rgba(25,36,43,0.8)"]}
+            locations={[0, 0.45, 1]}
+            style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+          />
+          <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: insets.top + 32, paddingBottom: 56 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
+              <Image source={WORDMARK_WHITE} style={{ width: 150, height: 24 }} contentFit="contain" accessibilityLabel="Petwealth" />
+              <View style={{ flexDirection: "row", gap: 8 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${other.name}`} onPress={() => router.replace(href(`?pet=${other.id}`))}>
+                  <Avatar pet={other} size={44} ring />
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Add a pet"
+                  style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: "rgba(255,255,255,0.4)", alignItems: "center", justifyContent: "center" }}
+                >
+                  <Plus size={20} color="#FFFFFF" />
+                </Pressable>
+              </View>
+            </View>
+            <View style={{ marginTop: "auto" }}>
+              <T size={17} color="rgba(255,255,255,0.85)">
+                Good evening, Eddie
+              </T>
+              <T accessibilityRole="header" size={88} color="#FFFFFF" style={{ fontFamily: fonts.display, lineHeight: 92, letterSpacing: -3.5 }}>
+                {pet.name}
+              </T>
+              <T size={15.5} color="rgba(255,255,255,0.85)" style={{ marginTop: 4 }}>
+                {pet.breed} · {pet.age} · {pet.weight}
+              </T>
+            </View>
+          </View>
+        </View>
+
+        {/* Stone sheet over the hero */}
+        <View style={{ marginTop: -32, borderTopLeftRadius: 32, borderTopRightRadius: 32, backgroundColor: v2.canvas, paddingHorizontal: 20, paddingTop: 20 }}>
+          {/* Latest result */}
+          <Card onPress={() => go(`/results/${latest.id}`)} label={`${PANEL_NAME[latest.panel]} result: ${headline(latest)}`}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <StatusDot result={latest} />
+              <Eyebrow style={{ flex: 1 }}>
+                {PANEL_NAME[latest.panel]} · {latest.date.replace(/, \d{4}$/, "")}
+              </Eyebrow>
+              <ArrowDot />
+            </View>
+            <T weight="bold" size={26} style={{ marginTop: 10, letterSpacing: -0.5, lineHeight: 32 }}>
+              {headline(latest)}
+            </T>
+            <FindingsBar result={latest} style={{ marginTop: 16 }} />
+            <T size={14.5} color={v2.body} style={{ marginTop: 12 }}>
+              {countsLine(latest)}
+            </T>
+          </Card>
+
+          {/* Membership year, or the way in for a pet without one */}
+          {pet.member ? (
+            <View style={{ marginTop: 28 }}>
+              <SectionTitle right={<TextLink to="/membership/manage">{`${money(plan.price)}/yr plan`}</TextLink>}>{`${pet.name}'s membership year`}</SectionTitle>
+              <YearTimeline />
+              <View style={{ marginTop: 20 }}>
+                <NextPill to={`/results/${latest.id}`}>{`Next: share results with ${pet.pron} vet`}</NextPill>
+              </View>
+            </View>
+          ) : (
+            <DarkCard style={{ marginTop: 24 }}>
+              <Eyebrow light>Petwealth membership</Eyebrow>
+              <T weight="bold" size={24} color="#FFFFFF" style={{ marginTop: 8, lineHeight: 30 }}>
+                {`Stay ahead of ${pet.name}'s health, all year.`}
+              </T>
+              <T size={14.5} color={v2.white80} style={{ marginTop: 8, lineHeight: 22 }}>
+                {`The Complete Health Kit now, a follow-up test at month 6, and a plan that updates with every result. ${money(plan.price)} a year, save ${money(plan.save)}.`}
+              </T>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => go(`/membership?pet=${pet.id}`)}
+                style={{ marginTop: 16, alignSelf: "flex-start", minHeight: 48, borderRadius: 999, backgroundColor: "#FFFFFF", paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 8 }}
+              >
+                <T weight="semibold" size={15} color={v2.teal}>
+                  See membership
+                </T>
+                <ArrowRight size={16} color={v2.teal} />
+              </Pressable>
+            </DarkCard>
+          )}
+
+          {/* One-off tests: a reason to buy again without joining */}
+          <SectionTitle style={{ marginTop: 36 }} right={<TextLink to={`/shop?pet=${pet.id}`}>Shop all</TextLink>}>
+            Test one area anytime
+          </SectionTitle>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}>
+            {PRODUCTS.map((p) => (
+              <Pressable
+                key={p.id}
+                accessibilityRole="button"
+                onPress={() => go(`/shop/${p.id}?pet=${pet.id}`)}
+                style={{ width: 156, borderRadius: 24, backgroundColor: "#FFFFFF", padding: 12, ...softShadow }}
+              >
+                <View style={{ aspectRatio: 4 / 3, borderRadius: 16, backgroundColor: v2.stone, padding: 8 }}>
+                  <Image source={packshot(p.id, pet.species)} style={{ flex: 1 }} contentFit="contain" />
+                </View>
+                <T weight="bold" size={14.5} style={{ marginTop: 10, lineHeight: 18 }}>
+                  {p.id === "complete" ? "Complete Health Kit" : PANEL_NAME[p.id]}
+                </T>
+                <T size={13.5} color={v2.body}>
+                  {money(p.price)}
+                  {p.save ? ` · save ${money(p.save)}` : ""}
+                </T>
+              </Pressable>
+            ))}
+          </ScrollView>
+
+          {/* Refer */}
+          <Card onPress={() => go("/refer")} label="Give 20%, get 20%" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
+              <T size={17} style={{ fontFamily: fonts.display, lineHeight: 21 }}>
+                20%
+              </T>
+            </View>
+            <View style={{ flex: 1 }}>
+              <T weight="bold" size={16}>
+                Give 20%, get 20%
+              </T>
+              <T size={14} color={v2.body}>
+                Friends get 20% off their first order. You get 20% off your next.
+              </T>
+            </View>
+            <ArrowRight size={20} color={v2.body} />
+          </Card>
+        </View>
+      </Page>
+    </MockGate>
+  );
+}
+
+function YearTimeline() {
+  const steps = [
+    { state: "done", title: "Complete Kit", when: "Dec 2026" },
+    { state: "now", title: "Oral test", when: "Jun 2027" },
+    { state: "next", title: "Renews", when: "Dec 2027" },
+  ] as const;
+  return (
+    <View style={{ flexDirection: "row" }}>
+      <View style={{ position: "absolute", left: "16.6%", right: "16.6%", top: 20, height: 1, backgroundColor: "rgba(25,36,43,0.15)" }} />
+      {steps.map((s) => (
+        <View key={s.title} style={{ flex: 1, alignItems: "center" }}>
+          {s.state === "done" ? (
+            <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center" }}>
+              <Check size={20} color="#FFFFFF" strokeWidth={2.5} />
+            </View>
+          ) : s.state === "now" ? (
+            <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: v2.teal, backgroundColor: v2.canvas }} />
+          ) : (
+            <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.3)", backgroundColor: v2.canvas }} />
+          )}
+          <T weight="semibold" size={15} style={{ marginTop: 8 }}>
+            {s.title}
+          </T>
+          <T size={13.5} color={v2.body}>
+            {s.when}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
