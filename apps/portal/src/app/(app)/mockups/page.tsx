@@ -9,6 +9,28 @@ export const metadata = { title: "Revenue mockups" };
 
 const GROUPS: { title: string; items: [string, string, string][] }[] = [
   {
+    title: "Redesign (v2)",
+    items: [
+      ["Home", "/v2", "Pet hero, latest result, membership year, one-off tests, refer"],
+      ["Home: pet without membership", "/v2?pet=miso", "Membership card in place of the year"],
+      ["Results", "/v2/results", "All results, filter by pet"],
+      ["Result: 2 findings", "/v2/results/kaia-oral", "Detected, not detected, what it means, next steps, share, PDF"],
+      ["Result: all clear", "/v2/results/kaia-fecal", "Nothing detected"],
+      ["Result: on the way", "/v2/results/miso-oral", "Sample in the lab, Essentials upsell"],
+      ["Plan", "/v2/plan", "Health journey, action plan, brushing streak"],
+      ["Ask", "/v2/ask", "Questions about results and care"],
+      ["Profile", "/v2/profile", "Pets, membership, orders, refer, account"],
+      ["Membership: Complete", "/v2/membership", "$349 a year: Complete Health Kit, then a follow-up test"],
+      ["Membership: Essentials", "/v2/membership?plan=essentials&pet=miso", "$199 a year: two single tests"],
+      ["My membership", "/v2/membership/manage?welcome=1", "After joining: year, what's included, billing, cancel"],
+      ["Refer a friend", "/v2/refer", "Give 20%, get 20%"],
+      ["Shop tests", "/v2/shop", "Buy any test without a membership"],
+      ["Shop: oral test", "/v2/shop/oral?pet=kaia", "One-time purchase or Essentials, save $59"],
+      ["Shop: Complete Health Kit", "/v2/shop/complete", "One-time or Complete membership, save $79"],
+      ["Notifications", "/v2/nudges", "Push nudge copy"],
+    ],
+  },
+  {
     title: "Entry points",
     items: [
       ["Home", "/", "Membership strip above your tests, membership and refer slides in the hero (phones), cards under Recommendations, menu rows"],

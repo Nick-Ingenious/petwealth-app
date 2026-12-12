@@ -1,0 +1,238 @@
+/**
+ * SAMPLE DATA for the v2 customer app redesign mockups (web and mobile). Design review only:
+ * nothing here is live, nothing is saved, no payment is taken.
+ *
+ * Decided by the owner (Dec 2026): membership is annual. Complete $349 per pet per year (Complete
+ * Health Kit, then one follow-up single test at month 6); Essentials $199 per pet per year (two
+ * single tests). Referral: 20% off for both sides. One-off prices from copy-and-claims.md (Nov 2026).
+ *
+ * The mobile app has an identical copy at apps/mobile/src/components/v2/data.ts: keep them in sync.
+ */
+
+export type Panel = "fecal" | "oral" | "respiratory";
+export type Species = "dog" | "cat";
+
+export const PANEL_NAME: Record<Panel, string> = { fecal: "Fecal", oral: "Oral", respiratory: "Respiratory" };
+
+/** Status colors (traffic-light palette: interface states only). */
+export const STATUS = { detected: "#F26B1D", clear: "#2FA866", pending: "#C9C2B8" } as const;
+
+// ── Pets ────────────────────────────────────────────────────────────────
+
+export interface Pet {
+  id: string;
+  name: string;
+  species: Species;
+  breed: string;
+  age: string;
+  weight: string;
+  /** Possessive pronoun used in copy ("share results with her vet"). */
+  pron: "her" | "his";
+  member: boolean;
+  /** Sample photo (web: /public path; mobile maps it to a require()). */
+  photo: "hero-dog" | null;
+}
+
+export const PETS: Pet[] = [
+  { id: "kaia", name: "Kaia", species: "dog", breed: "Japanese Chin", age: "5 yrs 3 mos", weight: "11 lbs", pron: "her", member: true, photo: "hero-dog" },
+  { id: "miso", name: "Miso", species: "cat", breed: "Domestic shorthair", age: "4 yrs 2 mos", weight: "10 lbs", pron: "his", member: false, photo: null },
+];
+
+export const petById = (id: string | null | undefined) => PETS.find((p) => p.id === id) ?? PETS[0]!;
+
+// ── Results ─────────────────────────────────────────────────────────────
+
+export interface Finding {
+  /** Lab code for @petwealth/domain pathogenInfo(). */
+  labCode: string;
+  name: string;
+  detected: boolean;
+}
+
+export interface Result {
+  id: string;
+  petId: string;
+  panel: Panel;
+  date: string;
+  /** "From the Complete Health Kit" etc. */
+  kit: string;
+  status: "ready" | "processing";
+  /** Pathogens tested on this panel for this species (copy-and-claims.md counts). */
+  tested: number;
+  /** Itemised findings (oral lists all 4; other panels list only what was detected). */
+  findings: Finding[];
+}
+
+export const RESULTS: Result[] = [
+  {
+    id: "kaia-oral",
+    petId: "kaia",
+    panel: "oral",
+    date: "Dec 9, 2026",
+    kit: "Complete Health Kit",
+    status: "ready",
+    tested: 4,
+    findings: [
+      { labCode: "Porphyromonas gingivalis_VDP", name: "Porphyromonas gingivalis", detected: true },
+      { labCode: "Tannerella forsythia_VDP", name: "Tannerella forsythia", detected: true },
+      { labCode: "Prevotella intermedia_VDP", name: "Prevotella intermedia", detected: false },
+      { labCode: "Treponema denticola_VDP", name: "Treponema denticola", detected: false },
+    ],
+  },
+  { id: "kaia-fecal", petId: "kaia", panel: "fecal", date: "Dec 9, 2026", kit: "Complete Health Kit", status: "ready", tested: 28, findings: [] },
+  { id: "kaia-respiratory", petId: "kaia", panel: "respiratory", date: "Dec 9, 2026", kit: "Complete Health Kit", status: "ready", tested: 11, findings: [] },
+  { id: "miso-oral", petId: "miso", panel: "oral", date: "Dec 11, 2026", kit: "Oral Health Kit", status: "processing", tested: 4, findings: [] },
+  { id: "miso-fecal", petId: "miso", panel: "fecal", date: "Aug 14, 2026", kit: "Fecal Health Kit", status: "ready", tested: 27, findings: [] },
+];
+
+export const resultById = (id: string) => RESULTS.find((r) => r.id === id);
+
+export function detectedCount(r: Result) {
+  return r.findings.filter((f) => f.detected).length;
+}
+
+/** "2 findings to review" / "All clear" / "Results on the way". */
+export function headline(r: Result) {
+  if (r.status === "processing") return "Results on the way";
+  const n = detectedCount(r);
+  return n === 0 ? "All clear" : `${n} finding${n === 1 ? "" : "s"} to review`;
+}
+
+/** Calm, non-diagnostic copy for each detected finding, keyed by lab code. */
+export const WHAT_IT_MEANS: Record<string, string> = {
+  "Porphyromonas gingivalis_VDP":
+    "One of the bacteria most closely linked to gum disease. It lives below the gumline, where brushing doesn't reach, often before there are any signs.",
+  "Tannerella forsythia_VDP":
+    "Often found alongside P. gingivalis. Together they are worth a closer look at the gumline at Kaia's next dental check.",
+};
+
+export const NEXT_STEPS: Record<Panel, { title: string; body: string }[]> = {
+  oral: [
+    { title: "Share these results with her vet", body: "Ask about a dental exam. Your vet can confirm what's happening below the gumline." },
+    { title: "Start a brushing routine", body: "A few minutes a day with a pet toothpaste. We'll keep your streak." },
+    { title: "Recheck in 6 months", body: "Your follow-up oral test is included in Kaia's membership." },
+  ],
+  fecal: [{ title: "Nothing to act on", body: "Keep up her routine. We'll remind you when the next check is due." }],
+  respiratory: [{ title: "Nothing to act on", body: "Keep up her routine. We'll remind you when the next check is due." }],
+};
+
+// ── Membership ──────────────────────────────────────────────────────────
+
+/** One-off prices on petwealth.com (copy-and-claims.md). */
+export const PRICE = { fecal: 139, oral: 129, respiratory: 129, complete: 299 } as const;
+
+export type PlanId = "complete" | "essentials";
+
+export interface Plan {
+  id: PlanId;
+  name: string;
+  price: number;
+  summary: string;
+  /** Saving against buying the same tests one at a time, at the lowest one-off prices. */
+  save: number;
+  year: { when: string; title: string; body: string }[];
+}
+
+export const PLANS: Plan[] = [
+  {
+    id: "complete",
+    name: "Complete",
+    price: 349,
+    summary: "The full baseline, then a follow-up test at month 6",
+    // Lowest case: the Complete Health Kit plus an oral or respiratory follow-up ($428).
+    save: PRICE.complete + PRICE.oral - 349,
+    year: [
+      { when: "Month 1", title: "Complete Health Kit", body: "Her full baseline: fecal, oral and respiratory testing." },
+      { when: "Month 6", title: "Follow-up test", body: "A fecal, oral or respiratory test, compared against her baseline." },
+      { when: "All year", title: "Ongoing care", body: "An action plan, reminders and answers between tests." },
+    ],
+  },
+  {
+    id: "essentials",
+    name: "Essentials",
+    price: 199,
+    summary: "Two single tests a year, on the area you most want to watch",
+    // Lowest case: two oral or respiratory tests ($258).
+    save: PRICE.oral * 2 - 199,
+    year: [
+      { when: "Month 1", title: "Single test", body: "A fecal, oral or respiratory test to start." },
+      { when: "Month 6", title: "Single test", body: "The same test again, or switch to another one." },
+      { when: "All year", title: "Ongoing care", body: "An action plan, reminders and answers between tests." },
+    ],
+  },
+];
+
+export const planById = (id: string | null | undefined) => PLANS.find((p) => p.id === id) ?? PLANS[0]!;
+
+/** Kaia's membership year (Complete plan). */
+export const JOURNEY = {
+  yearLabel: "Year 1 · Month 1 of 12",
+  stats: [
+    { value: "3", label: "tests done" },
+    { value: "2", label: "to review", accent: true },
+    { value: "1 of 4", label: "plan steps" },
+  ],
+  steps: [
+    { state: "done", when: "Dec 6, 2026", title: "Complete Health Kit", body: "Oral: 2 findings. Fecal and respiratory: all clear." },
+    { state: "now", when: "Now", title: "Action plan", body: "Share results with her vet" },
+    { state: "next", when: "Jun 2027", title: "Follow-up oral test", body: "Month 6 · included" },
+    { state: "next", when: "Dec 2027", title: "Renews with a new Complete Health Kit", body: "See what's changed" },
+  ] as { state: "done" | "now" | "next"; when: string; title: string; body: string }[],
+  plan: [
+    { done: true, title: "Read Kaia's results" },
+    { done: false, title: "Share results with her vet" },
+    { done: false, title: "Brush 30 days in a row" },
+    { done: false, title: "Follow-up oral test in June" },
+  ],
+};
+
+// ── Shop (one-off tests) ────────────────────────────────────────────────
+
+export interface Product {
+  id: "complete" | Panel;
+  name: string;
+  price: number;
+  tag?: string;
+  blurb: string;
+  /** Pathogens tested, by species (copy-and-claims.md). */
+  counts: Record<Species, number>;
+  save?: number;
+}
+
+export const PRODUCTS: Product[] = [
+  { id: "complete", name: "Complete Health Kit", price: PRICE.complete, tag: "All 3 tests", blurb: "Fecal, oral and respiratory testing in one box.", counts: { dog: 42, cat: 37 }, save: 98 },
+  { id: "fecal", name: "Fecal Health Kit", price: PRICE.fecal, blurb: "Parasites, bacteria and viruses, from one small stool sample.", counts: { dog: 28, cat: 27 } },
+  { id: "oral", name: "Oral Health Kit", price: PRICE.oral, blurb: "The bacteria living under the gumline, below where brushing reaches.", counts: { dog: 4, cat: 4 } },
+  { id: "respiratory", name: "Respiratory Health Kit", price: PRICE.respiratory, blurb: "The most common causes of coughs and sneezes, from two quick swabs.", counts: { dog: 11, cat: 6 } },
+];
+
+export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);
+
+// ── Referral ────────────────────────────────────────────────────────────
+
+export const REFERRAL = {
+  link: "petwealth.com/r/EDDIE20",
+  code: "EDDIE20",
+  friends: [
+    { name: "Jess", status: "Reward earned" },
+    { name: "Sam", status: "Joined" },
+    { name: "Priya", status: "Invite sent" },
+  ],
+};
+
+// ── Ask ─────────────────────────────────────────────────────────────────
+
+export const ASK_SUGGESTIONS = [
+  "What should I ask her vet about these results?",
+  "How do I start brushing Kaia's teeth?",
+  "When should I test again?",
+];
+
+// ── Push nudges (lock-screen copy for review) ───────────────────────────
+
+export const NUDGES = [
+  { when: "now", title: "Kaia's results are in", body: "2 oral findings to review, and a plan for what to do next." },
+  { when: "1h ago", title: "Day 12 of Kaia's brushing streak", body: "Keep it going tonight. 18 days to the 30-day badge." },
+  { when: "9:00 AM", title: "30-second check-in for Miso", body: "How's his appetite and energy this month? Takes 30 seconds." },
+  { when: "Yesterday", title: "Jess joined with your link", body: "20% off your next order is ready. Share again to save on more." },
+];

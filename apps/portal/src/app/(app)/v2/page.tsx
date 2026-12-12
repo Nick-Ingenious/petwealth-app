@@ -1,0 +1,162 @@
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowRight, Check, Plus } from "lucide-react";
+import { PETS, PRODUCTS, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
+import { Avatar, Card, Eyebrow, FindingsBar, NextPill, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
+import { requireMockups } from "@/lib/mockups";
+
+export const metadata = { title: "Home (v2 mockup)" };
+
+export default async function V2Home({ searchParams }: { searchParams: Promise<{ pet?: string }> }) {
+  requireMockups();
+  const pet = petById((await searchParams).pet);
+  const other = PETS.find((p) => p.id !== pet.id)!;
+  const latest = RESULTS.find((r) => r.petId === pet.id)!;
+  const plan = planById("complete");
+  const n = detectedCount(latest);
+
+  return (
+    <Shell tab="home" bleed>
+      {/* Hero: the pet is the hero. */}
+      <section className="relative h-[62dvh] min-h-[460px] overflow-hidden bg-[#19242B] text-white lg:h-[440px] lg:min-h-0 lg:rounded-[32px]">
+        <PetPhoto pet={pet} priority sizes="(min-width: 1024px) 860px, 480px" />
+        <div className="absolute inset-0 bg-gradient-to-b from-[#19242B]/45 via-transparent to-[#19242B]/80" />
+        <div className="relative flex h-full flex-col px-5 pb-16 pt-6 lg:px-8 lg:pb-10">
+          <div className="flex items-center justify-between">
+            <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="h-6 w-auto lg:invisible" />
+            <div className="flex items-center gap-2">
+              <Link href={href(`?pet=${other.id}`)} aria-label={`Switch to ${other.name}`}>
+                <Avatar pet={other} size={44} ring />
+              </Link>
+              <span className="flex size-11 items-center justify-center rounded-full border border-white/40" aria-label="Add a pet">
+                <Plus className="size-5" />
+              </span>
+            </div>
+          </div>
+          <div className="mt-auto">
+            <p className="text-[17px] text-white/85">Good evening, Eddie</p>
+            <h1 className="font-display text-[88px] leading-[0.95] tracking-[-0.04em] lg:text-[112px]">{pet.name}</h1>
+            <p className="mt-2 text-[15.5px] text-white/85">
+              {pet.breed} · {pet.age} · {pet.weight}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <div className="relative -mt-8 rounded-t-[32px] bg-[#F8F2EA] px-5 pt-5 lg:mt-6 lg:rounded-none lg:px-0 lg:pt-0">
+        <div className="lg:grid lg:grid-cols-2 lg:gap-6">
+          {/* Latest result */}
+          <Link href={href(`/results/${latest.id}`)} className="block">
+            <Card className="h-full">
+              <div className="flex items-center gap-2">
+                <StatusDot result={latest} />
+                <Eyebrow className="flex-1">
+                  {PANEL_NAME[latest.panel]} · {latest.date.replace(/, \d{4}$/, "")}
+                </Eyebrow>
+                <span className="flex size-10 items-center justify-center rounded-full bg-[#0E4655] text-white">
+                  <ArrowRight className="size-4" />
+                </span>
+              </div>
+              <p className="mt-3 text-[26px] font-bold tracking-[-0.02em]">{headline(latest)}</p>
+              <FindingsBar result={latest} className="mt-4" />
+              <p className="mt-3 text-[14.5px] text-[#4A5565]">
+                {latest.status === "processing"
+                  ? "Usually 24 to 48 hours once your sample reaches our lab"
+                  : latest.findings.length
+                    ? `${n} detected · ${latest.findings.length - n} not detected · ${latest.tested} tested`
+                    : `Nothing detected · ${latest.tested} tested`}
+              </p>
+            </Card>
+          </Link>
+
+          {/* Membership year, or the way in for a pet without one */}
+          {pet.member ? (
+            <div className="mt-6 lg:mt-0">
+              <SectionTitle right={<Link href={href("/membership/manage")} className="text-[14.5px] font-semibold text-[#0E4655]">{money(plan.price)}/yr plan</Link>}>
+                {pet.name}&apos;s membership year
+              </SectionTitle>
+              <YearTimeline />
+              <div className="mt-5">
+                <NextPill to={`/results/${latest.id}#share`}>Next: share results with {pet.pron} vet</NextPill>
+              </div>
+            </div>
+          ) : (
+            <Card dark className="mt-6 bg-gradient-to-br from-[#19242B] to-[#143E4A] text-white lg:mt-0">
+              <Eyebrow light>Petwealth membership</Eyebrow>
+              <p className="mt-2 text-[24px] font-bold leading-tight">Stay ahead of {pet.name}&apos;s health, all year.</p>
+              <p className="mt-2 text-[14.5px] leading-[22px] text-white/80">
+                The Complete Health Kit now, a follow-up test at month 6, and a plan that updates with every result. {money(plan.price)} a year, save {money(plan.save)}.
+              </p>
+              <Link href={href(`/membership?pet=${pet.id}`)} className="mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-[#0E4655]">
+                See membership <ArrowRight className="size-4" />
+              </Link>
+            </Card>
+          )}
+        </div>
+
+        {/* One-off tests: a reason to buy again without joining */}
+        <SectionTitle className="mt-9" right={<Link href={href(`/shop?pet=${pet.id}`)} className="text-[14.5px] font-semibold text-[#0E4655]">Shop all</Link>}>
+          Test one area anytime
+        </SectionTitle>
+        <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
+          {PRODUCTS.map((p) => (
+            <Link key={p.id} href={href(`/shop/${p.id}?pet=${pet.id}`)} className="w-[156px] shrink-0 snap-start rounded-[24px] bg-white p-3 shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:w-auto">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-[#F3ECE3]">
+                <Image
+                  src={p.id === "complete" ? "/home/explore-box.png" : `/kits/${pet.species}-${p.id}.webp`}
+                  alt=""
+                  fill
+                  sizes="160px"
+                  className="object-contain p-2"
+                />
+              </div>
+              <p className="mt-2.5 text-[14.5px] font-bold leading-tight">{p.id === "complete" ? "Complete Health Kit" : PANEL_NAME[p.id]}</p>
+              <p className="text-[13.5px] text-[#4A5565]">
+                {money(p.price)}
+                {p.save ? ` · save ${money(p.save)}` : ""}
+              </p>
+            </Link>
+          ))}
+        </div>
+
+        {/* Refer */}
+        <Link href={href("/refer")} className="mt-6 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] font-display text-[18px] text-[#19242B]">20%</span>
+          <span className="flex-1">
+            <span className="block text-[16px] font-bold">Give 20%, get 20%</span>
+            <span className="block text-[14px] text-[#4A5565]">Friends get 20% off their first order. You get 20% off your next.</span>
+          </span>
+          <ArrowRight className="size-5 text-[#4A5565]" />
+        </Link>
+      </div>
+    </Shell>
+  );
+}
+
+function YearTimeline() {
+  const steps = [
+    { state: "done", title: "Complete Kit", when: "Dec 2026" },
+    { state: "now", title: "Oral test", when: "Jun 2027" },
+    { state: "next", title: "Renews", when: "Dec 2027" },
+  ] as const;
+  return (
+    <div className="relative grid grid-cols-3 text-center">
+      <span className="absolute left-[16.6%] right-[16.6%] top-[19px] h-px bg-[#19242B]/15" />
+      {steps.map((s) => (
+        <div key={s.title} className="relative flex flex-col items-center">
+          {s.state === "done" ? (
+            <span className="flex size-10 items-center justify-center rounded-full bg-[#0E4655] text-white">
+              <Check className="size-5" strokeWidth={2.5} />
+            </span>
+          ) : s.state === "now" ? (
+            <span className="size-10 rounded-full border-[2.5px] border-[#0E4655] bg-[#F8F2EA]" />
+          ) : (
+            <span className="size-10 rounded-full border-2 border-dashed border-[#19242B]/30 bg-[#F8F2EA]" />
+          )}
+          <span className="mt-2 text-[15px] font-semibold">{s.title}</span>
+          <span className="text-[13.5px] text-[#4A5565]">{s.when}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
