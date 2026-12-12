@@ -8,6 +8,7 @@ export * from "./services/customers";
 export * from "./services/dashboard";
 export * from "./services/detections";
 export * from "./services/reports";
+export * from "./services/repeat-buyers";
 export * from "./services/ad-spend";
 export * from "./services/profit";
 export * from "./services/ad-connections";
