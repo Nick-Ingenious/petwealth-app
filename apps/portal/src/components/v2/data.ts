@@ -412,6 +412,7 @@ export const membershipPerks = (pet: Pet) => [
   { title: "Complete Health Kit", body: `Fecal, oral and respiratory testing for ${pet.pron} full baseline. Ships when you join.` },
   { title: "Follow-up test at month 6", body: `Compared against ${pet.pron} baseline, so you can see what's changed.` },
   { title: "A plan all year", body: "Updates with every result, with reminders and answers between tests." },
+  { title: "20% off extra tests", body: `Any one-off test for ${pet.name}, whenever you want answers.` },
 ];
 
 /** A non-member's year on Plan: the test they've had, then what membership would add (locked). */
@@ -446,6 +447,13 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);
+
+/** A membership takes 20% off any one-off test for that pet. */
+export const MEMBER_DISCOUNT = 0.2;
+
+/** What this pet pays for a one-off test. `was` is the regular price, set only when the member price applies. */
+export const testPrice = (p: Product, pet: Pet): { price: number; was?: number } =>
+  pet.member ? { price: Math.round(p.price * (1 - MEMBER_DISCOUNT) * 100) / 100, was: p.price } : { price: p.price };
 
 // ── Referral ────────────────────────────────────────────────────────────
 

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Lock, Plus, ScanLine } from "lucide-react";
 import { PETS, PRODUCTS, membershipPerks, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
-import { Avatar, Card, PawpCard, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
+import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Home (v2 mockup)" };
@@ -102,6 +102,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
         <SectionTitle className="mt-9" right={<Link href={href(`/shop?pet=${pet.id}`)} className="text-[14.5px] font-semibold text-[#0E4655]">Shop all</Link>}>
           Test one area anytime
         </SectionTitle>
+        {pet.member ? <p className="-mt-2 mb-3 text-[14px] text-[#4A5565]">20% off every test with {pet.name}&apos;s membership.</p> : null}
         <div className="-mx-5 flex snap-x gap-3 overflow-x-auto px-5 pb-2 lg:mx-0 lg:grid lg:grid-cols-4 lg:overflow-visible lg:px-0">
           {PRODUCTS.map((p) => (
             <Link key={p.id} href={href(`/shop/${p.id}?pet=${pet.id}`)} className="w-[156px] shrink-0 snap-start rounded-[24px] bg-white p-3 shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:w-auto">
@@ -116,8 +117,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
               </div>
               <p className="mt-2.5 text-[14.5px] font-bold leading-tight">{p.id === "complete" ? "Complete Health Kit" : PANEL_NAME[p.id]}</p>
               <p className="text-[13.5px] text-[#4A5565]">
-                {money(p.price)}
-                {p.save ? ` · save ${money(p.save)}` : ""}
+                <TestPrice product={p} pet={pet} />
               </p>
             </Link>
           ))}

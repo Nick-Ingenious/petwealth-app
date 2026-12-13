@@ -3,8 +3,8 @@ import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { ArrowRight } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PETS, PRODUCTS, petById, planById } from "@/components/v2/data";
-import { Back, Button, Card, Chip, DarkCard, Display, Eyebrow, MockGate, MockNote, Page, go, money, packshot, v2 } from "@/components/v2/ui";
+import { PETS, PRODUCTS, petById, planById, testPrice } from "@/components/v2/data";
+import { Back, Button, Card, Chip, DarkCard, Display, Eyebrow, MockGate, MockNote, Page, TestPrice, go, money, packshot, v2 } from "@/components/v2/ui";
 
 export default function V2Shop() {
   const { pet: petId } = useLocalSearchParams<{ pet?: string }>();
@@ -19,7 +19,7 @@ export default function V2Shop() {
           Shop tests
         </Display>
         <T size={15} color={v2.body} style={{ marginTop: 6, lineHeight: 22 }}>
-          Buy any test on its own. No membership needed.
+          {pet.member ? `${pet.name}'s membership takes 20% off every one-off test.` : "Buy any test on its own. No membership needed."}
         </T>
 
         <Eyebrow style={{ marginTop: 20 }}>Testing for</Eyebrow>
@@ -31,7 +31,7 @@ export default function V2Shop() {
 
         <View style={{ marginTop: 20, gap: 12 }}>
           {PRODUCTS.map((p) => (
-            <Card key={p.id} onPress={() => go(`/shop/${p.id}?pet=${pet.id}`)} label={`${p.name}, ${money(p.price)}`} style={{ flexDirection: "row", gap: 14, padding: 14 }}>
+            <Card key={p.id} onPress={() => go(`/shop/${p.id}?pet=${pet.id}`)} label={`${p.name}, ${money(testPrice(p, pet).price)}`} style={{ flexDirection: "row", gap: 14, padding: 14 }}>
               <View style={{ width: 104, borderRadius: 18, backgroundColor: v2.stone, padding: 8 }}>
                 <Image source={packshot(p.id, pet.species)} style={{ flex: 1, minHeight: 84 }} contentFit="contain" />
               </View>
@@ -46,10 +46,7 @@ export default function V2Shop() {
                 <T weight="bold" size={16}>
                   {p.name}
                 </T>
-                <T weight="semibold" size={14.5} color={v2.teal}>
-                  {money(p.price)}
-                  {p.save ? ` · save ${money(p.save)}` : ""}
-                </T>
+                <TestPrice product={p} pet={pet} size={14.5} color={v2.teal} />
                 <T size={13.5} color={v2.body} style={{ marginTop: 4, lineHeight: 19 }}>
                   {p.blurb}
                 </T>
@@ -64,18 +61,20 @@ export default function V2Shop() {
           ))}
         </View>
 
-        <DarkCard style={{ marginTop: 24 }}>
-          <Eyebrow light>Testing more than once?</Eyebrow>
-          <T weight="bold" size={20} color="#FFFFFF" style={{ marginTop: 6, lineHeight: 26 }}>
-            Two tests a year with Essentials
-          </T>
-          <T size={14.5} color={v2.white80} style={{ marginTop: 6, lineHeight: 22 }}>
-            {`Two single tests a year for ${money(essentials.price)}, save ${money(essentials.save)}. Plus a plan that updates with every result.`}
-          </T>
-          <Button variant="light" compact to={`/membership?pet=${pet.id}&plan=essentials`} style={{ marginTop: 16, alignSelf: "flex-start" }} arrow>
-            See Essentials
-          </Button>
-        </DarkCard>
+        {pet.member ? null : (
+          <DarkCard style={{ marginTop: 24 }}>
+            <Eyebrow light>Testing more than once?</Eyebrow>
+            <T weight="bold" size={20} color="#FFFFFF" style={{ marginTop: 6, lineHeight: 26 }}>
+              Two tests a year with Essentials
+            </T>
+            <T size={14.5} color={v2.white80} style={{ marginTop: 6, lineHeight: 22 }}>
+              {`Two single tests a year for ${money(essentials.price)}, save ${money(essentials.save)}. Plus a plan that updates with every result, and 20% off any extra test.`}
+            </T>
+            <Button variant="light" compact to={`/membership?pet=${pet.id}&plan=essentials`} style={{ marginTop: 16, alignSelf: "flex-start" }} arrow>
+              See Essentials
+            </Button>
+          </DarkCard>
+        )}
 
         <MockNote>Mockup: prices are the one-off prices on petwealth.com. Nothing is added to a cart.</MockNote>
       </Page>

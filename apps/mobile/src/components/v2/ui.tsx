@@ -1,14 +1,48 @@
 import type { ReactNode } from "react";
-import { Linking, Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import {
+  Linking,
+  Pressable,
+  ScrollView,
+  View,
+  type StyleProp,
+  type TextStyle,
+  type ViewStyle,
+} from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Rect } from "react-native-svg";
 import { router, useGlobalSearchParams, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User, type LucideIcon } from "lucide-react-native";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  FileText,
+  Home,
+  ListChecks,
+  MessageCircle,
+  User,
+  type LucideIcon,
+} from "lucide-react-native";
 import { Display as BaseDisplay, T } from "@/components/ui";
 import { fonts } from "@/lib/theme";
-import { DROP_OFF_WITHIN_DAYS, KIT_PATH, PAWP_URL, STATUS, bandWidths, type CollectStep, barSegments, ctPosition, loadBand, type Panel, type Pet, type Result, type Species } from "./data";
+import {
+  DROP_OFF_WITHIN_DAYS,
+  KIT_PATH,
+  PAWP_URL,
+  STATUS,
+  bandWidths,
+  type CollectStep,
+  barSegments,
+  ctPosition,
+  loadBand,
+  type Panel,
+  type Pet,
+  type Result,
+  type Species,
+  testPrice,
+  type Product,
+} from "./data";
 
 export { MockGate } from "@/components/revenue/ui";
 
@@ -35,12 +69,20 @@ export const v2 = {
 
 export const darkGradient = ["#19242B", "#143E4A"] as const;
 
-export const softShadow: ViewStyle = { shadowColor: "#19242B", shadowOpacity: 0.06, shadowRadius: 24, shadowOffset: { width: 0, height: 8 }, elevation: 2 };
+export const softShadow: ViewStyle = {
+  shadowColor: "#19242B",
+  shadowOpacity: 0.06,
+  shadowRadius: 24,
+  shadowOffset: { width: 0, height: 8 },
+  elevation: 2,
+};
 
 /** Every v2 route lives under /v2. */
 export const href = (path = "") => `/v2${path}` as Href;
 export const go = (path = "") => router.push(href(path));
-export const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+/** $139, or $111.20 when there are cents. */
+export const money = (n: number) =>
+  `$${Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(2)}`;
 
 // ── Assets ──────────────────────────────────────────────────────────────
 
@@ -81,7 +123,8 @@ export const IFU: Record<string, number> = {
 };
 
 /** Packshot for a product: the Complete Health Kit box, or the single-test kit for the species. */
-export const packshot = (id: "complete" | Panel, species: Species) => (id === "complete" ? COMPLETE_BOX : KITS[species][id]);
+export const packshot = (id: "complete" | Panel, species: Species) =>
+  id === "complete" ? COMPLETE_BOX : KITS[species][id];
 
 // ── Frame ───────────────────────────────────────────────────────────────
 
@@ -103,10 +146,26 @@ export function TabBar({ tab }: { tab: Tab }) {
   const insets = useSafeAreaInsets();
   // Home and Plan are per pet: their tabs keep the pet you're looking at (Kaia is the default).
   const { pet } = useGlobalSearchParams<{ pet?: string }>();
-  const tabPath = (id: Tab, path: string) => (pet && pet !== "kaia" && (id === "home" || id === "plan") ? `${path}?pet=${pet}` : path);
+  const tabPath = (id: Tab, path: string) =>
+    pet && pet !== "kaia" && (id === "home" || id === "plan") ? `${path}?pet=${pet}` : path;
   return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: Math.max(insets.bottom, 12) }}>
-      <View style={{ flexDirection: "row", borderRadius: 999, backgroundColor: "rgba(255,255,255,0.96)", padding: 6, ...softShadow, shadowOpacity: 0.16, shadowRadius: 30, shadowOffset: { width: 0, height: 10 }, elevation: 8 }}>
+    <View
+      pointerEvents="box-none"
+      style={{ position: "absolute", left: 16, right: 16, bottom: Math.max(insets.bottom, 12) }}
+    >
+      <View
+        style={{
+          flexDirection: "row",
+          borderRadius: 999,
+          backgroundColor: "rgba(255,255,255,0.96)",
+          padding: 6,
+          ...softShadow,
+          shadowOpacity: 0.16,
+          shadowRadius: 30,
+          shadowOffset: { width: 0, height: 10 },
+          elevation: 8,
+        }}
+      >
         {TABS.map(({ id, label, path, Icon }) => {
           const on = id === tab;
           return (
@@ -116,10 +175,22 @@ export function TabBar({ tab }: { tab: Tab }) {
               accessibilityState={{ selected: on }}
               accessibilityLabel={label}
               onPress={() => (on ? undefined : router.replace(href(tabPath(id, path))))}
-              style={{ flex: 1, alignItems: "center", gap: 2, borderRadius: 999, paddingVertical: 8, backgroundColor: on ? "rgba(14,70,85,0.10)" : "transparent" }}
+              style={{
+                flex: 1,
+                alignItems: "center",
+                gap: 2,
+                borderRadius: 999,
+                paddingVertical: 8,
+                backgroundColor: on ? "rgba(14,70,85,0.10)" : "transparent",
+              }}
             >
               <Icon size={22} strokeWidth={1.7} color={on ? v2.teal : v2.body} />
-              <T weight={on ? "bold" : "regular"} size={11.5} color={on ? v2.teal : v2.body} style={{ lineHeight: 15 }}>
+              <T
+                weight={on ? "bold" : "regular"}
+                size={11.5}
+                color={on ? v2.teal : v2.body}
+                style={{ lineHeight: 15 }}
+              >
                 {label}
               </T>
             </Pressable>
@@ -138,9 +209,22 @@ export function MockFlag() {
       accessibilityRole="link"
       accessibilityLabel="Mockup. Open the mockups index"
       onPress={() => router.push("/mockups" as Href)}
-      style={{ position: "absolute", right: 12, top: insets.top + 4, borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 10, paddingVertical: 3, ...softShadow }}
+      style={{
+        position: "absolute",
+        right: 12,
+        top: insets.top + 4,
+        borderRadius: 999,
+        backgroundColor: v2.lilac,
+        paddingHorizontal: 10,
+        paddingVertical: 3,
+        ...softShadow,
+      }}
     >
-      <T weight="bold" size={10.5} style={{ letterSpacing: 0.9, textTransform: "uppercase", lineHeight: 14 }}>
+      <T
+        weight="bold"
+        size={10.5}
+        style={{ letterSpacing: 0.9, textTransform: "uppercase", lineHeight: 14 }}
+      >
         Mockup
       </T>
     </Pressable>
@@ -174,7 +258,12 @@ export function Page({
       <ScrollView
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[bleed ? { paddingBottom: bottom } : { paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: bottom }, contentStyle]}
+        contentContainerStyle={[
+          bleed
+            ? { paddingBottom: bottom }
+            : { paddingTop: insets.top + 16, paddingHorizontal: 20, paddingBottom: bottom },
+          contentStyle,
+        ]}
       >
         {children}
       </ScrollView>
@@ -218,27 +307,82 @@ export function Back({ to, light }: { to?: string; light?: boolean }) {
 
 // ── Type ────────────────────────────────────────────────────────────────
 
-export function Eyebrow({ children, light, color, style }: { children: ReactNode; light?: boolean; color?: string; style?: StyleProp<TextStyle> }) {
+export function Eyebrow({
+  children,
+  light,
+  color,
+  style,
+}: {
+  children: ReactNode;
+  light?: boolean;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+}) {
   return (
-    <T weight="bold" size={12.5} color={color ?? (light ? v2.white70 : v2.body)} style={[{ letterSpacing: 1.5, textTransform: "uppercase", lineHeight: 17 }, style]}>
+    <T
+      weight="bold"
+      size={12.5}
+      color={color ?? (light ? v2.white70 : v2.body)}
+      style={[{ letterSpacing: 1.5, textTransform: "uppercase", lineHeight: 17 }, style]}
+    >
       {children}
     </T>
   );
 }
 
 /** The one Creolia moment on a screen. */
-export function Display({ children, size = 44, color, style }: { children: ReactNode; size?: number; color?: string; style?: StyleProp<TextStyle> }) {
+export function Display({
+  children,
+  size = 44,
+  color,
+  style,
+}: {
+  children: ReactNode;
+  size?: number;
+  color?: string;
+  style?: StyleProp<TextStyle>;
+}) {
   return (
-    <BaseDisplay size={size} color={color ?? v2.ink} style={[{ lineHeight: Math.round(size * 1.04) }, style]}>
+    <BaseDisplay
+      size={size}
+      color={color ?? v2.ink}
+      style={[{ lineHeight: Math.round(size * 1.04) }, style]}
+    >
       {children}
     </BaseDisplay>
   );
 }
 
-export function SectionTitle({ children, right, style, light }: { children: ReactNode; right?: ReactNode; style?: StyleProp<ViewStyle>; light?: boolean }) {
+export function SectionTitle({
+  children,
+  right,
+  style,
+  light,
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  light?: boolean;
+}) {
   return (
-    <View style={[{ marginBottom: 12, flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }, style]}>
-      <T weight="bold" size={19} color={light ? "#FFFFFF" : v2.ink} style={{ letterSpacing: -0.2, flexShrink: 1 }}>
+    <View
+      style={[
+        {
+          marginBottom: 12,
+          flexDirection: "row",
+          alignItems: "baseline",
+          justifyContent: "space-between",
+          gap: 12,
+        },
+        style,
+      ]}
+    >
+      <T
+        weight="bold"
+        size={19}
+        color={light ? "#FFFFFF" : v2.ink}
+        style={{ letterSpacing: -0.2, flexShrink: 1 }}
+      >
         {children}
       </T>
       {right}
@@ -247,7 +391,15 @@ export function SectionTitle({ children, right, style, light }: { children: Reac
 }
 
 /** Teal text link, for the right side of a section title. */
-export function TextLink({ children, to, light }: { children: string; to: string; light?: boolean }) {
+export function TextLink({
+  children,
+  to,
+  light,
+}: {
+  children: string;
+  to: string;
+  light?: boolean;
+}) {
   return (
     <Pressable accessibilityRole="link" hitSlop={8} onPress={() => go(to)}>
       <T weight="semibold" size={14.5} color={light ? v2.lilac : v2.teal}>
@@ -259,22 +411,56 @@ export function TextLink({ children, to, light }: { children: string; to: string
 
 // ── Surfaces ────────────────────────────────────────────────────────────
 
-export function Card({ children, style, dark, onPress, label }: { children: ReactNode; style?: StyleProp<ViewStyle>; dark?: boolean; onPress?: () => void; label?: string }) {
+export function Card({
+  children,
+  style,
+  dark,
+  onPress,
+  label,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  dark?: boolean;
+  onPress?: () => void;
+  label?: string;
+}) {
   const base: ViewStyle = dark
-    ? { borderRadius: 28, padding: 20, backgroundColor: "rgba(255,255,255,0.07)", borderWidth: 1, borderColor: "rgba(255,255,255,0.10)" }
+    ? {
+        borderRadius: 28,
+        padding: 20,
+        backgroundColor: "rgba(255,255,255,0.07)",
+        borderWidth: 1,
+        borderColor: "rgba(255,255,255,0.10)",
+      }
     : { borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", ...softShadow };
   if (!onPress) return <View style={[base, style]}>{children}</View>;
   return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({ pressed }) => [base, style, { opacity: pressed ? 0.9 : 1 }]}>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [base, style, { opacity: pressed ? 0.9 : 1 }]}
+    >
       {children}
     </Pressable>
   );
 }
 
 /** Dark gradient card (membership upsells). */
-export function DarkCard({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function DarkCard({
+  children,
+  style,
+}: {
+  children: ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
-    <LinearGradient colors={darkGradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ borderRadius: 28, padding: 20 }, style]}>
+    <LinearGradient
+      colors={darkGradient}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={[{ borderRadius: 28, padding: 20 }, style]}
+    >
       {children}
     </LinearGradient>
   );
@@ -343,18 +529,46 @@ export function Button({
 }
 
 /** Full-width dark pill with a round white arrow, as on the home "Next:" row. */
-export function NextPill({ children, to, onPress }: { children: string; to?: string; onPress?: () => void }) {
+export function NextPill({
+  children,
+  to,
+  onPress,
+}: {
+  children: string;
+  to?: string;
+  onPress?: () => void;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={children}
       onPress={onPress ?? (() => go(to))}
-      style={({ pressed }) => ({ minHeight: 64, borderRadius: 999, backgroundColor: v2.teal, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 24, paddingRight: 8, paddingVertical: 8, opacity: pressed ? 0.9 : 1 })}
+      style={({ pressed }) => ({
+        minHeight: 64,
+        borderRadius: 999,
+        backgroundColor: v2.teal,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 12,
+        paddingLeft: 24,
+        paddingRight: 8,
+        paddingVertical: 8,
+        opacity: pressed ? 0.9 : 1,
+      })}
     >
       <T weight="semibold" size={16} color="#FFFFFF" style={{ flex: 1 }}>
         {children}
       </T>
-      <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" }}>
+      <View
+        style={{
+          width: 48,
+          height: 48,
+          borderRadius: 24,
+          backgroundColor: "#FFFFFF",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <ArrowRight size={20} color={v2.teal} />
       </View>
     </Pressable>
@@ -364,14 +578,33 @@ export function NextPill({ children, to, onPress }: { children: string; to?: str
 /** Small round teal arrow, top right of a tappable card. */
 export function ArrowDot({ size = 40 }: { size?: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: v2.teal,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <ArrowRight size={size * 0.42} color="#FFFFFF" />
     </View>
   );
 }
 
 /** Rounded chip for filters and toggles. */
-export function Chip({ label, on, onPress, light }: { label: string; on?: boolean; onPress?: () => void; light?: boolean }) {
+export function Chip({
+  label,
+  on,
+  onPress,
+  light,
+}: {
+  label: string;
+  on?: boolean;
+  onPress?: () => void;
+  light?: boolean;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -381,12 +614,23 @@ export function Chip({ label, on, onPress, light }: { label: string; on?: boolea
         borderRadius: 999,
         paddingHorizontal: 16,
         paddingVertical: 9,
-        backgroundColor: on ? (light ? "#FFFFFF" : v2.ink) : light ? "rgba(255,255,255,0.1)" : "#FFFFFF",
+        backgroundColor: on
+          ? light
+            ? "#FFFFFF"
+            : v2.ink
+          : light
+            ? "rgba(255,255,255,0.1)"
+            : "#FFFFFF",
         borderWidth: on ? 0 : 1,
         borderColor: light ? "rgba(255,255,255,0.2)" : v2.ringLine,
       }}
     >
-      <T weight="semibold" size={14.5} color={on ? (light ? v2.ink : "#FFFFFF") : light ? "#FFFFFF" : v2.ink} style={{ lineHeight: 19 }}>
+      <T
+        weight="semibold"
+        size={14.5}
+        color={on ? (light ? v2.ink : "#FFFFFF") : light ? "#FFFFFF" : v2.ink}
+        style={{ lineHeight: 19 }}
+      >
         {label}
       </T>
     </Pressable>
@@ -401,7 +645,16 @@ export function FindingsBar({ result, style }: { result: Result; style?: StylePr
   return (
     <View style={[{ flexDirection: "row", gap: 6 }, style]}>
       {barSegments(result).map((s, i) => (
-        <View key={i} style={{ flexGrow: s.flex, flexBasis: 0, height: 8, borderRadius: 4, backgroundColor: s.color }} />
+        <View
+          key={i}
+          style={{
+            flexGrow: s.flex,
+            flexBasis: 0,
+            height: 8,
+            borderRadius: 4,
+            backgroundColor: s.color,
+          }}
+        />
       ))}
     </View>
   );
@@ -414,8 +667,15 @@ export function AmountFound({ ct, style }: { ct: number; style?: StyleProp<ViewS
   const fg = band.id === "high" ? "#FFFFFF" : v2.ink;
   const left = `${ctPosition(ct) * 100}%` as const;
   return (
-    <View style={[{ marginTop: 16, borderRadius: 20, borderWidth: 1, borderColor: v2.ringLine, padding: 16 }, style]}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}>
+    <View
+      style={[
+        { marginTop: 16, borderRadius: 20, borderWidth: 1, borderColor: v2.ringLine, padding: 16 },
+        style,
+      ]}
+    >
+      <View
+        style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}
+      >
         <T weight="bold" size={12} color={v2.body} style={{ letterSpacing: 1.4 }}>
           AMOUNT FOUND
         </T>
@@ -429,22 +689,69 @@ export function AmountFound({ ct, style }: { ct: number; style?: StyleProp<ViewS
       <View style={{ marginTop: 48 }}>
         <View style={{ flexDirection: "row", gap: 4 }}>
           {widths.map(({ band: b, width }) => (
-            <LinearGradient key={b.id} colors={[b.from, b.to]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ flexGrow: width, flexBasis: 0, height: 10, borderRadius: 5 }} />
+            <LinearGradient
+              key={b.id}
+              colors={[b.from, b.to]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ flexGrow: width, flexBasis: 0, height: 10, borderRadius: 5 }}
+            />
           ))}
         </View>
         <View pointerEvents="none" style={{ position: "absolute", left, top: 5 }}>
-          <View style={{ position: "absolute", left: -12, top: -12, width: 24, height: 24, borderRadius: 12, borderWidth: 3, borderColor: "#FFFFFF", backgroundColor: band.color }} />
-          <View style={{ position: "absolute", left: -60, bottom: 18, width: 120, alignItems: "center" }}>
-            <View style={{ borderRadius: 12, backgroundColor: band.color, paddingHorizontal: 12, paddingVertical: 6 }}>
+          <View
+            style={{
+              position: "absolute",
+              left: -12,
+              top: -12,
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              borderWidth: 3,
+              borderColor: "#FFFFFF",
+              backgroundColor: band.color,
+            }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              left: -60,
+              bottom: 18,
+              width: 120,
+              alignItems: "center",
+            }}
+          >
+            <View
+              style={{
+                borderRadius: 12,
+                backgroundColor: band.color,
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+              }}
+            >
               <T weight="semibold" size={13} color={fg}>{`${band.label} load`}</T>
             </View>
-            <View style={{ width: 10, height: 10, marginTop: -5, backgroundColor: band.color, transform: [{ rotate: "45deg" }] }} />
+            <View
+              style={{
+                width: 10,
+                height: 10,
+                marginTop: -5,
+                backgroundColor: band.color,
+                transform: [{ rotate: "45deg" }],
+              }}
+            />
           </View>
         </View>
       </View>
       <View style={{ marginTop: 12, flexDirection: "row", gap: 4 }}>
         {widths.map(({ band: b, width }) => (
-          <T key={b.id} size={12.5} weight={b.id === band.id ? "semibold" : undefined} color={b.id === band.id ? v2.ink : v2.body} style={{ flexGrow: width, flexBasis: 0, textAlign: "center" }}>
+          <T
+            key={b.id}
+            size={12.5}
+            weight={b.id === band.id ? "semibold" : undefined}
+            color={b.id === band.id ? v2.ink : v2.body}
+            style={{ flexGrow: width, flexBasis: 0, textAlign: "center" }}
+          >
             {b.label}
           </T>
         ))}
@@ -459,14 +766,25 @@ export function statusColor(result: Result) {
 }
 
 export function StatusDot({ result, size = 10 }: { result: Result; size?: number }) {
-  return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: statusColor(result) }} />;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: statusColor(result),
+      }}
+    />
+  );
 }
 
 /** "2 detected · 2 not detected · 4 tested" and friends, for cards. */
 export function countsLine(r: Result) {
   const n = r.findings.filter((f) => f.detected).length;
   if (r.status === "processing") return "Usually 24 to 48 hours once your sample reaches our lab";
-  return r.findings.length ? `${n} detected · ${r.tested - n} not detected · ${r.tested} tested` : `Nothing detected · ${r.tested} tested`;
+  return r.findings.length
+    ? `${n} detected · ${r.tested - n} not detected · ${r.tested} tested`
+    : `Nothing detected · ${r.tested} tested`;
 }
 
 // ── Pets ────────────────────────────────────────────────────────────────
@@ -474,18 +792,46 @@ export function countsLine(r: Result) {
 /** Pet photo filling its parent, or the lilac gradient when there is none. */
 export function PetPhoto({ pet }: { pet: Pet }) {
   if (pet.photo) {
-    return <Image source={HERO_DOG} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} contentFit="cover" contentPosition={{ left: "62%", top: "40%" }} accessibilityLabel={pet.name} />;
+    return (
+      <Image
+        source={HERO_DOG}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+        contentFit="cover"
+        contentPosition={{ left: "62%", top: "40%" }}
+        accessibilityLabel={pet.name}
+      />
+    );
   }
-  return <LinearGradient colors={[v2.lilacSoft, v2.lilac]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }} />;
+  return (
+    <LinearGradient
+      colors={[v2.lilacSoft, v2.lilac]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+    />
+  );
 }
 
 export function Avatar({ pet, size = 56, ring }: { pet: Pet; size?: number; ring?: boolean }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", borderWidth: ring ? 2 : 0, borderColor: "#FFFFFF" }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        overflow: "hidden",
+        borderWidth: ring ? 2 : 0,
+        borderColor: "#FFFFFF",
+      }}
+    >
       <PetPhoto pet={pet} />
       {!pet.photo ? (
         <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-          <T size={size * 0.42} color={v2.ink} style={{ fontFamily: fonts.display, lineHeight: Math.round(size * 0.5) }}>
+          <T
+            size={size * 0.42}
+            color={v2.ink}
+            style={{ fontFamily: fonts.display, lineHeight: Math.round(size * 0.5) }}
+          >
             {pet.name[0]}
           </T>
         </View>
@@ -498,10 +844,33 @@ export function Avatar({ pet, size = 56, ring }: { pet: Pet; size?: number; ring
 
 /** Rows with a hairline between, inside a white card. */
 export function List({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
-  return <View style={[{ borderRadius: 24, backgroundColor: "#FFFFFF", overflow: "hidden", ...softShadow }, style]}>{children}</View>;
+  return (
+    <View
+      style={[
+        { borderRadius: 24, backgroundColor: "#FFFFFF", overflow: "hidden", ...softShadow },
+        style,
+      ]}
+    >
+      {children}
+    </View>
+  );
 }
 
-export function Row({ to, onPress, children, right, first, icon }: { to?: string; onPress?: () => void; children: ReactNode; right?: ReactNode; first?: boolean; icon?: ReactNode }) {
+export function Row({
+  to,
+  onPress,
+  children,
+  right,
+  first,
+  icon,
+}: {
+  to?: string;
+  onPress?: () => void;
+  children: ReactNode;
+  right?: ReactNode;
+  first?: boolean;
+  icon?: ReactNode;
+}) {
   const press = onPress ?? (to !== undefined ? () => go(to) : undefined);
   const inner = (
     <>
@@ -510,9 +879,22 @@ export function Row({ to, onPress, children, right, first, icon }: { to?: string
       {right ?? (press ? <ArrowRight size={16} color={v2.body} /> : null)}
     </>
   );
-  const style: ViewStyle = { minHeight: 60, flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 20, paddingVertical: 14, borderTopWidth: first ? 0 : 1, borderTopColor: v2.line };
+  const style: ViewStyle = {
+    minHeight: 60,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderTopWidth: first ? 0 : 1,
+    borderTopColor: v2.line,
+  };
   return press ? (
-    <Pressable accessibilityRole="button" onPress={press} style={({ pressed }) => [style, { backgroundColor: pressed ? "#FAF7F3" : "transparent" }]}>
+    <Pressable
+      accessibilityRole="button"
+      onPress={press}
+      style={({ pressed }) => [style, { backgroundColor: pressed ? "#FAF7F3" : "transparent" }]}
+    >
       {inner}
     </Pressable>
   ) : (
@@ -521,13 +903,38 @@ export function Row({ to, onPress, children, right, first, icon }: { to?: string
 }
 
 /** Teal check in a circle, or an empty ring. */
-export function CheckCircle({ done, size = 24, light }: { done: boolean; size?: number; light?: boolean }) {
+export function CheckCircle({
+  done,
+  size = 24,
+  light,
+}: {
+  done: boolean;
+  size?: number;
+  light?: boolean;
+}) {
   return done ? (
-    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: light ? STATUS.clear : v2.teal, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: light ? STATUS.clear : v2.teal,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <Check size={size * 0.58} color="#FFFFFF" strokeWidth={3} />
     </View>
   ) : (
-    <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: light ? "rgba(255,255,255,0.35)" : "rgba(25,36,43,0.25)" }} />
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        borderWidth: 2,
+        borderColor: light ? "rgba(255,255,255,0.35)" : "rgba(25,36,43,0.25)",
+      }}
+    />
   );
 }
 
@@ -543,9 +950,23 @@ const PATH_TODO: Record<string, string> = {
 };
 
 /** A kit's path from registered to results, with where it is now. */
-export function KitPath({ current, petName, style }: { current: KitStep; petName: string; style?: StyleProp<ViewStyle> }) {
-  const at = current === "shipped" ? KIT_PATH.length - 1 : KIT_PATH.findIndex((s) => s.id === current);
-  const doneText: Record<string, string> = { activate: `Linked to ${petName}`, collect: "Sample collected", pack: "Packed", ship: "Dropped off Dec 13" };
+export function KitPath({
+  current,
+  petName,
+  style,
+}: {
+  current: KitStep;
+  petName: string;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const at =
+    current === "shipped" ? KIT_PATH.length - 1 : KIT_PATH.findIndex((s) => s.id === current);
+  const doneText: Record<string, string> = {
+    activate: `Linked to ${petName}`,
+    collect: "Sample collected",
+    pack: "Packed",
+    ship: "Dropped off Dec 13",
+  };
   return (
     <Card style={style}>
       {KIT_PATH.map((s, i) => {
@@ -555,7 +976,16 @@ export function KitPath({ current, petName, style }: { current: KitStep; petName
         return (
           <View key={s.id} style={{ flexDirection: "row", gap: 16 }}>
             <View style={{ alignItems: "center" }}>
-              <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: done ? STATUS.clear : now ? v2.teal : "rgba(25,36,43,0.06)" }}>
+              <View
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 16,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  backgroundColor: done ? STATUS.clear : now ? v2.teal : "rgba(25,36,43,0.06)",
+                }}
+              >
                 {done ? (
                   <Check size={16} color="#FFFFFF" strokeWidth={3} />
                 ) : (
@@ -564,7 +994,16 @@ export function KitPath({ current, petName, style }: { current: KitStep; petName
                   </T>
                 )}
               </View>
-              {!last ? <View style={{ width: 2, flex: 1, marginVertical: 4, backgroundColor: done ? STATUS.clear : "rgba(25,36,43,0.1)" }} /> : null}
+              {!last ? (
+                <View
+                  style={{
+                    width: 2,
+                    flex: 1,
+                    marginVertical: 4,
+                    backgroundColor: done ? STATUS.clear : "rgba(25,36,43,0.1)",
+                  }}
+                />
+              ) : null}
             </View>
             <View style={{ flex: 1, paddingBottom: last ? 0 : 20 }}>
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 4 }}>
@@ -572,7 +1011,14 @@ export function KitPath({ current, petName, style }: { current: KitStep; petName
                   {s.title}
                 </T>
                 {now ? (
-                  <View style={{ borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 8, paddingVertical: 2 }}>
+                  <View
+                    style={{
+                      borderRadius: 999,
+                      backgroundColor: v2.lilac,
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                    }}
+                  >
                     <T weight="bold" size={11.5} style={{ letterSpacing: 0.7 }}>
                       NOW
                     </T>
@@ -591,12 +1037,37 @@ export function KitPath({ current, petName, style }: { current: KitStep; petName
 }
 
 /** Numbered steps with the booklet illustration on the left. */
-export function IllustratedSteps({ steps, style }: { steps: CollectStep[]; style?: StyleProp<ViewStyle> }) {
+export function IllustratedSteps({
+  steps,
+  style,
+}: {
+  steps: CollectStep[];
+  style?: StyleProp<ViewStyle>;
+}) {
   return (
     <View style={[{ gap: 12 }, style]}>
       {steps.map((s, i) => (
-        <View key={s.image} style={{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 24, backgroundColor: "#FFFFFF", padding: 12, ...softShadow }}>
-          <View style={{ width: 80, height: 80, borderRadius: 16, overflow: "hidden", backgroundColor: v2.stone }}>
+        <View
+          key={s.image}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 16,
+            borderRadius: 24,
+            backgroundColor: "#FFFFFF",
+            padding: 12,
+            ...softShadow,
+          }}
+        >
+          <View
+            style={{
+              width: 80,
+              height: 80,
+              borderRadius: 16,
+              overflow: "hidden",
+              backgroundColor: v2.stone,
+            }}
+          >
             <Image source={IFU[s.image]} style={{ flex: 1 }} contentFit="contain" />
           </View>
           <T size={15} style={{ flex: 1, paddingRight: 8, lineHeight: 22 }}>
@@ -613,9 +1084,20 @@ export function IllustratedSteps({ steps, style }: { steps: CollectStep[]; style
 export function MockQr({ cells, size = 220 }: { cells: boolean[][]; size?: number }) {
   const n = cells.length;
   return (
-    <Svg width={size} height={size} viewBox={`-2 -2 ${n + 4} ${n + 4}`} accessibilityLabel="FedEx return QR code (sample)">
+    <Svg
+      width={size}
+      height={size}
+      viewBox={`-2 -2 ${n + 4} ${n + 4}`}
+      accessibilityLabel="FedEx return QR code (sample)"
+    >
       <Rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#FFFFFF" />
-      {cells.flatMap((row, r) => row.map((on, c) => (on ? <Rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill={v2.ink} /> : null)))}
+      {cells.flatMap((row, r) =>
+        row.map((on, c) =>
+          on ? (
+            <Rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill={v2.ink} />
+          ) : null,
+        ),
+      )}
     </Svg>
   );
 }
@@ -623,16 +1105,50 @@ export function MockQr({ cells, size = 220 }: { cells: boolean[][]; size?: numbe
 /** Pawp tele-vet card, as in the live app: the Ask a Vet artwork on the lilac gradient. */
 export function PawpCard({ style }: { style?: StyleProp<ViewStyle> }) {
   return (
-    <LinearGradient colors={["#EAC8F4", "#EAC8F4", "#DEDCFC"]} locations={[0, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={[{ borderRadius: 28, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, alignItems: "center" }, style]}>
-      <Image source={PAWP_ART} style={{ width: "100%", maxWidth: 320, aspectRatio: 599 / 399 }} contentFit="contain" accessibilityLabel="Pawp: ask a vet" />
-      <T weight="bold" size={24} color="#2B2570" style={{ marginTop: 12, textAlign: "center", lineHeight: 29 }}>
+    <LinearGradient
+      colors={["#EAC8F4", "#EAC8F4", "#DEDCFC"]}
+      locations={[0, 0.6, 1]}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 0.4, y: 1 }}
+      style={[
+        {
+          borderRadius: 28,
+          paddingHorizontal: 20,
+          paddingTop: 20,
+          paddingBottom: 24,
+          alignItems: "center",
+        },
+        style,
+      ]}
+    >
+      <Image
+        source={PAWP_ART}
+        style={{ width: "100%", maxWidth: 320, aspectRatio: 599 / 399 }}
+        contentFit="contain"
+        accessibilityLabel="Pawp: ask a vet"
+      />
+      <T
+        weight="bold"
+        size={24}
+        color="#2B2570"
+        style={{ marginTop: 12, textAlign: "center", lineHeight: 29 }}
+      >
         Join Pawp. Ask an online vet anything, 24/7.
       </T>
       <Pressable
         accessibilityRole="link"
         accessibilityLabel="Ask a Vet Anything"
         onPress={() => Linking.openURL(PAWP_URL)}
-        style={({ pressed }) => ({ marginTop: 20, minHeight: 52, borderRadius: 999, backgroundColor: pressed ? "#4A3CC4" : "#5546D6", paddingHorizontal: 28, flexDirection: "row", alignItems: "center", gap: 8 })}
+        style={({ pressed }) => ({
+          marginTop: 20,
+          minHeight: 52,
+          borderRadius: 999,
+          backgroundColor: pressed ? "#4A3CC4" : "#5546D6",
+          paddingHorizontal: 28,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 8,
+        })}
       >
         <T weight="semibold" size={16} color="#FFFFFF">
           Ask a Vet Anything
@@ -662,5 +1178,40 @@ export function MockNote({ children, light }: { children: string; light?: boolea
         {children}
       </T>
     </View>
+  );
+}
+
+/** A one-off test's price for this pet: the member price with the regular one struck through, or the regular price (and the bundle saving, if asked). */
+export function TestPrice({
+  product,
+  pet,
+  size = 13.5,
+  save = true,
+  color = v2.body,
+}: {
+  product: Product;
+  pet: Pet;
+  size?: number;
+  save?: boolean;
+  color?: string;
+}) {
+  const t = testPrice(product, pet);
+  if (t.was) {
+    return (
+      <T size={size} color={color}>
+        <T weight="bold" size={size} color={v2.teal}>
+          {money(t.price)}
+        </T>{" "}
+        <T size={size} color={v2.body} style={{ textDecorationLine: "line-through" }}>
+          {money(t.was)}
+        </T>
+      </T>
+    );
+  }
+  return (
+    <T
+      size={size}
+      color={color}
+    >{`${money(t.price)}${save && product.save ? ` · save ${money(product.save)}` : ""}`}</T>
   );
 }

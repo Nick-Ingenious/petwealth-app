@@ -8,6 +8,7 @@ import { T } from "@/components/ui";
 import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
 import {
   PawpCard,
+  TestPrice,
   ArrowDot,
   Button,
   Avatar,
@@ -135,6 +136,11 @@ export default function V2Home() {
           <SectionTitle style={{ marginTop: 36 }} right={<TextLink to={`/shop?pet=${pet.id}`}>Shop all</TextLink>}>
             Test one area anytime
           </SectionTitle>
+          {pet.member ? (
+            <T size={14} color={v2.body} style={{ marginTop: -6, marginBottom: 10 }}>
+              {`20% off every test with ${pet.name}'s membership.`}
+            </T>
+          ) : null}
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}>
             {PRODUCTS.map((p) => (
               <Pressable
@@ -149,10 +155,7 @@ export default function V2Home() {
                 <T weight="bold" size={14.5} style={{ marginTop: 10, lineHeight: 18 }}>
                   {p.id === "complete" ? "Complete Health Kit" : PANEL_NAME[p.id]}
                 </T>
-                <T size={13.5} color={v2.body}>
-                  {money(p.price)}
-                  {p.save ? ` · save ${money(p.save)}` : ""}
-                </T>
+                <TestPrice product={p} pet={pet} />
               </Pressable>
             ))}
           </ScrollView>

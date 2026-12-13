@@ -1,8 +1,30 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User } from "lucide-react";
-import { DROP_OFF_WITHIN_DAYS, KIT_PATH, PAWP_URL, STATUS, bandWidths, barSegments, ctPosition, loadBand, type Pet, type Result } from "./data";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  FileText,
+  Home,
+  ListChecks,
+  MessageCircle,
+  User,
+} from "lucide-react";
+import {
+  DROP_OFF_WITHIN_DAYS,
+  KIT_PATH,
+  PAWP_URL,
+  STATUS,
+  bandWidths,
+  barSegments,
+  ctPosition,
+  loadBand,
+  type Pet,
+  type Result,
+  testPrice,
+  type Product,
+} from "./data";
 
 /**
  * v2 customer app redesign: shared pieces for the web mockups. Design review only, behind the
@@ -25,18 +47,35 @@ const TABS: { id: Tab; label: string; path: string; Icon: typeof Home }[] = [
 
 /** Home and Plan are per pet: their tab links keep the pet you're looking at (Kaia is the default). */
 const PER_PET: Tab[] = ["home", "plan"];
-const tabPath = (id: Tab, path: string, pet?: string) => (pet && pet !== "kaia" && PER_PET.includes(id) ? `${path}?pet=${pet}` : path);
+const tabPath = (id: Tab, path: string, pet?: string) =>
+  pet && pet !== "kaia" && PER_PET.includes(id) ? `${path}?pet=${pet}` : path;
 
 /**
  * App frame. Phones: one column with a floating tab bar. Desktop (lg): a left rail with the same
  * five destinations, and the page in a wider column.
  */
-export function Shell({ tab, children, dark, bleed, pet }: { tab?: Tab; children: ReactNode; dark?: boolean; bleed?: boolean; pet?: string }) {
+export function Shell({
+  tab,
+  children,
+  dark,
+  bleed,
+  pet,
+}: {
+  tab?: Tab;
+  children: ReactNode;
+  dark?: boolean;
+  bleed?: boolean;
+  pet?: string;
+}) {
   return (
-    <div className={`min-h-dvh ${dark ? "bg-gradient-to-b from-[#19242B] to-[#143E4A] text-white" : "bg-[#F8F2EA] text-[#19242B]"}`}>
+    <div
+      className={`min-h-dvh ${dark ? "bg-gradient-to-b from-[#19242B] to-[#143E4A] text-white" : "bg-[#F8F2EA] text-[#19242B]"}`}
+    >
       <div className="lg:mx-auto lg:grid lg:max-w-[1180px] lg:grid-cols-[232px_1fr] lg:gap-10 lg:px-8">
         <Rail tab={tab} dark={dark} pet={pet} />
-        <main className={`mx-auto w-full ${bleed ? "max-w-[480px] lg:max-w-[860px] lg:pt-10" : "max-w-[480px] px-5 pt-6 lg:max-w-[860px] lg:px-0 lg:pt-10"} pb-32 lg:pb-16`}>
+        <main
+          className={`mx-auto w-full ${bleed ? "max-w-[480px] lg:max-w-[860px] lg:pt-10" : "max-w-[480px] px-5 pt-6 lg:max-w-[860px] lg:px-0 lg:pt-10"} pb-32 lg:pb-16`}
+        >
           {children}
         </main>
       </div>
@@ -51,7 +90,13 @@ function Rail({ tab, dark, pet }: { tab?: Tab; dark?: boolean; pet?: string }) {
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col pt-10 lg:flex">
       <Link href={href()}>
-        <Image src={dark ? "/home/wordmark-plain-white.svg" : "/brand/logo-dark.svg"} alt="Petwealth" width={140} height={22} className="h-[22px] w-auto" />
+        <Image
+          src={dark ? "/home/wordmark-plain-white.svg" : "/brand/logo-dark.svg"}
+          alt="Petwealth"
+          width={140}
+          height={22}
+          className="h-[22px] w-auto"
+        />
       </Link>
       <nav className="mt-10 space-y-1">
         {TABS.map(({ id, label, path, Icon }) => (
@@ -59,7 +104,11 @@ function Rail({ tab, dark, pet }: { tab?: Tab; dark?: boolean; pet?: string }) {
             key={id}
             href={href(tabPath(id, path, pet))}
             className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] font-semibold ${
-              tab === id ? (dark ? "bg-white/15 text-white" : "bg-[#0E4655]/10 text-[#0E4655]") : quiet
+              tab === id
+                ? dark
+                  ? "bg-white/15 text-white"
+                  : "bg-[#0E4655]/10 text-[#0E4655]"
+                : quiet
             }`}
           >
             <Icon className="size-5" strokeWidth={1.8} />
@@ -67,11 +116,21 @@ function Rail({ tab, dark, pet }: { tab?: Tab; dark?: boolean; pet?: string }) {
           </Link>
         ))}
       </nav>
-      <div className={`mt-8 space-y-1 border-t pt-6 text-[14px] ${dark ? "border-white/10" : "border-[#19242B]/10"}`}>
-        <Link href={href("/register")} className={`block rounded-full px-4 py-2 ${quiet}`}>Register a kit</Link>
-        <Link href={href("/shop")} className={`block rounded-full px-4 py-2 ${quiet}`}>Shop tests</Link>
-        <Link href={href("/membership")} className={`block rounded-full px-4 py-2 ${quiet}`}>Membership</Link>
-        <Link href={href("/refer")} className={`block rounded-full px-4 py-2 ${quiet}`}>Give 20%, get 20%</Link>
+      <div
+        className={`mt-8 space-y-1 border-t pt-6 text-[14px] ${dark ? "border-white/10" : "border-[#19242B]/10"}`}
+      >
+        <Link href={href("/register")} className={`block rounded-full px-4 py-2 ${quiet}`}>
+          Register a kit
+        </Link>
+        <Link href={href("/shop")} className={`block rounded-full px-4 py-2 ${quiet}`}>
+          Shop tests
+        </Link>
+        <Link href={href("/membership")} className={`block rounded-full px-4 py-2 ${quiet}`}>
+          Membership
+        </Link>
+        <Link href={href("/refer")} className={`block rounded-full px-4 py-2 ${quiet}`}>
+          Give 20%, get 20%
+        </Link>
       </div>
     </aside>
   );
@@ -99,7 +158,10 @@ function TabBar({ tab, pet }: { tab: Tab; pet?: string }) {
 /** Small corner flag so nobody mistakes the mockups for the live app. Links to the index. */
 function MockFlag() {
   return (
-    <Link href="/mockups" className="fixed left-1/2 top-1.5 z-30 -translate-x-1/2 rounded-full bg-[#CAB3FF] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#19242B] shadow">
+    <Link
+      href="/mockups"
+      className="fixed left-1/2 top-1.5 z-30 -translate-x-1/2 rounded-full bg-[#CAB3FF] px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-[0.08em] text-[#19242B] shadow"
+    >
       Mockup
     </Link>
   );
@@ -117,18 +179,54 @@ export function Back({ to = "", light, label }: { to?: string; light?: boolean; 
   );
 }
 
-export function Eyebrow({ children, className = "", light }: { children: ReactNode; className?: string; light?: boolean }) {
-  return <p className={`text-[12.5px] font-bold uppercase tracking-[0.12em] ${light ? "text-white/75" : "text-[#4A5565]"} ${className}`}>{children}</p>;
+export function Eyebrow({
+  children,
+  className = "",
+  light,
+}: {
+  children: ReactNode;
+  className?: string;
+  light?: boolean;
+}) {
+  return (
+    <p
+      className={`text-[12.5px] font-bold uppercase tracking-[0.12em] ${light ? "text-white/75" : "text-[#4A5565]"} ${className}`}
+    >
+      {children}
+    </p>
+  );
 }
 
 /** The one Creolia moment on a screen. */
-export function Display({ children, className = "", as: As = "h1" }: { children: ReactNode; className?: string; as?: "h1" | "h2" | "p" }) {
-  return <As className={`font-display leading-[1.02] tracking-[-0.03em] ${className}`}>{children}</As>;
+export function Display({
+  children,
+  className = "",
+  as: As = "h1",
+}: {
+  children: ReactNode;
+  className?: string;
+  as?: "h1" | "h2" | "p";
+}) {
+  return (
+    <As className={`font-display leading-[1.02] tracking-[-0.03em] ${className}`}>{children}</As>
+  );
 }
 
-export function Card({ children, className = "", dark }: { children: ReactNode; className?: string; dark?: boolean }) {
+export function Card({
+  children,
+  className = "",
+  dark,
+}: {
+  children: ReactNode;
+  className?: string;
+  dark?: boolean;
+}) {
   return (
-    <div className={`rounded-[28px] p-5 ${dark ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-white shadow-[0_8px_24px_rgba(25,36,43,0.06)]"} ${className}`}>{children}</div>
+    <div
+      className={`rounded-[28px] p-5 ${dark ? "bg-white/[0.07] ring-1 ring-white/10" : "bg-white shadow-[0_8px_24px_rgba(25,36,43,0.06)]"} ${className}`}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -152,7 +250,10 @@ export function Button({
         ? "bg-white text-[#0E4655]"
         : "bg-white text-[#19242B] ring-1 ring-[#19242B]/10";
   return (
-    <Link href={href(to)} className={`flex min-h-[56px] items-center justify-center gap-3 rounded-full px-6 text-center text-[16px] font-semibold ${v} ${className}`}>
+    <Link
+      href={href(to)}
+      className={`flex min-h-[56px] items-center justify-center gap-3 rounded-full px-6 text-center text-[16px] font-semibold ${v} ${className}`}
+    >
       {children}
       {arrow ? <ArrowRight className="size-5" /> : null}
     </Link>
@@ -160,9 +261,21 @@ export function Button({
 }
 
 /** Full-width dark pill with a round white arrow, as on the home "Next:" row. */
-export function NextPill({ to, children, keepScroll }: { to: string; children: ReactNode; keepScroll?: boolean }) {
+export function NextPill({
+  to,
+  children,
+  keepScroll,
+}: {
+  to: string;
+  children: ReactNode;
+  keepScroll?: boolean;
+}) {
   return (
-    <Link href={href(to)} scroll={keepScroll ? false : undefined} className="flex min-h-[64px] items-center gap-3 rounded-full bg-[#0E4655] py-2 pl-6 pr-2 text-[16px] font-semibold text-white">
+    <Link
+      href={href(to)}
+      scroll={keepScroll ? false : undefined}
+      className="flex min-h-[64px] items-center gap-3 rounded-full bg-[#0E4655] py-2 pl-6 pr-2 text-[16px] font-semibold text-white"
+    >
       <span className="flex-1">{children}</span>
       <span className="flex size-12 items-center justify-center rounded-full bg-white text-[#0E4655]">
         <ArrowRight className="size-5" />
@@ -176,7 +289,11 @@ export function FindingsBar({ result, className = "" }: { result: Result; classN
   return (
     <div className={`flex gap-1.5 ${className}`}>
       {barSegments(result).map((s, i) => (
-        <span key={i} className="h-2 rounded-full" style={{ background: s.color, flexGrow: s.flex, flexBasis: 0 }} />
+        <span
+          key={i}
+          className="h-2 rounded-full"
+          style={{ background: s.color, flexGrow: s.flex, flexBasis: 0 }}
+        />
       ))}
     </div>
   );
@@ -190,7 +307,9 @@ export function AmountFound({ ct }: { ct: number }) {
   return (
     <div className="mt-4 rounded-[20px] p-4 ring-1 ring-[#19242B]/[0.08]">
       <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">Amount found</p>
+        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">
+          Amount found
+        </p>
         <p className="text-[13px] text-[#4A5565]">
           Lab Ct value: <span className="font-bold text-[#19242B]">{ct.toFixed(1)}</span>
         </p>
@@ -198,23 +317,41 @@ export function AmountFound({ ct }: { ct: number }) {
       <div className="relative mt-12">
         <div className="flex gap-1">
           {widths.map(({ band: b, width }) => (
-            <span key={b.id} className="h-2.5 rounded-full" style={{ flexGrow: width, flexBasis: 0, background: `linear-gradient(90deg, ${b.from}, ${b.to})` }} />
+            <span
+              key={b.id}
+              className="h-2.5 rounded-full"
+              style={{
+                flexGrow: width,
+                flexBasis: 0,
+                background: `linear-gradient(90deg, ${b.from}, ${b.to})`,
+              }}
+            />
           ))}
         </div>
         <div className="absolute top-1/2" style={{ left: `${ctPosition(ct) * 100}%` }}>
-          <span className="absolute left-0 top-0 block size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_2px_6px_rgba(25,36,43,0.25)]" style={{ background: band.color }} />
+          <span
+            className="absolute left-0 top-0 block size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_2px_6px_rgba(25,36,43,0.25)]"
+            style={{ background: band.color }}
+          />
           <span
             className={`absolute bottom-5 left-0 -translate-x-1/2 whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold ${dark ? "text-white" : "text-[#19242B]"}`}
             style={{ background: band.color }}
           >
             {band.label} load
-            <span className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45" style={{ background: band.color }} />
+            <span
+              className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45"
+              style={{ background: band.color }}
+            />
           </span>
         </div>
       </div>
       <div className="mt-3 flex gap-1 text-center text-[12.5px] text-[#4A5565]">
         {widths.map(({ band: b, width }) => (
-          <span key={b.id} style={{ flexGrow: width, flexBasis: 0 }} className={b.id === band.id ? "font-semibold text-[#19242B]" : ""}>
+          <span
+            key={b.id}
+            style={{ flexGrow: width, flexBasis: 0 }}
+            className={b.id === band.id ? "font-semibold text-[#19242B]" : ""}
+          >
             {b.label}
           </span>
         ))}
@@ -225,24 +362,54 @@ export function AmountFound({ ct }: { ct: number }) {
 
 export function StatusDot({ result }: { result: Result }) {
   const detected = result.findings.some((f) => f.detected);
-  const c = result.status === "processing" ? STATUS.pending : detected ? STATUS.detected : STATUS.clear;
+  const c =
+    result.status === "processing" ? STATUS.pending : detected ? STATUS.detected : STATUS.clear;
   return <span className="inline-block size-2.5 shrink-0 rounded-full" style={{ background: c }} />;
 }
 
 /** Pet photo filling its (relative) parent, or a lilac initial when there is none. */
-export function PetPhoto({ pet, className = "", sizes = "100vw", priority }: { pet: Pet; className?: string; sizes?: string; priority?: boolean }) {
+export function PetPhoto({
+  pet,
+  className = "",
+  sizes = "100vw",
+  priority,
+}: {
+  pet: Pet;
+  className?: string;
+  sizes?: string;
+  priority?: boolean;
+}) {
   if (pet.photo) {
-    return <Image src={`/home/${pet.photo}.jpg`} alt={pet.name} fill sizes={sizes} priority={priority} className={`object-cover object-[62%_40%] ${className}`} />;
+    return (
+      <Image
+        src={`/home/${pet.photo}.jpg`}
+        alt={pet.name}
+        fill
+        sizes={sizes}
+        priority={priority}
+        className={`object-cover object-[62%_40%] ${className}`}
+      />
+    );
   }
-  return <span className={`absolute inset-0 bg-gradient-to-br from-[#E9DFFF] to-[#CAB3FF] ${className}`} />;
+  return (
+    <span
+      className={`absolute inset-0 bg-gradient-to-br from-[#E9DFFF] to-[#CAB3FF] ${className}`}
+    />
+  );
 }
 
 export function Avatar({ pet, size = 56, ring }: { pet: Pet; size?: number; ring?: boolean }) {
   return (
-    <span className={`relative inline-block shrink-0 overflow-hidden rounded-full ${ring ? "ring-2 ring-white" : ""}`} style={{ width: size, height: size }}>
+    <span
+      className={`relative inline-block shrink-0 overflow-hidden rounded-full ${ring ? "ring-2 ring-white" : ""}`}
+      style={{ width: size, height: size }}
+    >
       <PetPhoto pet={pet} sizes={`${size}px`} />
       {!pet.photo ? (
-        <span className="absolute inset-0 flex items-center justify-center font-display text-[#19242B]" style={{ fontSize: size * 0.42 }}>
+        <span
+          className="absolute inset-0 flex items-center justify-center font-display text-[#19242B]"
+          style={{ fontSize: size * 0.42 }}
+        >
           {pet.name[0]}
         </span>
       ) : null}
@@ -252,10 +419,24 @@ export function Avatar({ pet, size = 56, ring }: { pet: Pet; size?: number; ring
 
 /** Rows with a hairline between, inside a white card. */
 export function List({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <div className={`divide-y divide-[#19242B]/[0.07] overflow-hidden rounded-[24px] bg-white shadow-[0_8px_24px_rgba(25,36,43,0.06)] ${className}`}>{children}</div>;
+  return (
+    <div
+      className={`divide-y divide-[#19242B]/[0.07] overflow-hidden rounded-[24px] bg-white shadow-[0_8px_24px_rgba(25,36,43,0.06)] ${className}`}
+    >
+      {children}
+    </div>
+  );
 }
 
-export function Row({ to, children, right }: { to?: string; children: ReactNode; right?: ReactNode }) {
+export function Row({
+  to,
+  children,
+  right,
+}: {
+  to?: string;
+  children: ReactNode;
+  right?: ReactNode;
+}) {
   const inner = (
     <>
       <span className="min-w-0 flex-1">{children}</span>
@@ -272,7 +453,15 @@ export function Row({ to, children, right }: { to?: string; children: ReactNode;
   );
 }
 
-export function SectionTitle({ children, right, className = "" }: { children: ReactNode; right?: ReactNode; className?: string }) {
+export function SectionTitle({
+  children,
+  right,
+  className = "",
+}: {
+  children: ReactNode;
+  right?: ReactNode;
+  className?: string;
+}) {
   return (
     <div className={`mb-3 flex items-baseline justify-between gap-3 ${className}`}>
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">{children}</h2>
@@ -292,8 +481,14 @@ const PATH_TODO: Record<string, string> = {
 
 /** A kit's path from registered to results, with where it is now. */
 export function KitPath({ current, petName }: { current: KitStep; petName: string }) {
-  const at = current === "shipped" ? KIT_PATH.length - 1 : KIT_PATH.findIndex((s) => s.id === current);
-  const doneText: Record<string, string> = { activate: `Linked to ${petName}`, collect: "Sample collected", pack: "Packed", ship: "Dropped off Dec 13" };
+  const at =
+    current === "shipped" ? KIT_PATH.length - 1 : KIT_PATH.findIndex((s) => s.id === current);
+  const doneText: Record<string, string> = {
+    activate: `Linked to ${petName}`,
+    collect: "Sample collected",
+    pack: "Packed",
+    ship: "Dropped off Dec 13",
+  };
   return (
     <Card>
       <ol>
@@ -306,19 +501,35 @@ export function KitPath({ current, petName }: { current: KitStep; petName: strin
               <div className="flex flex-col items-center">
                 <span
                   className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold ${
-                    done ? "bg-[#2FA866] text-white" : now ? "bg-[#0E4655] text-white" : "bg-[#19242B]/[0.06] text-[#4A5565]"
+                    done
+                      ? "bg-[#2FA866] text-white"
+                      : now
+                        ? "bg-[#0E4655] text-white"
+                        : "bg-[#19242B]/[0.06] text-[#4A5565]"
                   }`}
                 >
                   {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
                 </span>
-                {!last ? <span className={`my-1 w-0.5 flex-1 ${done ? "bg-[#2FA866]" : "bg-[#19242B]/10"}`} /> : null}
+                {!last ? (
+                  <span
+                    className={`my-1 w-0.5 flex-1 ${done ? "bg-[#2FA866]" : "bg-[#19242B]/10"}`}
+                  />
+                ) : null}
               </div>
               <div className={last ? "" : "pb-5"}>
-                <p className={`pt-1 text-[16px] font-bold ${!done && !now ? "text-[#4A5565]" : ""}`}>
+                <p
+                  className={`pt-1 text-[16px] font-bold ${!done && !now ? "text-[#4A5565]" : ""}`}
+                >
                   {s.title}
-                  {now ? <span className="ml-2 rounded-full bg-[#CAB3FF] px-2 py-0.5 align-middle text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#19242B]">Now</span> : null}
+                  {now ? (
+                    <span className="ml-2 rounded-full bg-[#CAB3FF] px-2 py-0.5 align-middle text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#19242B]">
+                      Now
+                    </span>
+                  ) : null}
                 </p>
-                <p className="mt-0.5 text-[14px] leading-[21px] text-[#4A5565]">{done ? doneText[s.id] : PATH_TODO[s.id]}</p>
+                <p className="mt-0.5 text-[14px] leading-[21px] text-[#4A5565]">
+                  {done ? doneText[s.id] : PATH_TODO[s.id]}
+                </p>
               </div>
             </li>
           );
@@ -332,9 +543,20 @@ export function KitPath({ current, petName }: { current: KitStep; petName: strin
 export function MockQr({ cells, className = "" }: { cells: boolean[][]; className?: string }) {
   const n = cells.length;
   return (
-    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={className} role="img" aria-label="FedEx return QR code (sample)">
+    <svg
+      viewBox={`-2 -2 ${n + 4} ${n + 4}`}
+      className={className}
+      role="img"
+      aria-label="FedEx return QR code (sample)"
+    >
       <rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />
-      {cells.flatMap((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill="#19242B" /> : null)))}
+      {cells.flatMap((row, r) =>
+        row.map((on, c) =>
+          on ? (
+            <rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill="#19242B" />
+          ) : null,
+        ),
+      )}
     </svg>
   );
 }
@@ -346,7 +568,13 @@ export function PawpCard({ className = "" }: { className?: string }) {
       className={`rounded-[28px] px-5 pb-6 pt-5 text-center ${className}`}
       style={{ background: "linear-gradient(160deg, #EAC8F4 0%, #EAC8F4 60%, #DEDCFC 100%)" }}
     >
-      <Image src="/report/pawp-phone.png" alt="Pawp: ask a vet" width={599} height={399} className="mx-auto h-auto w-full max-w-[320px]" />
+      <Image
+        src="/report/pawp-phone.png"
+        alt="Pawp: ask a vet"
+        width={599}
+        height={399}
+        className="mx-auto h-auto w-full max-w-[320px]"
+      />
       <h2 className="mx-auto mt-3 max-w-[22ch] text-balance text-[24px] font-bold leading-[1.2] tracking-[-0.01em] text-[#2B2570]">
         Join Pawp. Ask an online vet anything, 24/7.
       </h2>
@@ -365,10 +593,41 @@ export function PawpCard({ className = "" }: { className?: string }) {
 /** Note at the foot of a mock screen: what is sample data or not wired. */
 export function MockNote({ children, light }: { children: ReactNode; light?: boolean }) {
   return (
-    <p className={`mt-8 rounded-2xl border border-dashed px-4 py-3 text-[13px] leading-5 ${light ? "border-[#CAB3FF]/40 bg-[#CAB3FF]/10 text-[#E4D9FF]" : "border-[#7D61C7]/40 bg-[#CAB3FF]/15 text-[#4A3A7A]"}`}>
+    <p
+      className={`mt-8 rounded-2xl border border-dashed px-4 py-3 text-[13px] leading-5 ${light ? "border-[#CAB3FF]/40 bg-[#CAB3FF]/10 text-[#E4D9FF]" : "border-[#7D61C7]/40 bg-[#CAB3FF]/15 text-[#4A3A7A]"}`}
+    >
       {children}
     </p>
   );
 }
 
-export const money = (n: number) => `$${n.toLocaleString("en-US")}`;
+/** A one-off test's price for this pet: the member price with the regular one struck through, or the regular price (and the bundle saving, if asked). */
+export function TestPrice({
+  product,
+  pet,
+  save = true,
+}: {
+  product: Product;
+  pet: Pet;
+  save?: boolean;
+}) {
+  const t = testPrice(product, pet);
+  if (t.was) {
+    return (
+      <span className="whitespace-nowrap">
+        <span className="font-bold text-[#0E4655]">{money(t.price)}</span>{" "}
+        <s className="font-normal text-[#4A5565]">{money(t.was)}</s>
+      </span>
+    );
+  }
+  return (
+    <span>
+      {money(t.price)}
+      {save && product.save ? ` · save ${money(product.save)}` : ""}
+    </span>
+  );
+}
+
+/** $139, or $111.20 when there are cents. */
+export const money = (n: number) =>
+  `$${Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(2)}`;

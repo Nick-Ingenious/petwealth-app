@@ -4,8 +4,8 @@ import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { T } from "@/components/ui";
-import { PRODUCTS, RESULTS, petById, planById, productById } from "@/components/v2/data";
-import { Back, Button, Card, Display, Eyebrow, List, MockGate, MockNote, Page, Row, SectionTitle, money, packshot, v2 } from "@/components/v2/ui";
+import { PRODUCTS, RESULTS, petById, planById, productById, testPrice } from "@/components/v2/data";
+import { Back, Button, Card, Display, Eyebrow, List, MockGate, MockNote, Page, Row, SectionTitle, TestPrice, money, packshot, v2 } from "@/components/v2/ui";
 
 /** The four oral bacteria, named from the sample oral result. */
 const ORAL_BACTERIA = RESULTS.find((r) => r.id === "kaia-oral")!.findings.map((f) => f.name);
@@ -24,20 +24,24 @@ export default function V2Product() {
   const [choice, setChoice] = useState<"once" | "member">("once");
   const insets = useSafeAreaInsets();
 
-  const options = [
-    { id: "once" as const, title: "One-time", sub: p.save ? `Save ${money(p.save)} vs buying each test` : "Just this test", price: money(p.price) },
-    {
-      id: "member" as const,
-      title: `With ${plan.name} membership`,
-      sub: p.id === "complete" ? `Plus a follow-up test at month 6 · save ${money(plan.save)}` : `Two tests a year · save ${money(plan.save)}`,
-      price: `${money(plan.price)}/yr`,
-    },
-  ];
+  const t = testPrice(p, pet);
+  // A member pet already has a membership: just the 20% off one-off, no membership option.
+  const options = pet.member
+    ? [{ id: "once" as const, title: "Member price", sub: `20% off with ${pet.name}'s membership`, price: money(t.price) }]
+    : [
+        { id: "once" as const, title: "One-time", sub: p.save ? `Save ${money(p.save)} vs buying each test` : "Just this test", price: money(p.price) },
+        {
+          id: "member" as const,
+          title: `With ${plan.name} membership`,
+          sub: p.id === "complete" ? `Plus a follow-up test at month 6 · save ${money(plan.save)}` : `Two tests a year · save ${money(plan.save)}`,
+          price: `${money(plan.price)}/yr`,
+        },
+      ];
 
   const footer = (
     <View style={{ backgroundColor: "#FFFFFF", paddingHorizontal: 20, paddingTop: 12, paddingBottom: Math.max(insets.bottom, 16), borderTopWidth: 1, borderTopColor: v2.line }}>
       {choice === "once" ? (
-        <Button>{`Add to cart · ${money(p.price)}`}</Button>
+        <Button>{`Add to cart · ${money(t.price)}`}</Button>
       ) : (
         <Button to={`/membership?pet=${pet.id}&plan=${plan.id}`}>{`Join ${plan.name} · ${money(plan.price)}/year`}</Button>
       )}
@@ -56,9 +60,9 @@ export default function V2Product() {
         <Display size={36} style={{ marginTop: 6 }}>
           {p.name}
         </Display>
-        <T weight="bold" size={22} color={v2.teal} style={{ marginTop: 4 }}>
-          {money(p.price)}
-        </T>
+        <View style={{ marginTop: 4 }}>
+          <TestPrice product={p} pet={pet} size={22} save={false} color={v2.teal} />
+        </View>
         <T size={15} color={v2.body} style={{ marginTop: 6, lineHeight: 22 }}>
           {p.blurb}
         </T>
