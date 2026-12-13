@@ -3,15 +3,15 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, Check, Plus, ScanLine } from "lucide-react-native";
+import { ArrowRight, Check, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById } from "@/components/v2/data";
+import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, type Pet } from "@/components/v2/data";
 import {
   PawpCard,
   ArrowDot,
+  Button,
   Avatar,
   Card,
-  DarkCard,
   Eyebrow,
   FindingsBar,
   MockGate,
@@ -128,25 +128,7 @@ export default function V2Home() {
               <YearTimeline />
             </View>
           ) : (
-            <DarkCard style={{ marginTop: 24 }}>
-              <Eyebrow light>Petwealth membership</Eyebrow>
-              <T weight="bold" size={24} color="#FFFFFF" style={{ marginTop: 8, lineHeight: 30 }}>
-                {`Stay ahead of ${pet.name}'s health, all year.`}
-              </T>
-              <T size={14.5} color={v2.white80} style={{ marginTop: 8, lineHeight: 22 }}>
-                {`The Complete Health Kit now, a follow-up test at month 6, and a plan that updates with every result. ${money(plan.price)} a year, save ${money(plan.save)}.`}
-              </T>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => go(`/membership?pet=${pet.id}`)}
-                style={{ marginTop: 16, alignSelf: "flex-start", minHeight: 48, borderRadius: 999, backgroundColor: "#FFFFFF", paddingHorizontal: 20, flexDirection: "row", alignItems: "center", gap: 8 }}
-              >
-                <T weight="semibold" size={15} color={v2.teal}>
-                  See membership
-                </T>
-                <ArrowRight size={16} color={v2.teal} />
-              </Pressable>
-            </DarkCard>
+            <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
           )}
 
           {/* One-off tests: a reason to buy again without joining */}
@@ -201,12 +183,16 @@ export default function V2Home() {
   );
 }
 
-function YearTimeline() {
-  const steps = [
-    { state: "done", title: "Complete Kit", when: "Dec 2026" },
-    { state: "now", title: "Oral test", when: "Jun 2027" },
-    { state: "next", title: "Renews", when: "Dec 2027" },
-  ] as const;
+type Step = { state: "done" | "now" | "next" | "locked"; title: string; when: string };
+
+const KAIA_YEAR: Step[] = [
+  { state: "done", title: "Complete Kit", when: "Dec 2026" },
+  { state: "now", title: "Oral test", when: "Jun 2027" },
+  { state: "next", title: "Renews", when: "Dec 2027" },
+];
+
+/** The membership year as three circles. "locked" is the non-member preview: lilac, with a lock. */
+function YearTimeline({ steps = KAIA_YEAR }: { steps?: Step[] }) {
   return (
     <View style={{ flexDirection: "row" }}>
       <View style={{ position: "absolute", left: "16.6%", right: "16.6%", top: 20, height: 1, backgroundColor: "rgba(25,36,43,0.15)" }} />
@@ -218,6 +204,10 @@ function YearTimeline() {
             </View>
           ) : s.state === "now" ? (
             <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2.5, borderColor: v2.teal, backgroundColor: v2.canvas }} />
+          ) : s.state === "locked" ? (
+            <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderStyle: "dashed", borderColor: "#9C84E8", backgroundColor: "#F1EBFF", alignItems: "center", justifyContent: "center" }}>
+              <Lock size={16} color="#5B3FA8" strokeWidth={2.25} />
+            </View>
           ) : (
             <View style={{ width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.3)", backgroundColor: v2.canvas }} />
           )}
@@ -229,6 +219,61 @@ function YearTimeline() {
           </T>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** For a pet without a membership: the same year, as a preview of what joining adds, then the perks and the way in. */
+function MembershipPreview({ pet, price, save }: { pet: Pet; price: number; save: number }) {
+  const perks = [
+    { title: "Complete Health Kit", body: `Fecal, oral and respiratory testing for ${pet.pron} full baseline. Ships when you join.` },
+    { title: "Follow-up test at month 6", body: `Compared against ${pet.pron} baseline, so you can see what's changed.` },
+    { title: "A plan all year", body: "Updates with every result, with reminders and answers between tests." },
+  ];
+  return (
+    <View style={{ marginTop: 28 }}>
+      <SectionTitle>{`${pet.name}'s year with membership`}</SectionTitle>
+      <YearTimeline
+        steps={[
+          { state: "locked", title: "Complete Kit", when: "When you join" },
+          { state: "locked", title: "Follow-up", when: "Month 6" },
+          { state: "locked", title: "Renews", when: "Month 12" },
+        ]}
+      />
+      <Card style={{ marginTop: 20 }}>
+        <View style={{ gap: 16 }}>
+          {perks.map((p) => (
+            <View key={p.title} style={{ flexDirection: "row", gap: 12 }}>
+              <View style={{ marginTop: 2, width: 24, height: 24, borderRadius: 12, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
+                <Check size={14} color={v2.ink} strokeWidth={3} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T weight="bold" size={15.5}>
+                  {p.title}
+                </T>
+                <T size={14} color={v2.body} style={{ lineHeight: 21 }}>
+                  {p.body}
+                </T>
+              </View>
+            </View>
+          ))}
+        </View>
+        <View style={{ marginTop: 20, borderTopWidth: 1, borderTopColor: v2.line, paddingTop: 16, flexDirection: "row", alignItems: "baseline", flexWrap: "wrap" }}>
+          <T weight="bold" size={20}>
+            {money(price)}
+          </T>
+          <T size={15}>{" a year · "}</T>
+          <T weight="semibold" size={15} color="#155C36">{`save ${money(save)}`}</T>
+        </View>
+        <Button arrow style={{ marginTop: 16 }} onPress={() => go(`/membership?pet=${pet.id}`)}>
+          {`Add ${pet.name} to membership`}
+        </Button>
+        <Pressable accessibilityRole="link" onPress={() => go(`/membership?pet=${pet.id}&plan=essentials`)} style={{ marginTop: 12, alignItems: "center", paddingVertical: 6 }}>
+          <T weight="semibold" size={14.5} color={v2.teal}>
+            Or test twice a year with Essentials
+          </T>
+        </Pressable>
+      </Card>
     </View>
   );
 }

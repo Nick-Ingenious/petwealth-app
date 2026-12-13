@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, Plus, ScanLine } from "lucide-react";
-import { PETS, PRODUCTS, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
+import { ArrowRight, Check, Lock, Plus, ScanLine } from "lucide-react";
+import { PETS, PRODUCTS, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
@@ -93,16 +93,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
                 <YearTimeline />
               </div>
             ) : (
-              <Card dark className="mt-6 bg-gradient-to-br from-[#19242B] to-[#143E4A] text-white">
-                <Eyebrow light>Petwealth membership</Eyebrow>
-                <p className="mt-2 text-[24px] font-bold leading-tight">Stay ahead of {pet.name}&apos;s health, all year.</p>
-                <p className="mt-2 text-[14.5px] leading-[22px] text-white/80">
-                  The Complete Health Kit now, a follow-up test at month 6, and a plan that updates with every result. {money(plan.price)} a year, save {money(plan.save)}.
-                </p>
-                <Link href={href(`/membership?pet=${pet.id}`)} className="mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-[#0E4655]">
-                  See membership <ArrowRight className="size-4" />
-                </Link>
-              </Card>
+              <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
             )}
           </div>
         </div>
@@ -149,12 +140,16 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
   );
 }
 
-function YearTimeline() {
-  const steps = [
-    { state: "done", title: "Complete Kit", when: "Dec 2026" },
-    { state: "now", title: "Oral test", when: "Jun 2027" },
-    { state: "next", title: "Renews", when: "Dec 2027" },
-  ] as const;
+type Step = { state: "done" | "now" | "next" | "locked"; title: string; when: string };
+
+const KAIA_YEAR: Step[] = [
+  { state: "done", title: "Complete Kit", when: "Dec 2026" },
+  { state: "now", title: "Oral test", when: "Jun 2027" },
+  { state: "next", title: "Renews", when: "Dec 2027" },
+];
+
+/** The membership year as three circles. "locked" is the non-member preview: lilac, with a lock. */
+function YearTimeline({ steps = KAIA_YEAR }: { steps?: Step[] }) {
   return (
     <div className="relative grid grid-cols-3 text-center">
       <span className="absolute left-[16.6%] right-[16.6%] top-[19px] h-px bg-[#19242B]/15" />
@@ -166,6 +161,10 @@ function YearTimeline() {
             </span>
           ) : s.state === "now" ? (
             <span className="size-10 rounded-full border-[2.5px] border-[#0E4655] bg-[#F8F2EA]" />
+          ) : s.state === "locked" ? (
+            <span className="flex size-10 items-center justify-center rounded-full border-2 border-dashed border-[#9C84E8] bg-[#F1EBFF] text-[#5B3FA8]">
+              <Lock className="size-4" strokeWidth={2.25} />
+            </span>
           ) : (
             <span className="size-10 rounded-full border-2 border-dashed border-[#19242B]/30 bg-[#F8F2EA]" />
           )}
@@ -173,6 +172,53 @@ function YearTimeline() {
           <span className="text-[13.5px] text-[#4A5565]">{s.when}</span>
         </div>
       ))}
+    </div>
+  );
+}
+
+/** For a pet without a membership: the same year, as a preview of what joining adds, then the perks and the way in. */
+function MembershipPreview({ pet, price, save }: { pet: Pet; price: number; save: number }) {
+  const perks = [
+    { title: "Complete Health Kit", body: `Fecal, oral and respiratory testing for ${pet.pron} full baseline. Ships when you join.` },
+    { title: "Follow-up test at month 6", body: `Compared against ${pet.pron} baseline, so you can see what's changed.` },
+    { title: "A plan all year", body: "Updates with every result, with reminders and answers between tests." },
+  ];
+  return (
+    <div className="mt-6">
+      <SectionTitle>
+        {pet.name}&apos;s year with membership
+      </SectionTitle>
+      <YearTimeline
+        steps={[
+          { state: "locked", title: "Complete Kit", when: "When you join" },
+          { state: "locked", title: "Follow-up", when: "Month 6" },
+          { state: "locked", title: "Renews", when: "Month 12" },
+        ]}
+      />
+      <Card className="mt-5">
+        <ul className="space-y-4">
+          {perks.map((p) => (
+            <li key={p.title} className="flex gap-3">
+              <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] text-[#19242B]">
+                <Check className="size-3.5" strokeWidth={3} />
+              </span>
+              <span>
+                <span className="block text-[15.5px] font-bold">{p.title}</span>
+                <span className="block text-[14px] leading-[21px] text-[#4A5565]">{p.body}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-5 border-t border-[#19242B]/10 pt-4 text-[15px]">
+          <span className="text-[20px] font-bold">{money(price)}</span> a year · <span className="font-semibold text-[#155C36]">save {money(save)}</span>
+        </p>
+        <Link href={href(`/membership?pet=${pet.id}`)} className="mt-4 flex min-h-[52px] items-center justify-center gap-2 rounded-full bg-[#0E4655] px-5 text-[16px] font-semibold text-white">
+          Add {pet.name} to membership <ArrowRight className="size-4" />
+        </Link>
+        <Link href={href(`/membership?pet=${pet.id}&plan=essentials`)} className="mt-3 block text-center text-[14.5px] font-semibold text-[#0E4655]">
+          Or test twice a year with Essentials
+        </Link>
+      </Card>
     </div>
   );
 }
