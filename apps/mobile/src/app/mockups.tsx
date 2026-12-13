@@ -19,6 +19,8 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Register a kit", "/v2/register", "Scan the tube or type the kit ID (try ABCD-123 for the error)"],
       ["Register: kit found", "/v2/register?kit=FRES-001-937", "Kit recognized, pick the pet, register"],
       ["Kit registered", "/v2/register/done?kit=FRES-001-937&pet=kaia", "What happens next, and how to collect"],
+      ["Add a pet", "/v2/pets/new", "Photo, name, species, breed, birthday, weight, sex, spayed or neutered"],
+      ["Add a pet from a kit", "/v2/pets/new?kit=FRES-001-937", "Species set by the kit, then back to registering"],
       ["Kit: pack the mailer", "/v2/kits/FRES-001-937?step=pack&pet=kaia", "After collecting: pack, then get the FedEx code"],
       ["Kit: ship with a QR code", "/v2/kits/FRES-001-937?step=ship&pet=kaia", "FedEx QR code, printed label option, free pickup"],
       ["Kit: on its way", "/v2/kits/FRES-001-937?step=shipped&pet=kaia", "FedEx tracking until results"],

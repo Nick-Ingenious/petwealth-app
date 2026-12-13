@@ -25,12 +25,13 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
           <div className="flex items-center justify-between">
             <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="h-6 w-auto lg:invisible" />
             <div className="flex items-center gap-2">
-              <Link href={href(`?pet=${other.id}`)} aria-label={`Switch to ${other.name}`}>
-                <Avatar pet={other} size={44} ring />
+              {/* Both circles are 44px outside to outside: 40px avatar plus its 2px white ring. */}
+              <Link href={href(`?pet=${other.id}`)} aria-label={`Switch to ${other.name}`} className="flex size-11 items-center justify-center">
+                <Avatar pet={other} size={40} ring />
               </Link>
-              <span className="flex size-11 items-center justify-center rounded-full border border-white/40" aria-label="Add a pet">
+              <Link href={href("/pets/new")} aria-label="Add a pet" className="flex size-11 items-center justify-center rounded-full border-2 border-white/45 hover:bg-white/10">
                 <Plus className="size-5" />
-              </span>
+              </Link>
             </div>
           </div>
           <div className="mt-auto">

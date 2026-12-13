@@ -57,14 +57,15 @@ export default function V2Home() {
           <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: insets.top + 32, paddingBottom: 56 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Image source={WORDMARK_WHITE} style={{ width: 150, height: 24 }} contentFit="contain" accessibilityLabel="Petwealth" />
-              <View style={{ flexDirection: "row", gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${other.name}`} onPress={() => router.replace(href(`?pet=${other.id}`))}>
                   <Avatar pet={other} size={44} ring />
                 </Pressable>
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Add a pet"
-                  style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 1, borderColor: "rgba(255,255,255,0.4)", alignItems: "center", justifyContent: "center" }}
+                  onPress={() => go("/pets/new")}
+                  style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.45)", alignItems: "center", justifyContent: "center" }}
                 >
                   <Plus size={20} color="#FFFFFF" />
                 </Pressable>

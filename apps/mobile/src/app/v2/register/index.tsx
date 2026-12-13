@@ -183,12 +183,16 @@ export default function V2Register() {
                   </Pressable>
                 );
               })}
-              <View style={{ minHeight: 56, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.2)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => go(`/pets/new?kit=${kit.code}`)}
+                style={{ minHeight: 56, borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.2)", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
+              >
                 <Plus size={16} color={v2.teal} />
                 <T weight="semibold" size={15} color={v2.teal}>
                   {`Add a ${kit.species}`}
                 </T>
-              </View>
+              </Pressable>
             </View>
 
             <Button variant="secondary" style={{ marginTop: 24 }} icon={(c) => <Plus size={16} color={c} />}>
@@ -207,7 +211,7 @@ export default function V2Register() {
         )}
 
         <MockNote>
-          {`Mockup: Open camera fills in sample kit ${sample.code} (dog fecal). ${SAMPLE_KITS[1]!.code} is a cat oral kit for Miso; any other ID shows the can't-find state. Adding a pet, a second kit and the shipping address step (when none is on file) work as in the live app and aren't mocked here.`}
+          {`Mockup: Open camera fills in sample kit ${sample.code} (dog fecal). ${SAMPLE_KITS[1]!.code} is a cat oral kit for Miso; any other ID shows the can't-find state. A second kit and the shipping address step (when none is on file) work as in the live app and aren't mocked here.`}
         </MockNote>
       </Page>
     </MockGate>

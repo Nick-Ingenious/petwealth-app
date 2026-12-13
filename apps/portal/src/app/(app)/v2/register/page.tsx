@@ -124,9 +124,12 @@ export default async function V2Register({ searchParams }: { searchParams: Promi
                 </Link>
               );
             })}
-            <div className="flex min-h-[56px] items-center justify-center gap-2 rounded-[24px] border border-dashed border-[#19242B]/20 text-[15px] font-semibold text-[#0E4655]">
+            <Link
+              href={href(`/pets/new?kit=${kit.code}`)}
+              className="flex min-h-[56px] items-center justify-center gap-2 rounded-[24px] border border-dashed border-[#19242B]/20 text-[15px] font-semibold text-[#0E4655]"
+            >
               <Plus className="size-4" /> Add a {kit.species}
-            </div>
+            </Link>
           </div>
 
           <div className="mt-6 flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-white text-[15.5px] font-semibold ring-1 ring-[#19242B]/10">
@@ -152,7 +155,7 @@ export default async function V2Register({ searchParams }: { searchParams: Promi
 
       <MockNote>
         Mockup: Open camera fills in sample kit {sample.code} (dog fecal). {SAMPLE_KITS[1]!.code} is a cat oral kit for Miso; any other ID shows the can&apos;t-find
-        state. Adding a pet, a second kit and the shipping address step (when none is on file) work as in the live app and aren&apos;t mocked here.
+        state. A second kit and the shipping address step (when none is on file) work as in the live app and aren&apos;t mocked here.
       </MockNote>
     </Shell>
   );
