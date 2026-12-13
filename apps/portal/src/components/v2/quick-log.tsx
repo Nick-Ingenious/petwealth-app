@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Camera, Check, X } from "lucide-react";
-import { LOG_KINDS, POOP_DAY, POOP_TIME, type Pet } from "./data";
-import { Chip, LoggedBanner, Question, SavedActions, TestOffer, VetPrompt } from "./log-form";
+import { LOG_KINDS, type Pet } from "./data";
+import { LoggedBanner, PhotoField, SavedActions, TestOffer, VetPrompt, WhenPicker } from "./log-form";
 
 type Kind = Exclude<(typeof LOG_KINDS)[number], { id: "brush" } | { id: "poop" }>;
 
@@ -62,19 +61,7 @@ export function QuickLog({ pet, kind }: { pet: Pet; kind: Kind }) {
         if (ready) setSaved(true);
       }}
     >
-      <Question n={1} title="When did it happen?">
-        {POOP_DAY.map((d) => (
-          <Chip key={d} on={day === d} onClick={() => setDay(d)}>
-            {d}
-          </Chip>
-        ))}
-        <span className="basis-full" />
-        {POOP_TIME.map((t) => (
-          <Chip key={t} on={time === t} onClick={() => setTime(t)}>
-            {t}
-          </Chip>
-        ))}
-      </Question>
+      <WhenPicker n={1} day={day} setDay={setDay} time={time} setTime={setTime} />
 
       <label className="mt-7 block">
         <span className="flex items-baseline gap-2 text-[17px] font-bold">
@@ -91,33 +78,7 @@ export function QuickLog({ pet, kind }: { pet: Pet; kind: Kind }) {
         />
       </label>
 
-      <div className="mt-7">
-        <p className="flex items-baseline gap-2 text-[17px] font-bold">
-          <span className="text-[#4A5565]">3.</span>
-          Add a photo
-        </p>
-        <p className="mt-1 text-[14px] text-[#4A5565]">Optional. A photo helps a vet see what you saw.</p>
-        {photo ? (
-          <div className="mt-3 flex min-h-[56px] items-center justify-between rounded-[20px] bg-white pl-4 pr-2 ring-1 ring-[#19242B]/10">
-            <span className="flex items-center gap-2 text-[15px] font-semibold">
-              <Check className="size-4 text-[#2FA866]" strokeWidth={3} />
-              Photo added
-            </span>
-            <button type="button" onClick={() => setPhoto(false)} aria-label="Remove photo" className="flex size-11 items-center justify-center rounded-full text-[#4A5565] hover:bg-[#19242B]/5">
-              <X className="size-5" />
-            </button>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setPhoto(true)}
-            className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[20px] border border-dashed border-[#19242B]/25 bg-white text-[15px] font-semibold"
-          >
-            <Camera className="size-5" />
-            Take or choose a photo
-          </button>
-        )}
-      </div>
+      <PhotoField n={3} on={photo} set={setPhoto} />
 
       <button
         type="submit"
@@ -127,7 +88,7 @@ export function QuickLog({ pet, kind }: { pet: Pet; kind: Kind }) {
         Save to {pet.name}&apos;s log
       </button>
       {!ready ? (
-        <p className="mt-2 text-center text-[13px] text-[#4A5565]">{needsNote ? "Pick the time of day and say what you noticed to save." : "Pick the time of day to save."}</p>
+        <p className="mt-2 text-center text-[13px] text-[#4A5565]">{needsNote ? "Pick a time of day and say what you noticed to save." : "Pick a time of day to save."}</p>
       ) : null}
     </form>
   );

@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { Linking, Pressable, View, type StyleProp, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
-import { ArrowRight, Check, TriangleAlert } from "lucide-react-native";
+import { ArrowRight, Camera, Check, TriangleAlert, X } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { LOG_KINDS, PANEL_NAME, PAWP_URL, headline, logText, logsFor, planById, productById, recentResult, testPrice, type Panel, type Pet } from "./data";
+import { LOG_KINDS, PANEL_NAME, PAWP_URL, POOP_DAY, POOP_TIME, headline, logText, logsFor, planById, productById, recentResult, testPrice, type Panel, type Pet } from "./data";
 import { Button, Card, Chip, Eyebrow, TestPrice, TextLink, go, money, packshot, v2 } from "./ui";
 
 /** Shared pieces of the log screens: questions, the vet prompt, the test offer and the Home log card. */
@@ -23,6 +23,83 @@ export function Question({ n, title, hint, children }: { n: number; title: strin
         </T>
       ) : null}
       <View style={{ marginTop: 12, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>{children}</View>
+    </View>
+  );
+}
+
+/** Question title with its number, for questions that aren't a row of chips. */
+export function QuestionTitle({ n, title, hint }: { n: number; title: string; hint?: string }) {
+  return (
+    <>
+      <T weight="bold" size={17}>
+        <T weight="bold" size={17} color={v2.body}>{`${n}. `}</T>
+        {title}
+      </T>
+      {hint ? (
+        <T size={14} color={v2.body} style={{ marginTop: 4 }}>
+          {hint}
+        </T>
+      ) : null}
+    </>
+  );
+}
+
+/** One labelled row of single-choice chips inside a question. */
+function PickOne({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ marginTop: 12 }}>
+      <T weight="semibold" size={12.5} color={v2.body} style={{ letterSpacing: 0.8, textTransform: "uppercase" }}>
+        {label}
+      </T>
+      <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {options.map((o) => (
+          <Chip key={o} label={o} on={value === o} onPress={() => onChange(o)} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** "When did it happen?": the day and the time of day, as two separate picks. */
+export function WhenPicker({ n, day, setDay, time, setTime }: { n: number; day: string; setDay: (v: string) => void; time: string; setTime: (v: string) => void }) {
+  return (
+    <View style={{ marginTop: 28 }}>
+      <QuestionTitle n={n} title="When did it happen?" hint="Pick a day and a time of day." />
+      <PickOne label="Day" options={POOP_DAY} value={day} onChange={setDay} />
+      <PickOne label="Time of day" options={POOP_TIME} value={time} onChange={setTime} />
+    </View>
+  );
+}
+
+/** Optional photo for any log. Mockup: "taking" one just marks it added. */
+export function PhotoField({ n, on, set }: { n: number; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <View style={{ marginTop: 28 }}>
+      <QuestionTitle n={n} title="Add a photo" hint="Optional. A photo helps a vet see what you saw." />
+      {on ? (
+        <View style={{ marginTop: 12, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 20, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: v2.ringLine, paddingLeft: 16, paddingRight: 6 }}>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <Check size={16} color="#2FA866" strokeWidth={3} />
+            <T weight="semibold" size={15}>
+              Photo added
+            </T>
+          </View>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => set(false)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <X size={20} color={v2.body} />
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => set(true)}
+          style={{ marginTop: 12, minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 20, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.25)", backgroundColor: "#FFFFFF" }}
+        >
+          <Camera size={20} color={v2.ink} />
+          <T weight="semibold" size={15}>
+            Take or choose a photo
+          </T>
+        </Pressable>
+      )}
     </View>
   );
 }

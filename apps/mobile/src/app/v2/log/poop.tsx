@@ -2,8 +2,8 @@ import { useState } from "react";
 import { TextInput, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import { T } from "@/components/ui";
-import { POOP_ATE, POOP_DAY, POOP_LOOK, POOP_TIME, petById, poopNeedsVet } from "@/components/v2/data";
-import { LoggedBanner, Question, SavedActions, Summary, TestOffer, VetPrompt, toggle } from "@/components/v2/log-form";
+import { POOP_ATE, POOP_LOOK, petById, poopNeedsVet } from "@/components/v2/data";
+import { LoggedBanner, PhotoField, Question, QuestionTitle, SavedActions, Summary, TestOffer, VetPrompt, WhenPicker, toggle } from "@/components/v2/log-form";
 import { Back, Button, Chip, Display, Eyebrow, MockGate, MockNote, Page, softShadow, v2 } from "@/components/v2/ui";
 
 /**
@@ -20,6 +20,7 @@ export default function V2LogPoop() {
   const [time, setTime] = useState("");
   const [ate, setAte] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
+  const [photo, setPhoto] = useState(false);
   const [saved, setSaved] = useState(false);
   const ready = look.length > 0 && time !== "";
 
@@ -29,6 +30,7 @@ export default function V2LogPoop() {
     setTime("");
     setAte([]);
     setNotes("");
+    setPhoto(false);
   };
 
   return (
@@ -52,6 +54,7 @@ export default function V2LogPoop() {
                 ["Looked", POOP_LOOK.filter((l) => look.includes(l.id)).map((l) => l.label).join(", ")],
                 ["Ate", POOP_ATE.filter((a) => ate.includes(a.id)).map((a) => a.label).join(", ") || "Not sure"],
                 ...(notes.trim() ? [["Notes", notes.trim()]] : []),
+                ...(photo ? [["Photo", "1 photo"]] : []),
               ]}
             />
             {poopNeedsVet(look) ? (
@@ -73,15 +76,7 @@ export default function V2LogPoop() {
               ))}
             </Question>
 
-            <Question n={2} title="When did it happen?">
-              {POOP_DAY.map((d) => (
-                <Chip key={d} label={d} on={day === d} onPress={() => setDay(d)} />
-              ))}
-              <View style={{ width: "100%" }} />
-              {POOP_TIME.map((t) => (
-                <Chip key={t} label={t} on={time === t} onPress={() => setTime(t)} />
-              ))}
-            </Question>
+            <WhenPicker n={2} day={day} setDay={setDay} time={time} setTime={setTime} />
 
             <Question n={3} title={`What did ${pet.name} eat in the day before?`} hint="Pick all that apply. A change in food is a common cause.">
               {POOP_ATE.map((a) => (
@@ -90,12 +85,7 @@ export default function V2LogPoop() {
             </Question>
 
             <View style={{ marginTop: 28 }}>
-              <T weight="bold" size={17}>
-                Anything else?
-              </T>
-              <T size={14} color={v2.body} style={{ marginTop: 4 }}>
-                Optional. What they ate, how much, or anything that seemed different.
-              </T>
+              <QuestionTitle n={4} title="Anything else?" hint="Optional. What they ate, how much, or anything that seemed different." />
               <TextInput
                 value={notes}
                 onChangeText={setNotes}
@@ -106,12 +96,14 @@ export default function V2LogPoop() {
               />
             </View>
 
+            <PhotoField n={5} on={photo} set={setPhoto} />
+
             <View style={{ marginTop: 24, opacity: ready ? 1 : 0.4 }}>
               <Button onPress={() => (ready ? setSaved(true) : undefined)}>{`Save to ${pet.name}'s log`}</Button>
             </View>
             {!ready ? (
               <T size={13} color={v2.body} style={{ marginTop: 8, textAlign: "center" }}>
-                Pick what it looked like and the time of day to save.
+                Pick what it looked like and a time of day to save.
               </T>
             ) : null}
           </>

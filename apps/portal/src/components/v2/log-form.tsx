@@ -3,8 +3,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check, MessageCircle, TriangleAlert } from "lucide-react";
-import { PANEL_NAME, PAWP_URL, headline, planById, productById, recentResult, testPrice, type Panel, type Pet } from "./data";
+import { ArrowRight, Camera, Check, MessageCircle, TriangleAlert, X } from "lucide-react";
+import { PANEL_NAME, PAWP_URL, POOP_DAY, POOP_TIME, headline, planById, productById, recentResult, testPrice, type Panel, type Pet } from "./data";
 import { productImage } from "./shop";
 
 /** Shared pieces of the log forms: choice chips, numbered questions, the vet prompt and the test offer. */
@@ -14,7 +14,8 @@ const money = (n: number) => `$${Number.isInteger(n) ? n.toLocaleString("en-US")
 export const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
 /** Pill-shaped toggle used for every choice on the forms. */
-export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+/** `multi` chips show a tick when picked; single-choice chips just fill. */
+export function Chip({ on, onClick, children, multi = true }: { on: boolean; onClick: () => void; children: React.ReactNode; multi?: boolean }) {
   return (
     <button
       type="button"
@@ -24,7 +25,7 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
         on ? "border-[#0E4655] bg-[#0E4655] text-white" : "border-[#19242B]/15 bg-white text-[#19242B] hover:border-[#19242B]/35"
       }`}
     >
-      {on ? <Check className="size-3.5" strokeWidth={3} /> : null}
+      {on && multi ? <Check className="size-3.5" strokeWidth={3} /> : null}
       {children}
     </button>
   );
@@ -40,6 +41,70 @@ export function Question({ n, title, hint, children }: { n: number; title: strin
       {hint ? <p className="mt-1 text-[14px] text-[#4A5565]">{hint}</p> : null}
       <div className="mt-3 flex flex-wrap gap-2">{children}</div>
     </fieldset>
+  );
+}
+
+/** One labelled row of single-choice chips inside a question. */
+function PickOne({ label, options, value, onChange }: { label: string; options: readonly string[]; value: string; onChange: (v: string) => void }) {
+  return (
+    <div role="radiogroup" aria-label={label} className="mt-3">
+      <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-[#4A5565]">{label}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {options.map((o) => (
+          <Chip key={o} on={value === o} onClick={() => onChange(o)} multi={false}>
+            {o}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** "When did it happen?": the day and the time of day, as two separate picks. */
+export function WhenPicker({ n, day, setDay, time, setTime }: { n: number; day: string; setDay: (v: string) => void; time: string; setTime: (v: string) => void }) {
+  return (
+    <fieldset className="mt-7">
+      <legend className="flex items-baseline gap-2 text-[17px] font-bold">
+        <span className="text-[#4A5565]">{n}.</span>
+        When did it happen?
+      </legend>
+      <p className="mt-1 text-[14px] text-[#4A5565]">Pick a day and a time of day.</p>
+      <PickOne label="Day" options={POOP_DAY} value={day} onChange={setDay} />
+      <PickOne label="Time of day" options={POOP_TIME} value={time} onChange={setTime} />
+    </fieldset>
+  );
+}
+
+/** Optional photo for any log. Mockup: "taking" one just marks it added. */
+export function PhotoField({ n, on, set }: { n: number; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <div className="mt-7">
+      <p className="flex items-baseline gap-2 text-[17px] font-bold">
+        <span className="text-[#4A5565]">{n}.</span>
+        Add a photo
+      </p>
+      <p className="mt-1 text-[14px] text-[#4A5565]">Optional. A photo helps a vet see what you saw.</p>
+      {on ? (
+        <div className="mt-3 flex min-h-[56px] items-center justify-between rounded-[20px] bg-white pl-4 pr-2 ring-1 ring-[#19242B]/10">
+          <span className="flex items-center gap-2 text-[15px] font-semibold">
+            <Check className="size-4 text-[#2FA866]" strokeWidth={3} />
+            Photo added
+          </span>
+          <button type="button" onClick={() => set(false)} aria-label="Remove photo" className="flex size-11 items-center justify-center rounded-full text-[#4A5565] hover:bg-[#19242B]/5">
+            <X className="size-5" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => set(true)}
+          className="mt-3 flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[20px] border border-dashed border-[#19242B]/25 bg-white text-[15px] font-semibold"
+        >
+          <Camera className="size-5" />
+          Take or choose a photo
+        </button>
+      )}
+    </div>
   );
 }
 

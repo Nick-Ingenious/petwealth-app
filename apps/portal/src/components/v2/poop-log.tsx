@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { POOP_ATE, POOP_DAY, POOP_LOOK, POOP_TIME, poopNeedsVet, type Pet } from "./data";
-import { Chip, LoggedBanner, Question, SavedActions, TestOffer, VetPrompt, toggle } from "./log-form";
+import { POOP_ATE, POOP_LOOK, poopNeedsVet, type Pet } from "./data";
+import { Chip, LoggedBanner, PhotoField, Question, SavedActions, TestOffer, VetPrompt, WhenPicker, toggle } from "./log-form";
 
 /**
  * Log an irregular poop: what it looked like, when it happened and what they ate. Saving shows a
@@ -14,6 +14,7 @@ export function PoopLog({ pet }: { pet: Pet }) {
   const [time, setTime] = useState<string>("");
   const [ate, setAte] = useState<string[]>([]);
   const [notes, setNotes] = useState("");
+  const [photo, setPhoto] = useState(false);
   const [saved, setSaved] = useState(false);
   const ready = look.length > 0 && time !== "";
 
@@ -31,6 +32,7 @@ export function PoopLog({ pet }: { pet: Pet }) {
             ["Looked", lookText],
             ["Ate", ateText || "Not sure"],
             ...(notes.trim() ? [["Notes", notes.trim()]] : []),
+            ...(photo ? [["Photo", "1 photo"]] : []),
           ].map(([k, v]) => (
             <div key={k} className="flex gap-4 py-3.5">
               <dt className="w-16 shrink-0 text-[14px] font-semibold text-[#4A5565]">{k}</dt>
@@ -56,6 +58,7 @@ export function PoopLog({ pet }: { pet: Pet }) {
             setTime("");
             setAte([]);
             setNotes("");
+            setPhoto(false);
           }}
         />
       </div>
@@ -77,19 +80,7 @@ export function PoopLog({ pet }: { pet: Pet }) {
         ))}
       </Question>
 
-      <Question n={2} title="When did it happen?">
-        {POOP_DAY.map((d) => (
-          <Chip key={d} on={day === d} onClick={() => setDay(d)}>
-            {d}
-          </Chip>
-        ))}
-        <span className="basis-full" />
-        {POOP_TIME.map((t) => (
-          <Chip key={t} on={time === t} onClick={() => setTime(t)}>
-            {t}
-          </Chip>
-        ))}
-      </Question>
+      <WhenPicker n={2} day={day} setDay={setDay} time={time} setTime={setTime} />
 
       <Question n={3} title={`What did ${pet.name} eat in the day before?`} hint="Pick all that apply. A change in food is a common cause.">
         {POOP_ATE.map((a) => (
@@ -100,7 +91,10 @@ export function PoopLog({ pet }: { pet: Pet }) {
       </Question>
 
       <label className="mt-7 block">
-        <span className="block text-[17px] font-bold">Anything else?</span>
+        <span className="flex items-baseline gap-2 text-[17px] font-bold">
+          <span className="text-[#4A5565]">4.</span>
+          Anything else?
+        </span>
         <span className="mt-1 block text-[14px] text-[#4A5565]">Optional. What they ate, how much, or anything that seemed different.</span>
         <textarea
           value={notes}
@@ -111,6 +105,8 @@ export function PoopLog({ pet }: { pet: Pet }) {
         />
       </label>
 
+      <PhotoField n={5} on={photo} set={setPhoto} />
+
       <button
         type="submit"
         disabled={!ready}
@@ -118,7 +114,7 @@ export function PoopLog({ pet }: { pet: Pet }) {
       >
         Save to {pet.name}&apos;s log
       </button>
-      {!ready ? <p className="mt-2 text-center text-[13px] text-[#4A5565]">Pick what it looked like and the time of day to save.</p> : null}
+      {!ready ? <p className="mt-2 text-center text-[13px] text-[#4A5565]">Pick what it looked like and a time of day to save.</p> : null}
     </form>
   );
 }
