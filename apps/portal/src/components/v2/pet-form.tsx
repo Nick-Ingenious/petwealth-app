@@ -64,7 +64,7 @@ export function PetForm({ pet, kit, species: initialSpecies, submit, done }: { p
         <span className="mb-2 block text-[14px] font-semibold">Breed</span>
         <input name="breed" list="v2-breeds" defaultValue={pet?.breed} placeholder="Start typing, or choose Mixed breed" autoComplete="off" className={field} />
         <datalist id="v2-breeds">
-          {(species ? BREEDS[species] : [...BREEDS.dog, ...BREEDS.cat]).map((b) => (
+          {(species ? BREEDS[species] : [...new Set([...BREEDS.dog, ...BREEDS.cat])]).map((b) => (
             <option key={b} value={b} />
           ))}
         </datalist>
