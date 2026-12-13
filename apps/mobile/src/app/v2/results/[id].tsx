@@ -1,13 +1,15 @@
-import { View } from "react-native";
+import { useState } from "react";
+import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, TextInput, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, Download, Send } from "lucide-react-native";
+import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope } from "lucide-react-native";
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
-import { PANEL_NAME, RESULTS, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
+import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
 import { Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
+import { fonts } from "@/lib/theme";
 
 export default function V2Result() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -19,6 +21,8 @@ export default function V2Result() {
   const essentials = planById("essentials");
   const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name).replace("her routine", `${pet.pron} routine`) }));
   const insets = useSafeAreaInsets();
+  const [sharing, setSharing] = useState(false);
+  const [sent, setSent] = useState(false);
 
   return (
     <MockGate>
@@ -55,6 +59,15 @@ export default function V2Result() {
             </Card>
           ) : null}
 
+          {sent ? (
+            <View style={{ marginTop: 20, flexDirection: "row", gap: 12, borderRadius: 24, backgroundColor: "rgba(47,168,102,0.12)", padding: 16 }}>
+              <CheckCircle2 size={20} color="#155C36" />
+              <T size={14.5} color="#155C36" style={{ flex: 1, lineHeight: 21 }}>
+                {`Sent to ${SAMPLE_VET_EMAIL}. Your vet gets ${pet.name}'s full ${PANEL_NAME[r.panel].toLowerCase()} results as a PDF.`}
+              </T>
+            </View>
+          ) : null}
+
           {detected.length ? (
             <>
               <SectionTitle style={{ marginTop: 32 }}>Detected</SectionTitle>
@@ -85,6 +98,17 @@ export default function V2Result() {
                           {info.symptoms.slice(0, 3).join(", ").toLowerCase()}
                         </T>
                       ) : null}
+                      <View style={{ marginTop: 16, gap: 8 }}>
+                        <Button compact onPress={() => Linking.openURL(PAWP_URL)} icon={(c) => <Stethoscope size={18} color={c} />}>
+                          Talk with a vet now
+                        </Button>
+                        <Button compact variant="secondary" onPress={() => setSharing(true)} icon={(c) => <Mail size={18} color={c} />}>
+                          Share with your vet
+                        </Button>
+                        <T size={12.5} color={v2.body} style={{ textAlign: "center" }}>
+                          Licensed vets available 24/7. Powered by Pawp.
+                        </T>
+                      </View>
                     </Card>
                   );
                 })}
@@ -152,7 +176,7 @@ export default function V2Result() {
               </View>
 
               <View style={{ marginTop: 32, gap: 12 }}>
-                <Button icon={(c) => <Send size={20} color={c} />}>{`Share with ${pet.pron} vet`}</Button>
+                <Button onPress={() => setSharing(true)} icon={(c) => <Send size={20} color={c} />}>{`Share with ${pet.pron} vet`}</Button>
                 <Button variant="secondary" icon={(c) => <Download size={20} color={c} />}>
                   Download PDF
                 </Button>
@@ -188,9 +212,63 @@ export default function V2Result() {
             </>
           ) : null}
 
-          <MockNote>Mockup: sharing, the PDF and the follow-up schedule aren't wired. Findings are sample data.</MockNote>
+          <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren't wired. Talk with a vet now opens the live Pawp link. Findings are sample data.</MockNote>
         </View>
       </Page>
+
+      <Modal visible={sharing} transparent animationType="slide" onRequestClose={() => setSharing(false)}>
+        <KeyboardAvoidingView behavior={Platform.OS === "ios" ? "padding" : undefined} style={{ flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(25,36,43,0.45)" }}>
+          <Pressable style={{ flex: 1 }} onPress={() => setSharing(false)} accessibilityLabel="Close" />
+          <View style={{ backgroundColor: v2.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 24, paddingBottom: insets.bottom + 20 }}>
+            <T weight="bold" size={22}>{`Share with ${pet.pron} vet`}</T>
+            <T size={14.5} color={v2.body} style={{ marginTop: 4, lineHeight: 22 }}>
+              {`We'll email ${pet.name}'s full ${PANEL_NAME[r.panel].toLowerCase()} results as a PDF, so your vet sees everything we tested for and found.`}
+            </T>
+            <T weight="semibold" size={13} style={{ marginTop: 20 }}>{"Your vet's email"}</T>
+            <TextInput defaultValue={SAMPLE_VET_EMAIL} keyboardType="email-address" autoCapitalize="none" style={field} />
+            <T weight="semibold" size={13} style={{ marginTop: 16 }}>Note (optional)</T>
+            <TextInput
+              multiline
+              defaultValue={`Hi, these are ${pet.name}'s at-home ${PANEL_NAME[r.panel].toLowerCase()} test results from Petwealth. Could we go over them at ${pet.pron} next visit?`}
+              style={[field, { height: 96, paddingTop: 12, textAlignVertical: "top" }]}
+            />
+            <View style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#FFFFFF", borderRadius: 16, padding: 14 }}>
+              <View style={{ width: 40, height: 40, borderRadius: 12, backgroundColor: "#F3ECE3", alignItems: "center", justifyContent: "center" }}>
+                <FileText size={20} color={v2.teal} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T weight="semibold" size={14.5} numberOfLines={1}>{pdfName(pet.name, r)}</T>
+                <T size={13} color={v2.body}>{`Full report · all ${r.tested} results`}</T>
+              </View>
+            </View>
+            <View style={{ marginTop: 20, gap: 4 }}>
+              <Button
+                onPress={() => {
+                  setSharing(false);
+                  setSent(true);
+                }}
+                icon={(c) => <Send size={20} color={c} />}
+              >
+                Send to vet
+              </Button>
+              <Button variant="light" onPress={() => setSharing(false)}>
+                Cancel
+              </Button>
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </MockGate>
   );
 }
+
+const field = {
+  marginTop: 6,
+  height: 48,
+  borderRadius: 16,
+  backgroundColor: "#FFFFFF",
+  paddingHorizontal: 16,
+  fontFamily: fonts.regular,
+  fontSize: 15,
+  color: "#19242B",
+} as const;

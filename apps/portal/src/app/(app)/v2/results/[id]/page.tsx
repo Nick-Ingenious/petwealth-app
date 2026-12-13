@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Check, Download, Send } from "lucide-react";
+import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
-import { PANEL_NAME, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
+import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
 import { Back, Card, Display, Eyebrow, FindingsBar, MockNote, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Result (v2 mockup)" };
 
-export default async function V2Result({ params }: { params: Promise<{ id: string }> }) {
+export default async function V2Result({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ share?: string; sent?: string }> }) {
   requireMockups();
   const r = resultById((await params).id);
+  const sp = await searchParams;
   if (!r) notFound();
   const pet = petById(r.petId);
   const n = detectedCount(r);
@@ -38,6 +39,14 @@ export default async function V2Result({ params }: { params: Promise<{ id: strin
       </header>
 
       <div className="px-5 lg:px-0">
+        {sp.sent ? (
+          <div className="mt-5 flex items-start gap-3 rounded-[24px] bg-[#2FA866]/12 p-4 text-[#155C36]">
+            <CheckCircle2 className="mt-0.5 size-5 shrink-0" />
+            <p className="text-[14.5px] leading-[21px]">
+              <span className="font-semibold">Sent to {SAMPLE_VET_EMAIL}.</span> Your vet gets {pet.name}&apos;s full {PANEL_NAME[r.panel].toLowerCase()} results as a PDF.
+            </p>
+          </div>
+        ) : null}
         {r.status === "processing" ? (
           <Card className="mt-6">
             <p className="text-[16px] font-bold">Your sample is in our lab</p>
@@ -65,6 +74,15 @@ export default async function V2Result({ params }: { params: Promise<{ id: strin
                         <span className="font-semibold text-[#19242B]">Signs to watch:</span> {info.symptoms.slice(0, 3).join(", ").toLowerCase()}
                       </p>
                     ) : null}
+                    <div className="mt-4 grid gap-2 sm:grid-cols-2">
+                      <a href={PAWP_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#0E4655] px-4 text-[14.5px] font-semibold text-white">
+                        <Stethoscope className="size-4" /> Talk with a vet now
+                      </a>
+                      <Link href={href(`/results/${r.id}?share=1`)} scroll={false} className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-white px-4 text-[14.5px] font-semibold ring-1 ring-[#19242B]/15">
+                        <Mail className="size-4" /> Share with your vet
+                      </Link>
+                    </div>
+                    <p className="mt-2 text-center text-[12.5px] text-[#4A5565]">Licensed vets available 24/7. Powered by Pawp.</p>
                   </Card>
                 );
               })}
@@ -115,9 +133,9 @@ export default async function V2Result({ params }: { params: Promise<{ id: strin
             </ol>
 
             <div id="share" className="mt-8 grid gap-3 sm:grid-cols-2">
-              <span className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-[#0E4655] px-6 text-[16px] font-semibold text-white">
+              <Link href={href(`/results/${r.id}?share=1`)} scroll={false} className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-[#0E4655] px-6 text-[16px] font-semibold text-white">
                 <Send className="size-5" /> Share with {pet.pron} vet
-              </span>
+              </Link>
               <span className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[16px] font-semibold ring-1 ring-[#19242B]/10">
                 <Download className="size-5" /> Download PDF
               </span>
@@ -145,8 +163,42 @@ export default async function V2Result({ params }: { params: Promise<{ id: strin
           </>
         ) : null}
 
-        <MockNote>Mockup: sharing, the PDF and the follow-up schedule aren&apos;t wired. Findings are sample data.</MockNote>
+        <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren&apos;t wired. Talk with a vet now opens the live Pawp link. Findings are sample data.</MockNote>
       </div>
+
+      {sp.share ? (
+        <div className="fixed inset-0 z-40 flex items-end justify-center bg-[#19242B]/45 lg:items-center">
+          <div className="w-full max-w-[480px] rounded-t-[32px] bg-[#F8F2EA] px-5 pb-8 pt-6 lg:rounded-[32px]">
+            <p className="text-[22px] font-bold">Share with {pet.pron} vet</p>
+            <p className="mt-1 text-[14.5px] leading-[22px] text-[#4A5565]">
+              We&apos;ll email {pet.name}&apos;s full {PANEL_NAME[r.panel].toLowerCase()} results as a PDF, so your vet sees everything we tested for and found.
+            </p>
+            <label className="mt-5 block text-[13px] font-semibold">Your vet&apos;s email</label>
+            <input defaultValue={SAMPLE_VET_EMAIL} className="mt-1.5 h-12 w-full rounded-2xl bg-white px-4 text-[15px] ring-1 ring-[#19242B]/10 outline-none" />
+            <label className="mt-4 block text-[13px] font-semibold">Note (optional)</label>
+            <textarea
+              rows={3}
+              defaultValue={`Hi, these are ${pet.name}'s at-home ${PANEL_NAME[r.panel].toLowerCase()} test results from Petwealth. Could we go over them at ${pet.pron} next visit?`}
+              className="mt-1.5 w-full rounded-2xl bg-white px-4 py-3 text-[15px] leading-[22px] ring-1 ring-[#19242B]/10 outline-none"
+            />
+            <div className="mt-4 flex items-center gap-3 rounded-2xl bg-white p-3.5 ring-1 ring-[#19242B]/10">
+              <span className="flex size-10 items-center justify-center rounded-xl bg-[#F3ECE3] text-[#0E4655]">
+                <FileText className="size-5" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-[14.5px] font-semibold">{pdfName(pet.name, r)}</span>
+                <span className="block text-[13px] text-[#4A5565]">Full report · all {r.tested} results</span>
+              </span>
+            </div>
+            <Link href={href(`/results/${r.id}?sent=1`)} scroll={false} className="mt-5 flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-[#0E4655] text-[16px] font-semibold text-white">
+              <Send className="size-5" /> Send to vet
+            </Link>
+            <Link href={href(`/results/${r.id}`)} scroll={false} className="mt-2 flex min-h-[48px] items-center justify-center text-[15px] font-semibold text-[#4A5565]">
+              Cancel
+            </Link>
+          </div>
+        </div>
+      ) : null}
     </Shell>
   );
 }

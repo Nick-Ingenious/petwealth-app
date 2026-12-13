@@ -134,6 +134,17 @@ export const WHAT_IT_MEANS: Record<string, string> = {
     "A microscopic parasite that's common in cats, especially in multi-cat homes. It can come and go, so a cat can carry it without obvious signs. It can pass to people, so wash your hands after cleaning the litter box.",
 };
 
+/** Pawp tele-vet partner link, the same one the live app uses. */
+export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
+
+/** Sample vet on file, for the share-with-your-vet sheet. */
+export const SAMPLE_VET_EMAIL = "frontdesk@riversidevet.example";
+
+/** File name of the full results PDF emailed to the vet: "Kaia-oral-results-Dec-9-2026.pdf". */
+export function pdfName(petName: string, r: Result) {
+  return `${petName}-${PANEL_NAME[r.panel].toLowerCase()}-results-${r.date.replace(/,/g, "").replace(/ /g, "-")}.pdf`;
+}
+
 /** Next steps when something was detected, by panel. */
 export const NEXT_STEPS: Record<Panel, { title: string; body: string }[]> = {
   oral: [
