@@ -174,7 +174,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
           </>
         ) : null}
 
-        <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren&apos;t wired. Talk with a vet now opens the live Pawp link. Findings and Ct values are sample data, and the load bands (High under 25, Moderate 25 to 30, Low 30 to 34) are a proposal to check with the lab.</MockNote>
+        <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren&apos;t wired. Talk with a vet now opens the live Pawp link. Findings, Ct values and load bands are sample data; the real screens use the bands already set in the app.</MockNote>
       </div>
 
       {sp.share ? (

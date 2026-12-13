@@ -140,8 +140,8 @@ export const WHAT_IT_MEANS: Record<string, string> = {
 
 /**
  * Lab Ct scale: lower means more genetic material was found. 15 is a high load, 34 is our
- * detection cutoff, 40 is nothing found (packages/integrations lab-summary). The band edges below
- * are a PROPOSAL for review with the lab: High under 25, Moderate 25 to 30, Low 30 to 34.
+ * detection cutoff, 40 is nothing found. The band edges here are mockup values only: the live
+ * app already has its own load bands, and the real screens use those.
  */
 export const CT_MIN = 15;
 export const CT_MAX = 40;
