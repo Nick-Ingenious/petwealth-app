@@ -6,6 +6,7 @@ import { T } from "@/components/ui";
 import { ArrowRight, Check, Lock, NotebookPen } from "lucide-react-native";
 import {
   JOURNEY,
+  logsThisMonth,
   PETS,
   STATUS,
   membershipPerks,
@@ -227,6 +228,20 @@ export default function V2Plan() {
               </View>
               <ArrowRight size={20} color={v2.white70} />
             </Card>
+            {logsThisMonth(pet.id) ? (
+              <Pressable
+                accessibilityRole="link"
+                onPress={() => go(`/results?pet=${pet.id}`)}
+                style={{ minHeight: 44, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: 8 }}
+              >
+                <T weight="semibold" size={14.5} color={v2.white70}>
+                  {`${logsThisMonth(pet.id)} logged this month`}
+                </T>
+                <T weight="semibold" size={14.5} color={v2.white70} style={{ textDecorationLine: "underline" }}>
+                  {`See ${pet.name}'s health log`}
+                </T>
+              </Pressable>
+            ) : null}
 
             <MockNote light>
               Mockup: the checklist and brush log work on this screen only. The streak and dates are

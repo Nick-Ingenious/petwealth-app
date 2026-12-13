@@ -351,6 +351,58 @@ export type PoopLook = (typeof POOP_LOOK)[number]["id"];
 /** True when any picked sign is one to talk to a vet about soon. */
 export const poopNeedsVet = (look: readonly string[]) => POOP_LOOK.some((l) => "vet" in l && look.includes(l.id));
 
+/** "Today" for the sample data, so counts like "this month" don't drift. */
+export const SAMPLE_TODAY = "2026-12-12";
+
+/** One saved health log entry. Sample data: new logs from the form aren't saved. */
+export interface LogEntry {
+  id: string;
+  petId: string;
+  /** ISO date. */
+  date: string;
+  time: (typeof POOP_TIME)[number];
+  look: PoopLook[];
+  ate: (typeof POOP_ATE)[number]["id"][];
+  note?: string;
+}
+
+export const HEALTH_LOG: LogEntry[] = [
+  { id: "log-kaia-3", petId: "kaia", date: "2026-12-11", time: "Morning", look: ["hard"], ate: ["usual"] },
+  { id: "log-kaia-2", petId: "kaia", date: "2026-12-05", time: "Evening", look: ["loose", "mucus"], ate: ["new-food", "treats"], note: "Switched to a new kibble on Dec 3." },
+  { id: "log-kaia-1", petId: "kaia", date: "2026-11-27", time: "Afternoon", look: ["loose"], ate: ["scraps"], note: "Had turkey at Thanksgiving." },
+  { id: "log-miso-1", petId: "miso", date: "2026-12-02", time: "Overnight", look: ["loose"], ate: ["got-into"], note: "Got into the dog's food." },
+];
+
+const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+/** A pet's log, newest first. */
+export const logsFor = (petId?: string) => HEALTH_LOG.filter((e) => !petId || e.petId === petId).sort((a, b) => b.date.localeCompare(a.date));
+
+/** Plain text for one entry: "Dec 5, evening", "Loose or watery, Mucus", "New food, Treats or chews". */
+export const logText = (e: LogEntry) => ({
+  when: `${shortDate(e.date)}, ${e.time.toLowerCase()}`,
+  look: POOP_LOOK.filter((l) => e.look.includes(l.id)).map((l) => l.label).join(", "),
+  ate: POOP_ATE.filter((a) => e.ate.includes(a.id)).map((a) => a.label).join(", ") || "Not sure",
+});
+
+/** Logs in the 30 days up to a fecal result's date: what was happening at home before the test. */
+export function logsBeforeResult(r: Result): LogEntry[] {
+  if (r.panel !== "fecal") return [];
+  // r.date is "Dec 9, 2026". Parsed by hand: Hermes on mobile doesn't reliably parse that format.
+  const [mon, day, year] = r.date.replace(",", "").split(" ");
+  const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(mon!);
+  const end = new Date(Number(year), month, Number(day), 23, 59, 59).getTime();
+  const start = end - 30 * 24 * 3600 * 1000;
+  return logsFor(r.petId).filter((e) => {
+    const [y, m, dd] = e.date.split("-").map(Number);
+    const t = new Date(y!, m! - 1, dd!, 12).getTime();
+    return t >= start && t <= end;
+  });
+}
+
+/** How many logs a pet has this month. */
+export const logsThisMonth = (petId: string) => logsFor(petId).filter((e) => e.date.slice(0, 7) === SAMPLE_TODAY.slice(0, 7)).length;
+
 /** Sample vet on file, for the share-with-your-vet sheet. */
 export const SAMPLE_VET_EMAIL = "frontdesk@riversidevet.example";
 

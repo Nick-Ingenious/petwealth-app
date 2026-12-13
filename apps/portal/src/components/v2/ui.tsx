@@ -9,6 +9,7 @@ import {
   Home,
   ListChecks,
   MessageCircle,
+  NotebookPen,
   User,
 } from "lucide-react";
 import {
@@ -24,6 +25,9 @@ import {
   type Result,
   testPrice,
   type Product,
+  type LogEntry,
+  PETS,
+  logText,
 } from "./data";
 
 /**
@@ -635,3 +639,33 @@ export function TestPrice({
 /** $139, or $111.20 when there are cents. */
 export const money = (n: number) =>
   `$${Number.isInteger(n) ? n.toLocaleString("en-US") : n.toFixed(2)}`;
+
+// ── Health log ──────────────────────────────────────────────────────────
+
+/** A list of health log entries: when, what it looked like, what they ate, and the note. */
+export function HealthLogList({ entries, showPet, className = "" }: { entries: LogEntry[]; showPet?: boolean; className?: string }) {
+  return (
+    <ul className={"divide-y divide-[#19242B]/[0.07] rounded-[24px] bg-white px-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)] " + className}>
+      {entries.map((e) => {
+        const t = logText(e);
+        const pet = PETS.find((p) => p.id === e.petId)!;
+        return (
+          <li key={e.id} className="flex gap-3 py-4">
+            <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-[#F1EBFF] text-[#0E4655]">
+              <NotebookPen className="size-4" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-bold">
+                Irregular poop{showPet ? " · " + pet.name : ""}
+              </span>
+              <span className="block text-[13px] font-semibold uppercase tracking-[0.06em] text-[#4A5565]">{t.when}</span>
+              <span className="mt-1 block text-[14.5px] leading-[21px]">{t.look}</span>
+              <span className="block text-[14px] leading-[20px] text-[#4A5565]">Ate: {t.ate.toLowerCase()}</span>
+              {e.note ? <span className="mt-1 block text-[14px] italic leading-[20px] text-[#4A5565]">&ldquo;{e.note}&rdquo;</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}

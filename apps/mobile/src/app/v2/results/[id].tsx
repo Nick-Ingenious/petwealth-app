@@ -6,8 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react-native";
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, notDetected, resultById } from "@/components/v2/data";
-import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, NextPill, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
+import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, notDetected, resultById, logsBeforeResult } from "@/components/v2/data";
+import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, HealthLogList, List, MockGate, MockNote, NextPill, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 import { fonts } from "@/lib/theme";
 
@@ -18,6 +18,7 @@ export default function V2Result() {
   const n = detectedCount(r);
   const detected = r.findings.filter((f) => f.detected);
   const clear = r.status === "ready" ? notDetected(r) : [];
+  const before = logsBeforeResult(r);
   const essentials = planById("essentials");
   const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name).replace("her routine", `${pet.pron} routine`) }));
   const insets = useSafeAreaInsets();
@@ -164,6 +165,16 @@ export default function V2Result() {
             </>
           ) : null}
 
+          {before.length ? (
+            <>
+              <SectionTitle style={{ marginTop: 32 }}>Logged before this test</SectionTitle>
+              <T size={14.5} color={v2.body} style={{ marginTop: -4, marginBottom: 12, lineHeight: 22 }}>
+                {"What you noticed in the 30 days before " + pet.name + "'s sample. It's included when you share these results with " + pet.pron + " vet."}
+              </T>
+              <HealthLogList entries={before} />
+            </>
+          ) : null}
+
           {r.status === "ready" ? (
             <>
               <SectionTitle style={{ marginTop: 32 }}>What it means</SectionTitle>
@@ -244,7 +255,7 @@ export default function V2Result() {
           <View style={{ backgroundColor: v2.canvas, borderTopLeftRadius: 32, borderTopRightRadius: 32, paddingHorizontal: 20, paddingTop: 24, paddingBottom: insets.bottom + 20 }}>
             <T weight="bold" size={22}>{`Share with ${pet.pron} vet`}</T>
             <T size={14.5} color={v2.body} style={{ marginTop: 4, lineHeight: 22 }}>
-              {`We'll email ${pet.name}'s full ${PANEL_NAME[r.panel].toLowerCase()} results as a PDF, so your vet sees everything we tested for and found.`}
+              {`We'll email ${pet.name}'s full ${PANEL_NAME[r.panel].toLowerCase()} results as a PDF, so your vet sees everything we tested for and found${before.length ? ", and what you logged at home" : ""}.`}
             </T>
             <T weight="semibold" size={13} style={{ marginTop: 20 }}>{"Your vet's email"}</T>
             <TextInput defaultValue={SAMPLE_VET_EMAIL} keyboardType="email-address" autoCapitalize="none" style={field} />
@@ -260,7 +271,7 @@ export default function V2Result() {
               </View>
               <View style={{ flex: 1 }}>
                 <T weight="semibold" size={14.5} numberOfLines={1}>{pdfName(pet.name, r)}</T>
-                <T size={13} color={v2.body}>{`Full report · all ${r.tested} results`}</T>
+                <T size={13} color={v2.body}>{`Full report · all ${r.tested} results${before.length ? ` · ${before.length} health log ${before.length === 1 ? "entry" : "entries"}` : ""}`}</T>
               </View>
             </View>
             <View style={{ marginTop: 20, gap: 4 }}>

@@ -2,8 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
-import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById, notDetected } from "@/components/v2/data";
-import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, MockNote, NextPill, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
+import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById, notDetected, logsBeforeResult } from "@/components/v2/data";
+import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, HealthLogList, MockNote, NextPill, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Result (v2 mockup)" };
@@ -17,6 +17,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
   const n = detectedCount(r);
   const detected = r.findings.filter((f) => f.detected);
   const clear = r.status === "ready" ? notDetected(r) : [];
+  const before = logsBeforeResult(r);
   const essentials = planById("essentials");
   const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name) }));
 
@@ -126,6 +127,16 @@ export default async function V2Result({ params, searchParams }: { params: Promi
           </>
         ) : null}
 
+        {before.length ? (
+          <>
+            <SectionTitle className="mt-8">Logged before this test</SectionTitle>
+            <p className="-mt-2 mb-3 text-[14.5px] leading-[22px] text-[#4A5565]">
+              What you noticed in the 30 days before {pet.name}&apos;s sample. It&apos;s included when you share these results with {pet.pron} vet.
+            </p>
+            <HealthLogList entries={before} />
+          </>
+        ) : null}
+
         {r.status === "ready" ? (
           <>
             <SectionTitle className="mt-8">What it means</SectionTitle>
@@ -192,7 +203,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
           <div className="w-full max-w-[480px] rounded-t-[32px] bg-[#F8F2EA] px-5 pb-8 pt-6 lg:rounded-[32px]">
             <p className="text-[22px] font-bold">Share with {pet.pron} vet</p>
             <p className="mt-1 text-[14.5px] leading-[22px] text-[#4A5565]">
-              We&apos;ll email {pet.name}&apos;s full {PANEL_NAME[r.panel].toLowerCase()} results as a PDF, so your vet sees everything we tested for and found.
+              We&apos;ll email {pet.name}&apos;s full {PANEL_NAME[r.panel].toLowerCase()} results as a PDF, so your vet sees everything we tested for and found{before.length ? ", and what you logged at home" : ""}.
             </p>
             <label className="mt-5 block text-[13px] font-semibold">Your vet&apos;s email</label>
             <input defaultValue={SAMPLE_VET_EMAIL} className="mt-1.5 h-12 w-full rounded-2xl bg-white px-4 text-[15px] ring-1 ring-[#19242B]/10 outline-none" />
@@ -208,7 +219,9 @@ export default async function V2Result({ params, searchParams }: { params: Promi
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[14.5px] font-semibold">{pdfName(pet.name, r)}</span>
-                <span className="block text-[13px] text-[#4A5565]">Full report · all {r.tested} results</span>
+                <span className="block text-[13px] text-[#4A5565]">
+                  Full report · all {r.tested} results{before.length ? " · " + before.length + " health log " + (before.length === 1 ? "entry" : "entries") : ""}
+                </span>
               </span>
             </div>
             <Link href={href(`/results/${r.id}?sent=1`)} scroll={false} className="mt-5 flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-[#0E4655] text-[16px] font-semibold text-white">

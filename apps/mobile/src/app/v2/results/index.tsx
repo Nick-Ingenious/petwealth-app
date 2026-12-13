@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { Image } from "expo-image";
 import { ArrowRight } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PETS, RESULTS, headline } from "@/components/v2/data";
+import { PANEL_NAME, PETS, RESULTS, headline, logsFor } from "@/components/v2/data";
 import {
   Avatar,
   Card,
@@ -11,10 +11,13 @@ import {
   Display,
   Eyebrow,
   FindingsBar,
+  HealthLogList,
   MockGate,
   Page,
   PawpCard,
+  SectionTitle,
   StatusDot,
+  TextLink,
   countsLine,
   go,
   href,
@@ -147,6 +150,24 @@ export default function V2Results() {
             </View>
           </Card>
         )}
+
+        {shown.length ? (
+          <View style={{ marginTop: 32 }}>
+            <SectionTitle right={<TextLink to={petId ? "/log/poop?pet=" + petId : "/log/poop"}>Log something</TextLink>}>Health log</SectionTitle>
+            <T size={14.5} color={v2.body} style={{ marginTop: -4, marginBottom: 12, lineHeight: 22 }}>
+              What you noticed at home, next to what the lab found. It goes in the PDF when you share results with your vet.
+            </T>
+            {logsFor(petId).length ? (
+              <HealthLogList entries={logsFor(petId)} showPet={!petId} />
+            ) : (
+              <View style={{ borderRadius: 24, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.2)", padding: 20 }}>
+                <T size={14.5} color={v2.body}>
+                  Nothing logged yet.
+                </T>
+              </View>
+            )}
+          </View>
+        ) : null}
 
         <PawpCard style={{ marginTop: 32 }} />
 

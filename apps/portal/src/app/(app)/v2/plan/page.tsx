@@ -4,6 +4,7 @@ import { BrushStreak } from "@/components/v2/brush-streak";
 import {
   JOURNEY,
   PETS,
+  logsThisMonth,
   membershipPerks,
   petById,
   planById,
@@ -256,6 +257,17 @@ export default async function V2Plan({
             </span>
             <ArrowRight className="size-5 text-white/60" />
           </Link>
+          {logsThisMonth(pet.id) ? (
+            <Link
+              href={href("/results?pet=" + pet.id + "#health-log")}
+              className="-mt-2 flex min-h-11 items-center justify-between px-2 text-[14.5px] font-semibold text-white/80 hover:text-white"
+            >
+              <span>
+                {logsThisMonth(pet.id)} logged this month
+              </span>
+              <span className="underline underline-offset-4">See {pet.name}&apos;s health log</span>
+            </Link>
+          ) : null}
         </div>
       )}
       {preview ? (

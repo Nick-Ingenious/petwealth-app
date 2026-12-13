@@ -21,6 +21,7 @@ import {
   Home,
   ListChecks,
   MessageCircle,
+  NotebookPen,
   User,
   type LucideIcon,
 } from "lucide-react-native";
@@ -42,6 +43,9 @@ import {
   type Species,
   testPrice,
   type Product,
+  type LogEntry,
+  PETS,
+  logText,
 } from "./data";
 
 export { MockGate } from "@/components/revenue/ui";
@@ -1214,5 +1218,45 @@ export function TestPrice({
       size={size}
       color={color}
     >{`${money(t.price)}${save && product.save ? ` · save ${money(product.save)}` : ""}`}</T>
+  );
+}
+
+// ── Health log ──────────────────────────────────────────────────────────
+
+/** A list of health log entries: when, what it looked like, what they ate, and the note. */
+export function HealthLogList({ entries, showPet, style }: { entries: LogEntry[]; showPet?: boolean; style?: StyleProp<ViewStyle> }) {
+  return (
+    <List style={style}>
+      {entries.map((e, i) => {
+        const t = logText(e);
+        const pet = PETS.find((p) => p.id === e.petId)!;
+        return (
+          <View key={e.id} style={{ flexDirection: "row", gap: 12, paddingHorizontal: 18, paddingVertical: 16, borderTopWidth: i ? 1 : 0, borderTopColor: v2.line }}>
+            <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#F1EBFF", alignItems: "center", justifyContent: "center" }}>
+              <NotebookPen size={16} color={v2.teal} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T weight="bold" size={15}>
+                {"Irregular poop" + (showPet ? " · " + pet.name : "")}
+              </T>
+              <T weight="semibold" size={12.5} color={v2.body} style={{ letterSpacing: 0.8, textTransform: "uppercase" }}>
+                {t.when}
+              </T>
+              <T size={14.5} style={{ marginTop: 4, lineHeight: 21 }}>
+                {t.look}
+              </T>
+              <T size={14} color={v2.body} style={{ lineHeight: 20 }}>
+                {"Ate: " + t.ate.toLowerCase()}
+              </T>
+              {e.note ? (
+                <T size={14} color={v2.body} style={{ marginTop: 4, lineHeight: 20, fontStyle: "italic" }}>
+                  {"\u201C" + e.note + "\u201D"}
+                </T>
+              ) : null}
+            </View>
+          </View>
+        );
+      })}
+    </List>
   );
 }
