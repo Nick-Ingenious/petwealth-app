@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, Check, Lock } from "lucide-react";
+import { ArrowRight, Check, Lock, NotebookPen } from "lucide-react";
 import { BrushStreak } from "@/components/v2/brush-streak";
 import {
   JOURNEY,
@@ -243,6 +243,19 @@ export default async function V2Plan({
             </ul>
           </Card>
           <BrushStreak />
+          <Link
+            href={href(pet.id === "kaia" ? "/log/poop" : `/log/poop?pet=${pet.id}`)}
+            className="flex items-center gap-4 rounded-[28px] bg-white/[0.07] p-5 ring-1 ring-white/10 hover:bg-white/[0.1]"
+          >
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF]/20 text-[#CAB3FF]">
+              <NotebookPen className="size-5" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[16px] font-bold">Something off?</span>
+              <span className="block text-[14px] text-white/70">Log an irregular poop: when it happened and what {pet.name} ate.</span>
+            </span>
+            <ArrowRight className="size-5 text-white/60" />
+          </Link>
         </div>
       )}
       {preview ? (

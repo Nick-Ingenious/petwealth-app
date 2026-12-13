@@ -3,7 +3,7 @@ import { Pressable, View, useWindowDimensions } from "react-native";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import Svg, { Circle, Path } from "react-native-svg";
 import { T } from "@/components/ui";
-import { Check, Lock } from "lucide-react-native";
+import { ArrowRight, Check, Lock, NotebookPen } from "lucide-react-native";
 import {
   JOURNEY,
   PETS,
@@ -210,6 +210,22 @@ export default function V2Plan() {
                   {"Log tonight's brush"}
                 </Button>
               )}
+            </Card>
+
+            {/* Health log */}
+            <Card dark onPress={() => go(pet.id === "kaia" ? "/log/poop" : `/log/poop?pet=${pet.id}`)} label="Log an irregular poop" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 14 }}>
+              <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(202,179,255,0.2)", alignItems: "center", justifyContent: "center" }}>
+                <NotebookPen size={20} color={v2.lilac} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <T weight="bold" size={16} color="#FFFFFF">
+                  Something off?
+                </T>
+                <T size={14} color={v2.white70} style={{ lineHeight: 20 }}>
+                  {`Log an irregular poop: when it happened and what ${pet.name} ate.`}
+                </T>
+              </View>
+              <ArrowRight size={20} color={v2.white70} />
             </Card>
 
             <MockNote light>

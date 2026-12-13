@@ -321,6 +321,36 @@ export const objectPronoun = (pron: "her" | "his") => (pron === "her" ? "her" : 
 /** Pawp tele-vet partner link, the same one the live app uses. */
 export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
 
+// ── Health log: an irregular poop ───────────────────────────────────────
+
+/** What it looked like. "vet" marks signs worth a vet's eye sooner. */
+export const POOP_LOOK = [
+  { id: "loose", label: "Loose or watery" },
+  { id: "hard", label: "Very hard or dry" },
+  { id: "mucus", label: "Mucus" },
+  { id: "blood", label: "Blood", vet: true },
+  { id: "color", label: "Unusual color" },
+  { id: "worms", label: "Worms or specks", vet: true },
+  { id: "straining", label: "Straining", vet: true },
+] as const;
+
+export const POOP_DAY = ["Today", "Yesterday", "2 days ago"] as const;
+export const POOP_TIME = ["Morning", "Afternoon", "Evening", "Overnight"] as const;
+
+/** What they ate in the day before. */
+export const POOP_ATE = [
+  { id: "usual", label: "Usual food" },
+  { id: "new-food", label: "New food" },
+  { id: "treats", label: "Treats or chews" },
+  { id: "scraps", label: "Table scraps" },
+  { id: "got-into", label: "Got into something" },
+] as const;
+
+export type PoopLook = (typeof POOP_LOOK)[number]["id"];
+
+/** True when any picked sign is one to talk to a vet about soon. */
+export const poopNeedsVet = (look: readonly string[]) => POOP_LOOK.some((l) => "vet" in l && look.includes(l.id));
+
 /** Sample vet on file, for the share-with-your-vet sheet. */
 export const SAMPLE_VET_EMAIL = "frontdesk@riversidevet.example";
 
