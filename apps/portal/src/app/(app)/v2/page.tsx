@@ -69,29 +69,44 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             </Card>
           </Link>
 
-          {/* Membership year, or the way in for a pet without one */}
-          {pet.member ? (
-            <div className="mt-6 lg:mt-0">
-              <SectionTitle right={<Link href={href("/membership/manage")} className="text-[14.5px] font-semibold text-[#0E4655]">{money(plan.price)}/yr plan</Link>}>
-                {pet.name}&apos;s membership year
-              </SectionTitle>
-              <YearTimeline />
-              <div className="mt-5">
-                <NextPill to={`/results/${latest.id}#share`}>Next: share results with {pet.pron} vet</NextPill>
+          {/* The two main actions: register a kit, then membership */}
+          <div className="mt-6 lg:mt-0">
+          {/* Got a kit in hand */}
+          <Link href={href("/register")} className="flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#0E4655] text-white">
+              <ScanLine className="size-5" />
+            </span>
+            <span className="flex-1">
+              <span className="block text-[16px] font-bold">Got a kit? Register it</span>
+              <span className="block text-[14px] text-[#4A5565]">Scan the QR code on the tube to link it to your pet.</span>
+            </span>
+            <ArrowRight className="size-5 text-[#4A5565]" />
+          </Link>
+
+            {/* Membership year, or the way in for a pet without one */}
+            {pet.member ? (
+              <div className="mt-6">
+                <SectionTitle right={<Link href={href("/membership/manage")} className="text-[14.5px] font-semibold text-[#0E4655]">{money(plan.price)}/yr plan</Link>}>
+                  {pet.name}&apos;s membership year
+                </SectionTitle>
+                <YearTimeline />
+                <div className="mt-5">
+                  <NextPill to={`/results/${latest.id}#share`}>Next: share results with {pet.pron} vet</NextPill>
+                </div>
               </div>
-            </div>
-          ) : (
-            <Card dark className="mt-6 bg-gradient-to-br from-[#19242B] to-[#143E4A] text-white lg:mt-0">
-              <Eyebrow light>Petwealth membership</Eyebrow>
-              <p className="mt-2 text-[24px] font-bold leading-tight">Stay ahead of {pet.name}&apos;s health, all year.</p>
-              <p className="mt-2 text-[14.5px] leading-[22px] text-white/80">
-                The Complete Health Kit now, a follow-up test at month 6, and a plan that updates with every result. {money(plan.price)} a year, save {money(plan.save)}.
-              </p>
-              <Link href={href(`/membership?pet=${pet.id}`)} className="mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-[#0E4655]">
-                See membership <ArrowRight className="size-4" />
-              </Link>
-            </Card>
-          )}
+            ) : (
+              <Card dark className="mt-6 bg-gradient-to-br from-[#19242B] to-[#143E4A] text-white">
+                <Eyebrow light>Petwealth membership</Eyebrow>
+                <p className="mt-2 text-[24px] font-bold leading-tight">Stay ahead of {pet.name}&apos;s health, all year.</p>
+                <p className="mt-2 text-[14.5px] leading-[22px] text-white/80">
+                  The Complete Health Kit now, a follow-up test at month 6, and a plan that updates with every result. {money(plan.price)} a year, save {money(plan.save)}.
+                </p>
+                <Link href={href(`/membership?pet=${pet.id}`)} className="mt-4 inline-flex min-h-[48px] items-center gap-2 rounded-full bg-white px-5 text-[15px] font-semibold text-[#0E4655]">
+                  See membership <ArrowRight className="size-4" />
+                </Link>
+              </Card>
+            )}
+          </div>
         </div>
 
         {/* One-off tests: a reason to buy again without joining */}
@@ -119,20 +134,8 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
           ))}
         </div>
 
-        {/* Got a kit in hand */}
-        <Link href={href("/register")} className="mt-9 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#0E4655] text-white">
-            <ScanLine className="size-5" />
-          </span>
-          <span className="flex-1">
-            <span className="block text-[16px] font-bold">Got a kit? Register it</span>
-            <span className="block text-[14px] text-[#4A5565]">Scan the QR code on the tube to link it to your pet.</span>
-          </span>
-          <ArrowRight className="size-5 text-[#4A5565]" />
-        </Link>
-
         {/* Refer */}
-        <Link href={href("/refer")} className="mt-3 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+        <Link href={href("/refer")} className="mt-6 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] font-display text-[18px] text-[#19242B]">20%</span>
           <span className="flex-1">
             <span className="block text-[16px] font-bold">Give 20%, get 20%</span>
