@@ -9,6 +9,7 @@ import { T } from "@/components/ui";
 import { fonts } from "@/lib/theme";
 import type { Pet, SampleKit, Species } from "./data";
 import { Button, HERO_DOG, v2 } from "./ui";
+import { AiPortrait, StyledPhoto, type Look } from "./ai-portrait";
 
 // ── Photo ───────────────────────────────────────────────────────────────
 
@@ -40,17 +41,27 @@ function chooseSource(onPick: (s: "camera" | "library") => void) {
 export function PhotoPicker({ name, hasPhoto }: { name?: string; hasPhoto?: boolean }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [removed, setRemoved] = useState(false);
+  /** A new photo opens the AI portrait step; the chosen look (or null for the original) applies after. */
+  const [aiOpen, setAiOpen] = useState(false);
+  const [look, setLook] = useState<Look | null>(null);
   const source = picked ? { uri: picked } : hasPhoto && !removed ? HERO_DOG : null;
   const choose = () => chooseSource(async (s) => {
     const uri = await pick(s);
-    if (uri) setPicked(uri);
+    if (uri) {
+      setPicked(uri);
+      setLook(null);
+      setAiOpen(true);
+    }
   });
 
   return (
+    <View>
     <View style={{ marginTop: 28, flexDirection: "row", alignItems: "center", gap: 20 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={source ? "Change photo" : "Add a photo"} onPress={choose} style={{ width: 112, height: 112 }}>
         <View style={{ width: 112, height: 112, borderRadius: 56, overflow: "hidden" }}>
-          {source ? (
+          {picked && look ? (
+            <StyledPhoto uri={picked} look={look} size={112} />
+          ) : source ? (
             <Image source={source} style={{ flex: 1 }} contentFit="cover" />
           ) : (
             <LinearGradient colors={[v2.lilacSoft, v2.lilac]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
@@ -84,12 +95,35 @@ export function PhotoPicker({ name, hasPhoto }: { name?: string; hasPhoto?: bool
         <T size={13.5} color={v2.body} style={{ marginTop: 4, lineHeight: 20 }}>
           {source ? "Square photos of their face work best." : "No photo handy? We'll draw one from the breed. You can change it any time."}
         </T>
+        {picked && look && !aiOpen ? (
+          <View style={{ marginTop: 8, flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: 10 }}>
+            <View style={{ borderRadius: 999, backgroundColor: v2.stone, paddingHorizontal: 10, paddingVertical: 2 }}>
+              <T weight="semibold" size={12.5} color={v2.body}>
+                AI-styled
+              </T>
+            </View>
+            <Pressable accessibilityRole="button" onPress={() => setLook(null)}>
+              <T weight="semibold" size={13.5} color={v2.body} style={{ textDecorationLine: "underline" }}>
+                Switch back to original
+              </T>
+            </Pressable>
+          </View>
+        ) : null}
+        {picked && !look && !aiOpen ? (
+          <Pressable accessibilityRole="button" onPress={() => setAiOpen(true)} style={{ marginTop: 8 }}>
+            <T weight="semibold" size={13.5} color={v2.teal}>
+              Make it a portrait with AI
+            </T>
+          </Pressable>
+        ) : null}
         {source ? (
           <Pressable
             accessibilityRole="button"
             onPress={() => {
               setPicked(null);
               setRemoved(true);
+              setLook(null);
+              setAiOpen(false);
             }}
             style={{ marginTop: 8 }}
           >
@@ -99,6 +133,17 @@ export function PhotoPicker({ name, hasPhoto }: { name?: string; hasPhoto?: bool
           </Pressable>
         ) : null}
       </View>
+    </View>
+    {picked && aiOpen ? (
+      <AiPortrait
+        uri={picked}
+        name={name}
+        onUse={(l) => {
+          setLook(l);
+          setAiOpen(false);
+        }}
+      />
+    ) : null}
     </View>
   );
 }
