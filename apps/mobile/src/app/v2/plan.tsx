@@ -17,6 +17,7 @@ import {
   MAX_PET_CHIPS,
   accountPets,
 } from "@/components/v2/data";
+import { LogCard } from "@/components/v2/log-form";
 import { PetPicker } from "@/components/v2/pet-picker";
 import {
   Avatar,
@@ -38,8 +39,6 @@ import {
 import { statusBar } from "@/lib/status-bar";
 
 const MINT = "#6FD3A0";
-const STREAK = 12;
-const GOAL = 30;
 
 const LILAC = "#CAB3FF";
 
@@ -49,9 +48,6 @@ export default function V2Plan() {
   // A pet without a membership sees the same journey as a preview: what joining would add, locked.
   const preview = !pet.member;
   const [done, setDone] = useState(() => JOURNEY.plan.map((p) => p.done));
-  /** "Log tonight's brush" adds a day to the streak on this screen only. */
-  const [brushed, setBrushed] = useState(false);
-  const day = STREAK + (brushed ? 1 : 0);
   const doneCount = done.filter(Boolean).length;
 
   return (
@@ -166,66 +162,12 @@ export default function V2Plan() {
               ))}
             </Card>
 
-            {/* Brushing streak */}
-            <SectionTitle light style={{ marginTop: 28 }}>
-              Brushing streak
-            </SectionTitle>
-            <Card dark>
-              <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
-                <T weight="bold" size={34} color="#FFFFFF" style={{ lineHeight: 40 }}>
-                  {`Day ${day}`}
-                </T>
-                <T size={14.5} color={v2.white70}>
-                  {`of ${GOAL}`}
-                </T>
-              </View>
-              <View style={{ marginTop: 14, flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
-                {Array.from({ length: GOAL }, (_, i) => (
-                  <View
-                    key={i}
-                    style={{
-                      width: 14,
-                      height: 14,
-                      borderRadius: 7,
-                      backgroundColor: i < day ? MINT : "rgba(255,255,255,0.12)",
-                    }}
-                  />
-                ))}
-              </View>
-              <T size={14.5} color={v2.white80} style={{ marginTop: 14 }}>
-                {brushed
-                  ? `Nice work. ${GOAL - day} days to the 30-day badge.`
-                  : `Keep it going tonight. ${GOAL - day} days to the 30-day badge.`}
-              </T>
-              {brushed ? (
-                <View
-                  accessibilityLiveRegion="polite"
-                  style={{ marginTop: 16, minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 999, backgroundColor: "rgba(255,255,255,0.1)", paddingLeft: 20, paddingRight: 6 }}
-                >
-                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                    <Check size={16} color={MINT} strokeWidth={3} />
-                    <T weight="semibold" size={15.5} color="#FFFFFF">
-                      Logged for tonight
-                    </T>
-                  </View>
-                  <Pressable accessibilityRole="button" onPress={() => setBrushed(false)} hitSlop={8} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14 }}>
-                    <T weight="semibold" size={14.5} color={v2.white80}>
-                      Undo
-                    </T>
-                  </Pressable>
-                </View>
-              ) : (
-                <Button variant="light" compact style={{ marginTop: 16 }} onPress={() => setBrushed(true)}>
-                  {"Log tonight's brush"}
-                </Button>
-              )}
-            </Card>
-
-            {/* Health log */}
+            {/* Log for the pet, same card as Home: one-tap brushing plus the other logs */}
+            <LogCard pet={pet} style={{ marginTop: 28 }} />
 
             <MockNote light>
-              Mockup: the checklist and brush log work on this screen only. The streak and dates are
-              sample data.
+              Mockup: the checklist and logs work on this screen only. The streak and dates are sample
+              data.
             </MockNote>
           </>
         )}

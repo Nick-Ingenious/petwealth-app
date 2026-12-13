@@ -58,7 +58,7 @@ export function LogCard({ pet, className = "" }: { pet: Pet; className?: string 
   const entries = logsFor(pet.id);
   const latest = entries[0] ? logText(entries[0]) : null;
   return (
-    <section className={"rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)] " + className}>
+    <section className={"rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] " + className}>
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[19px] font-bold">Log for {pet.name}</h2>
         {entries.length ? (

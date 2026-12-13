@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Check, Lock } from "lucide-react";
-import { BrushStreak } from "@/components/v2/brush-streak";
+import { LogCard } from "@/components/v2/log-card";
 import {
   JOURNEY,
   MAX_PET_CHIPS,
@@ -251,7 +251,7 @@ export default async function V2Plan({
               ))}
             </ul>
           </Card>
-          <BrushStreak />
+          <LogCard pet={pet} />
         </div>
       )}
       {preview ? (
