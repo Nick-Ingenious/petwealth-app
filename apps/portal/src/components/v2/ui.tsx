@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User } from "lucide-react";
-import { STATUS, barSegments, type Pet, type Result } from "./data";
+import { STATUS, bandWidths, barSegments, ctPosition, loadBand, type Pet, type Result } from "./data";
 
 /**
  * v2 customer app redesign: shared pieces for the web mockups. Design review only, behind the
@@ -173,6 +173,47 @@ export function FindingsBar({ result, className = "" }: { result: Result; classN
       {barSegments(result).map((s, i) => (
         <span key={i} className="h-2 rounded-full" style={{ background: s.color, flexGrow: s.flex, flexBasis: 0 }} />
       ))}
+    </div>
+  );
+}
+
+/** How much was found, on the lab's Ct scale: a banded bar from High to None with a marker. */
+export function AmountFound({ ct }: { ct: number }) {
+  const band = loadBand(ct);
+  const widths = bandWidths();
+  const dark = band.id === "high";
+  return (
+    <div className="mt-4 rounded-[20px] p-4 ring-1 ring-[#19242B]/[0.08]">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">Amount found</p>
+        <p className="text-[13px] text-[#4A5565]">
+          Lab Ct value: <span className="font-bold text-[#19242B]">{ct.toFixed(1)}</span>
+        </p>
+      </div>
+      <div className="relative mt-12">
+        <div className="flex gap-1">
+          {widths.map(({ band: b, width }) => (
+            <span key={b.id} className="h-2.5 rounded-full" style={{ flexGrow: width, flexBasis: 0, background: `linear-gradient(90deg, ${b.from}, ${b.to})` }} />
+          ))}
+        </div>
+        <div className="absolute top-1/2" style={{ left: `${ctPosition(ct) * 100}%` }}>
+          <span className="absolute left-0 top-0 block size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow-[0_2px_6px_rgba(25,36,43,0.25)]" style={{ background: band.color }} />
+          <span
+            className={`absolute bottom-5 left-0 -translate-x-1/2 whitespace-nowrap rounded-xl px-3 py-1.5 text-[13px] font-semibold ${dark ? "text-white" : "text-[#19242B]"}`}
+            style={{ background: band.color }}
+          >
+            {band.label} load
+            <span className="absolute -bottom-1 left-1/2 size-2.5 -translate-x-1/2 rotate-45" style={{ background: band.color }} />
+          </span>
+        </div>
+      </div>
+      <div className="mt-3 flex gap-1 text-center text-[12.5px] text-[#4A5565]">
+        {widths.map(({ band: b, width }) => (
+          <span key={b.id} style={{ flexGrow: width, flexBasis: 0 }} className={b.id === band.id ? "font-semibold text-[#19242B]" : ""}>
+            {b.label}
+          </span>
+        ))}
+      </div>
     </div>
   );
 }

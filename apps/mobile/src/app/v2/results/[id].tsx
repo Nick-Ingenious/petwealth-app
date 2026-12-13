@@ -3,11 +3,11 @@ import { KeyboardAvoidingView, Linking, Modal, Platform, Pressable, TextInput, V
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope } from "lucide-react-native";
+import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react-native";
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
-import { Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
+import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
+import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 import { fonts } from "@/lib/theme";
 
@@ -90,8 +90,20 @@ export default function V2Result() {
                       <T size={14.5} color={v2.body} style={{ marginTop: 8, lineHeight: 22 }}>
                         {WHAT_IT_MEANS[f.labCode]?.replace("Kaia", pet.name) ?? info?.whatIsIt ?? ""}
                       </T>
+                      {f.ct !== undefined ? <AmountFound ct={f.ct} /> : null}
+                      {info?.zoonotic ? (
+                        <View style={{ marginTop: 12, flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 18, backgroundColor: "#FDF6E3", padding: 14 }}>
+                          <T size={14} color="#8A4B0F" style={{ flex: 1, lineHeight: 21 }}>
+                            <T weight="bold" size={14} color="#8A4B0F">{`${f.name} can spread to people. `}</T>
+                            {`Wash your hands after handling ${pet.name} or cleaning up after ${objectPronoun(pet.pron)}.`}
+                          </T>
+                          <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "#F6E3A8", alignItems: "center", justifyContent: "center" }}>
+                            <TriangleAlert size={16} color="#B7791F" />
+                          </View>
+                        </View>
+                      ) : null}
                       {info?.symptoms?.length ? (
-                        <T size={13.5} color={v2.body} style={{ marginTop: 8 }}>
+                        <T size={13.5} color={v2.body} style={{ marginTop: 12 }}>
                           <T weight="semibold" size={13.5}>
                             {"Signs to watch: "}
                           </T>
@@ -212,7 +224,7 @@ export default function V2Result() {
             </>
           ) : null}
 
-          <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren't wired. Talk with a vet now opens the live Pawp link. Findings are sample data.</MockNote>
+          <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren't wired. Talk with a vet now opens the live Pawp link. Findings and Ct values are sample data, and the load bands (High under 25, Moderate 25 to 30, Low 30 to 34) are a proposal to check with the lab.</MockNote>
         </View>
       </Page>
 

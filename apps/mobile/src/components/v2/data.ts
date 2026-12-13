@@ -47,6 +47,8 @@ export interface Finding {
   labCode: string;
   name: string;
   detected: boolean;
+  /** Lab Ct value for a detection (lower means more was found). */
+  ct?: number;
 }
 
 export interface Result {
@@ -73,8 +75,8 @@ export const RESULTS: Result[] = [
     status: "ready",
     tested: 4,
     findings: [
-      { labCode: "Porphyromonas gingivalis_VDP", name: "Porphyromonas gingivalis", detected: true },
-      { labCode: "Tannerella forsythia_VDP", name: "Tannerella forsythia", detected: true },
+      { labCode: "Porphyromonas gingivalis_VDP", name: "Porphyromonas gingivalis", detected: true, ct: 27.2 },
+      { labCode: "Tannerella forsythia_VDP", name: "Tannerella forsythia", detected: true, ct: 31.5 },
       { labCode: "Prevotella intermedia_VDP", name: "Prevotella intermedia", detected: false },
       { labCode: "Treponema denticola_VDP", name: "Treponema denticola", detected: false },
     ],
@@ -91,7 +93,7 @@ export const RESULTS: Result[] = [
     status: "ready",
     tested: 27,
     // Fecal panels itemise only what was detected.
-    findings: [{ labCode: "Giardia spp._FGI", name: "Giardia", detected: true }],
+    findings: [{ labCode: "Giardia spp._FGI", name: "Giardia", detected: true, ct: 23.6 }],
   },
 ];
 
@@ -131,8 +133,49 @@ export const WHAT_IT_MEANS: Record<string, string> = {
   "Tannerella forsythia_VDP":
     "Often found alongside P. gingivalis. Together they are worth a closer look at the gumline at Kaia's next dental check.",
   "Giardia spp._FGI":
-    "A microscopic parasite that's common in cats, especially in multi-cat homes. It can come and go, so a cat can carry it without obvious signs. It can pass to people, so wash your hands after cleaning the litter box.",
+    "A microscopic parasite that's common in cats, especially in multi-cat homes. It can come and go, so a cat can carry it without obvious signs.",
 };
+
+// ── Amount found (Ct) ───────────────────────────────────────────────────
+
+/**
+ * Lab Ct scale: lower means more genetic material was found. 15 is a high load, 34 is our
+ * detection cutoff, 40 is nothing found (packages/integrations lab-summary). The band edges below
+ * are a PROPOSAL for review with the lab: High under 25, Moderate 25 to 30, Low 30 to 34.
+ */
+export const CT_MIN = 15;
+export const CT_MAX = 40;
+
+export const LOAD_BANDS = [
+  { id: "high", label: "High", upTo: 25, color: "#DF5F4E", from: "#E8894A", to: "#DF5F4E" },
+  { id: "moderate", label: "Moderate", upTo: 30, color: "#E9A24B", from: "#F2D06B", to: "#E9A24B" },
+  { id: "low", label: "Low", upTo: 34, color: "#A3C964", from: "#8CC46A", to: "#BFD970" },
+  { id: "none", label: "None", upTo: CT_MAX, color: "#4F9F66", from: "#3E8E5E", to: "#5BAE6E" },
+] as const;
+
+export type LoadBand = (typeof LOAD_BANDS)[number];
+
+export function loadBand(ct: number): LoadBand {
+  return LOAD_BANDS.find((b) => ct < b.upTo) ?? LOAD_BANDS[LOAD_BANDS.length - 1]!;
+}
+
+/** Where a Ct sits along the bar, 0 (left, none) to 1 (right, high load). */
+export function ctPosition(ct: number) {
+  return Math.min(1, Math.max(0, (CT_MAX - ct) / (CT_MAX - CT_MIN)));
+}
+
+/** Each band's share of the bar, left to right: None, Low, Moderate, High. */
+export function bandWidths() {
+  let prev = CT_MIN;
+  return LOAD_BANDS.map((b) => {
+    const w = (b.upTo - prev) / (CT_MAX - CT_MIN);
+    prev = b.upTo;
+    return { band: b, width: w };
+  }).reverse();
+}
+
+/** "her" stays "her"; "his" becomes "him", for "cleaning up after him". */
+export const objectPronoun = (pron: "her" | "his") => (pron === "her" ? "her" : "him");
 
 /** Pawp tele-vet partner link, the same one the live app uses. */
 export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
