@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
-import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
+import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById, notDetected } from "@/components/v2/data";
 import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, MockNote, NextPill, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
@@ -16,7 +16,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
   const pet = petById(r.petId);
   const n = detectedCount(r);
   const detected = r.findings.filter((f) => f.detected);
-  const clear = r.findings.filter((f) => !f.detected);
+  const clear = r.status === "ready" ? notDetected(r) : [];
   const essentials = planById("essentials");
   const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name) }));
 
@@ -104,14 +104,22 @@ export default async function V2Result({ params, searchParams }: { params: Promi
         {clear.length ? (
           <>
             <SectionTitle className="mt-8">Not detected</SectionTitle>
+            <p className="-mt-2 mb-3 text-[14.5px] leading-[22px] text-[#4A5565]">
+              {detected.length
+                ? `We also tested ${pet.name}'s sample for these. None were found.`
+                : `We tested ${pet.name}'s sample for each of these. None were found.`}
+            </p>
             <div className="divide-y divide-[#19242B]/[0.07] rounded-[24px] bg-white px-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
               {clear.map((f) => (
-                <div key={f.labCode} className="flex items-center gap-3 py-4">
-                  <span className="flex size-6 items-center justify-center rounded-full bg-[#2FA866]/15 text-[#1E7A48]">
+                <div key={f.labCode} className="flex items-center gap-3 py-3.5">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#2FA866]/15 text-[#1E7A48]">
                     <Check className="size-3.5" strokeWidth={3} />
                   </span>
-                  <span className="flex-1 text-[15px] italic">{f.name}</span>
-                  <span className="text-[13px] text-[#4A5565]">Not detected</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] italic leading-[21px]">{f.name}</span>
+                    {f.plain ? <span className="block text-[13px] leading-[18px] text-[#4A5565]">{f.plain}</span> : null}
+                  </span>
+                  <span className="shrink-0 text-[13px] text-[#4A5565]">Not detected</span>
                 </div>
               ))}
             </div>

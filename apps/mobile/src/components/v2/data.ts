@@ -9,6 +9,8 @@
  * The web portal has an identical copy at apps/portal/src/components/v2/data.ts: keep them in sync.
  */
 
+import { PATHOGENS, labPanelCodeFor } from "@petwealth/domain";
+
 export type Panel = "fecal" | "oral" | "respiratory";
 export type Species = "dog" | "cat";
 
@@ -100,6 +102,28 @@ export const RESULTS: Result[] = [
     findings: [{ labCode: "Giardia spp._FGI", name: "Giardia", detected: true, ct: 23.6 }],
   },
 ];
+
+/** One target the lab checked for, with a plain-language label when the lab copy has one. */
+export interface Target {
+  labCode: string;
+  name: string;
+  /** e.g. "Raccoon roundworm". Null when the lab copy has only a nickname or nothing extra. */
+  plain: string | null;
+}
+
+/**
+ * Everything this result's panel tested for that wasn't found, from the lab's own target list in
+ * @petwealth/domain. A clear result lists the whole panel, so people can see what was checked.
+ */
+export function notDetected(r: Result): Target[] {
+  const species = petById(r.petId).species;
+  const code = labPanelCodeFor(species, r.panel);
+  const found = new Set(r.findings.filter((f) => f.detected).map((f) => f.labCode.toLowerCase()));
+  return PATHOGENS.filter((p) => p.panelCode === code && !found.has(p.labCode.toLowerCase())).map((p) => {
+    const plain = p.tagName && !/["\u201C]/.test(p.tagName) ? p.tagName : p.commonName && p.commonName !== p.name ? p.commonName : null;
+    return { labCode: p.labCode, name: p.name, plain: plain === p.name ? null : plain };
+  });
+}
 
 export const resultById = (id: string) => RESULTS.find((r) => r.id === id);
 

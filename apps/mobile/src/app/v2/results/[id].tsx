@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react-native";
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
+import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, notDetected, resultById } from "@/components/v2/data";
 import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, NextPill, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 import { fonts } from "@/lib/theme";
@@ -17,7 +17,7 @@ export default function V2Result() {
   const pet = petById(r.petId);
   const n = detectedCount(r);
   const detected = r.findings.filter((f) => f.detected);
-  const clear = r.findings.filter((f) => !f.detected);
+  const clear = r.status === "ready" ? notDetected(r) : [];
   const essentials = planById("essentials");
   const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name).replace("her routine", `${pet.pron} routine`) }));
   const insets = useSafeAreaInsets();
@@ -131,6 +131,9 @@ export default function V2Result() {
           {clear.length ? (
             <>
               <SectionTitle style={{ marginTop: 32 }}>Not detected</SectionTitle>
+              <T size={14.5} color={v2.body} style={{ marginTop: -4, marginBottom: 12, lineHeight: 22 }}>
+                {detected.length ? `We also tested ${pet.name}'s sample for these. None were found.` : `We tested ${pet.name}'s sample for each of these. None were found.`}
+              </T>
               <List>
                 {clear.map((f, i) => (
                   <Row
@@ -147,9 +150,14 @@ export default function V2Result() {
                       </T>
                     }
                   >
-                    <T size={15} style={{ fontStyle: "italic" }}>
+                    <T size={15} style={{ fontStyle: "italic", lineHeight: 21 }}>
                       {f.name}
                     </T>
+                    {f.plain ? (
+                      <T size={13} color={v2.body} style={{ lineHeight: 18 }}>
+                        {f.plain}
+                      </T>
+                    ) : null}
                   </Row>
                 ))}
               </List>
