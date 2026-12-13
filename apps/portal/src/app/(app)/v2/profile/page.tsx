@@ -88,10 +88,10 @@ export default async function V2Profile({ searchParams }: { searchParams: Promis
                 <span className="text-[15.5px] font-semibold">Orders and kits</span>
               </span>
             </Row>
-            <Row to="/refer" right={<span className="rounded-full bg-[#CAB3FF] px-2.5 py-1 text-[12px] font-bold">20%</span>}>
+            <Row to="/refer" right={<span className="rounded-full bg-[#CAB3FF] px-2.5 py-1 text-[12px] font-bold">$30</span>}>
               <span className="flex items-center gap-3">
                 <Gift className={icon} />
-                <span className="text-[15.5px] font-semibold">Give 20%, get 20%</span>
+                <span className="text-[15.5px] font-semibold">Give $30, get $30</span>
               </span>
             </Row>
           </List>

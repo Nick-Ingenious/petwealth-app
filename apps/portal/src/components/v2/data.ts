@@ -4,7 +4,7 @@
  *
  * Decided by the owner (Dec 2026): membership is annual. Complete $349 per pet per year (Complete
  * Health Kit, then one follow-up single test at month 6); Essentials $199 per pet per year (two
- * single tests). Referral: 20% off for both sides. One-off prices from copy-and-claims.md (Nov 2026).
+ * single tests). Referral: $30 off for both sides. One-off prices from copy-and-claims.md (Nov 2026).
  *
  * The mobile app has an identical copy at apps/mobile/src/components/v2/data.ts: keep them in sync.
  */
@@ -488,8 +488,8 @@ export const testPrice = (p: Product, pet: Pet): { price: number; was?: number }
 // ── Referral ────────────────────────────────────────────────────────────
 
 export const REFERRAL = {
-  link: "petwealth.com/r/EDDIE20",
-  code: "EDDIE20",
+  link: "petwealth.com/r/EDDIE30",
+  code: "EDDIE30",
   friends: [
     { name: "Jess", status: "Reward earned" },
     { name: "Sam", status: "Joined" },
@@ -511,5 +511,5 @@ export const NUDGES = [
   { when: "now", title: "Kaia's results are in", body: "2 oral findings to review, and a plan for what to do next." },
   { when: "1h ago", title: "Day 12 of Kaia's brushing streak", body: "Keep it going tonight. 18 days to the 30-day badge." },
   { when: "9:00 AM", title: "30-second check-in for Miso", body: "How's his appetite and energy this month? Takes 30 seconds." },
-  { when: "Yesterday", title: "Jess joined with your link", body: "20% off your next order is ready. Share again to save on more." },
+  { when: "Yesterday", title: "Jess joined with your link", body: "$30 off your next order is ready. Share again to save on more." },
 ];

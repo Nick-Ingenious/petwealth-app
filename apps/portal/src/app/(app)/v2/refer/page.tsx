@@ -22,7 +22,7 @@ export default async function V2Refer() {
         <Back to="/profile" />
         <Avatar pet={pet} size={48} />
       </div>
-      <Display className="mt-6 text-[40px] lg:text-[58px]">Give 20%,<br />get 20%</Display>
+      <Display className="mt-6 text-[40px] lg:text-[58px]">Give $30,<br />get $30</Display>
       <p className="mt-2 text-[15.5px] leading-6 text-[#4A5565]">Share Petwealth with a friend who loves their pet as much as you love {pet.name}.</p>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
@@ -33,15 +33,15 @@ export default async function V2Refer() {
           </div>
           <div className="mt-4 grid grid-cols-2 gap-2.5">
             <div className="rounded-[20px] bg-white p-4 text-[#19242B]">
-              <p className="font-display text-[34px] leading-none">20%</p>
+              <p className="font-display text-[34px] leading-none">$30</p>
               <p className="mt-1.5 text-[13.5px] leading-[19px] text-[#4A5565]">off their first order</p>
             </div>
             <div className="rounded-[20px] bg-[#CAB3FF] p-4 text-[#19242B]">
-              <p className="font-display text-[34px] leading-none">20%</p>
+              <p className="font-display text-[34px] leading-none">$30</p>
               <p className="mt-1.5 text-[13.5px] leading-[19px] text-[#19242B]/75">off your next order, for each friend who buys</p>
             </div>
           </div>
-          <p className="mt-4 text-[15px] text-white/85">Your 20% is ready to use on your next order.</p>
+          <p className="mt-4 text-[15px] text-white/85">Your $30 is ready to use on your next order.</p>
         </div>
 
         <div>
@@ -79,10 +79,10 @@ export default async function V2Refer() {
         ))}
       </ul>
       <p className="mt-4 text-[13.5px] leading-5 text-[#4A5565]">
-        Friends get 20% off their first order with your link. When they buy a kit or a membership, you get 20% off your next order. One reward per friend.
+        Friends get $30 off their first order with your link. When they buy a kit or a membership, you get $30 off your next order. One reward per friend.
       </p>
 
-      <MockNote>Mockup: sharing isn&apos;t wired and the friends are sample data. Terms: 20% for both sides, as decided.</MockNote>
+      <MockNote>Mockup: sharing isn&apos;t wired and the friends are sample data. Terms: $30 for both sides.</MockNote>
     </Shell>
   );
 }

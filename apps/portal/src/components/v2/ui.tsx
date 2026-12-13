@@ -129,7 +129,7 @@ function Rail({ tab, dark, pet }: { tab?: Tab; dark?: boolean; pet?: string }) {
           Membership
         </Link>
         <Link href={href("/refer")} className={`block rounded-full px-4 py-2 ${quiet}`}>
-          Give 20%, get 20%
+          Give $30, get $30
         </Link>
       </div>
     </aside>

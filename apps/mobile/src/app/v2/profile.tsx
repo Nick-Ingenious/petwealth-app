@@ -98,7 +98,7 @@ export default function V2Profile() {
             <Label title="Orders" sub="Complete Health Kit · Delivered" />
           </Row>
           <Row to="/refer" icon={<Icon Of={Gift} />}>
-            <Label title="Give 20%, get 20%" sub="1 reward ready to use" />
+            <Label title="Give $30, get $30" sub="1 reward ready to use" />
           </Row>
           <Row to="/register" icon={<Icon Of={ScanLine} />}>
             <Label title="Register a kit" sub="Scan the tube to link it to your pet" />

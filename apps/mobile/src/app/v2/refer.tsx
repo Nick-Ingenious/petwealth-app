@@ -14,7 +14,7 @@ function Reward({ who, what }: { who: string; what: string }) {
         {who}
       </Eyebrow>
       <T weight="bold" size={26} color={v2.lilac} style={{ marginTop: 6, lineHeight: 32 }}>
-        20% off
+        $30 off
       </T>
       <T size={13.5} color={v2.white80} style={{ marginTop: 2 }}>
         {what}
@@ -25,7 +25,7 @@ function Reward({ who, what }: { who: string; what: string }) {
 
 export default function V2Refer() {
   const [copied, setCopied] = useState(false);
-  const text = `I use Petwealth for at-home health tests for my pets. Here's 20% off your first order: https://${REFERRAL.link}`;
+  const text = `I use Petwealth for at-home health tests for my pets. Here's $30 off your first order: https://${REFERRAL.link}`;
 
   return (
     <MockGate>
@@ -35,7 +35,7 @@ export default function V2Refer() {
           <Avatar pet={petById("kaia")} size={44} />
         </View>
         <Display size={44} style={{ marginTop: 20 }}>
-          {"Give 20%,\nget 20%"}
+          {"Give $30,\nget $30"}
         </Display>
 
         <DarkCard style={{ marginTop: 20 }}>
@@ -44,7 +44,7 @@ export default function V2Refer() {
             <Reward who="You" what="on your next order" />
           </View>
           <T size={14.5} color={v2.white80} style={{ marginTop: 14, lineHeight: 22 }}>
-            Share your link. When their order ships, your 20% is ready to use.
+            Share your link. When their order ships, your $30 is ready to use.
           </T>
         </DarkCard>
 
@@ -92,7 +92,7 @@ export default function V2Refer() {
         </View>
 
         <T size={13} color={v2.body} style={{ marginTop: 16, lineHeight: 20 }}>
-          {`Your friend gets 20% off their first order with code ${REFERRAL.code}. Once their order ships, 20% off your next order is yours.`}
+          {`Your friend gets $30 off their first order with code ${REFERRAL.code}. Once their order ships, $30 off your next order is yours.`}
         </T>
 
         <MockNote>Mockup: Copy doesn't touch your clipboard, and the share sheet shows sample text. Friends are sample data.</MockNote>

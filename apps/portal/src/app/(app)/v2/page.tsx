@@ -128,10 +128,10 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
 
         {/* Refer */}
         <Link href={href("/refer")} className="mt-4 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
-          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] font-display text-[18px] text-[#19242B]">20%</span>
+          <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] font-display text-[18px] text-[#19242B]">$30</span>
           <span className="flex-1">
-            <span className="block text-[16px] font-bold">Give 20%, get 20%</span>
-            <span className="block text-[14px] text-[#4A5565]">Friends get 20% off their first order. You get 20% off your next.</span>
+            <span className="block text-[16px] font-bold">Give $30, get $30</span>
+            <span className="block text-[14px] text-[#4A5565]">Friends get $30 off their first order. You get $30 off your next.</span>
           </span>
           <ArrowRight className="size-5 text-[#4A5565]" />
         </Link>
