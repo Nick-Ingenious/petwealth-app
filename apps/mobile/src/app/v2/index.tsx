@@ -56,7 +56,18 @@ export default function V2Home() {
       <Page tab="home" bleed>
         {/* Hero: the pet is the hero. */}
         <View style={{ height: heroH, backgroundColor: v2.ink, overflow: "hidden" }}>
-          <PetPhoto pet={pet} focusX="5%" />
+          {pet.photo ? (
+            <PetPhoto pet={pet} focusX="5%" />
+          ) : (
+            // No photo yet: a deep teal to ink wash, so the white name reads clearly.
+            <LinearGradient
+              colors={["#2C6A78", v2.teal, v2.ink]}
+              locations={[0, 0.45, 1]}
+              start={{ x: 1, y: 0 }}
+              end={{ x: 0.2, y: 1 }}
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          )}
           <LinearGradient
             colors={["rgba(25,36,43,0.45)", "rgba(25,36,43,0)", "rgba(25,36,43,0.8)"]}
             locations={[0, 0.45, 1]}

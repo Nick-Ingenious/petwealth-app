@@ -25,7 +25,12 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
     <Shell tab="home" bleed pet={pet.id}>
       {/* Hero: the pet is the hero. */}
       <section className="relative h-[42dvh] min-h-[340px] overflow-hidden bg-[#19242B] text-white lg:h-[440px] lg:min-h-0 lg:rounded-[32px]">
-        <PetPhoto pet={pet} priority focus="5% 40%" sizes="(min-width: 1024px) 860px, 480px" />
+        {pet.photo ? (
+          <PetPhoto pet={pet} priority focus="5% 40%" sizes="(min-width: 1024px) 860px, 480px" />
+        ) : (
+          /* No photo yet: a deep teal to ink wash, so the white name reads clearly. */
+          <span className="absolute inset-0 bg-[radial-gradient(120%_90%_at_85%_10%,#2C6A78_0%,#0E4655_45%,#19242B_100%)]" />
+        )}
         <div className="absolute inset-0 bg-gradient-to-b from-[#19242B]/45 via-transparent to-[#19242B]/80" />
         <div className="relative flex h-full flex-col px-5 pb-16 pt-6 lg:px-8 lg:pb-10">
           <div className="flex items-center justify-between">
