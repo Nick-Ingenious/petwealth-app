@@ -7,6 +7,7 @@ import { ArrowRight, Check, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById } from "@/components/v2/data";
 import {
+  PawpCard,
   ArrowDot,
   Avatar,
   Card,
@@ -178,8 +179,11 @@ export default function V2Home() {
             ))}
           </ScrollView>
 
+          {/* 24/7 vet */}
+          <PawpCard style={{ marginTop: 32 }} />
+
           {/* Refer */}
-          <Card onPress={() => go("/refer")} label="Give 20%, get 20%" style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <Card onPress={() => go("/refer")} label="Give 20%, get 20%" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
               <T size={17} style={{ fontFamily: fonts.display, lineHeight: 21 }}>
                 20%

@@ -7,7 +7,7 @@ import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, Trian
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
 import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
-import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
+import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 import { fonts } from "@/lib/theme";
 
@@ -223,6 +223,8 @@ export default function V2Result() {
               )}
             </>
           ) : null}
+
+          <PawpCard style={{ marginTop: 32 }} />
 
           <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren't wired. Talk with a vet now opens the live Pawp link. Findings, Ct values and load bands are sample data; the real screens use the bands already set in the app.</MockNote>
         </View>

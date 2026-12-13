@@ -1,9 +1,9 @@
 import { View } from "react-native";
-import { router } from "expo-router";
-import { Bell, CircleHelp, Gift, LogOut, Package, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react-native";
+import { useLocalSearchParams } from "expo-router";
+import { Bell, CheckCircle2, CircleHelp, Gift, LogOut, Package, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { PETS, planById } from "@/components/v2/data";
-import { Avatar, Display, Eyebrow, List, MockGate, MockNote, Page, Row, SectionTitle, href, money, v2 } from "@/components/v2/ui";
+import { Avatar, Display, Eyebrow, List, MockGate, MockNote, Page, Row, SectionTitle, go, money, v2 } from "@/components/v2/ui";
 
 function Icon({ Of }: { Of: LucideIcon }) {
   return (
@@ -29,6 +29,8 @@ function Label({ title, sub }: { title: string; sub?: string }) {
 }
 
 export default function V2Profile() {
+  const { saved: savedId } = useLocalSearchParams<{ saved?: string }>();
+  const saved = PETS.find((p) => p.id === savedId);
   const plan = planById("complete");
   return (
     <MockGate>
@@ -41,31 +43,50 @@ export default function V2Profile() {
           Member since Dec 2026
         </T>
 
-        <SectionTitle style={{ marginTop: 28 }}>Pets</SectionTitle>
+        {saved ? (
+          <View style={{ marginTop: 20, flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 20, backgroundColor: "rgba(47,168,102,0.12)", padding: 16 }}>
+            <CheckCircle2 size={20} color="#155C36" />
+            <T weight="semibold" size={15} color="#155C36">{`${saved.name}'s details are saved.`}</T>
+          </View>
+        ) : null}
+
+        <SectionTitle style={{ marginTop: 28 }}>Your pets</SectionTitle>
         <List>
           {PETS.map((p, i) => (
             <Row
               key={p.id}
               first={i === 0}
-              onPress={() => router.replace(href(`?pet=${p.id}`))}
-              icon={<Avatar pet={p} size={44} />}
+              onPress={() => go(`/pets/${p.id}`)}
+              icon={<Avatar pet={p} size={48} />}
               right={
-                p.member ? (
-                  <View style={{ borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 10, paddingVertical: 4 }}>
-                    <T weight="bold" size={12} style={{ lineHeight: 16 }}>
+                <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(25,36,43,0.05)", alignItems: "center", justifyContent: "center" }}>
+                  <Pencil size={16} color={v2.teal} />
+                </View>
+              }
+            >
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <T weight="semibold" size={15.5} numberOfLines={1} style={{ flexShrink: 1 }}>
+                  {p.name}
+                </T>
+                {p.member ? (
+                  <View style={{ borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 8, paddingVertical: 2 }}>
+                    <T weight="bold" size={11.5} style={{ lineHeight: 15 }}>
                       Member
                     </T>
                   </View>
-                ) : (
-                  <T weight="semibold" size={13.5} color={v2.teal}>
-                    Join
-                  </T>
-                )
-              }
-            >
-              <Label title={p.name} sub={`${p.breed} · ${p.age}`} />
+                ) : null}
+              </View>
+              <T size={13.5} color={v2.body} numberOfLines={1}>
+                {p.breed}
+              </T>
+              <T size={13.5} color={v2.body} numberOfLines={1}>
+                {`${p.age} · ${p.weight}`}
+              </T>
             </Row>
           ))}
+          <Row to="/pets/new" icon={<Icon Of={Plus} />}>
+            <Label title="Add a pet" />
+          </Row>
         </List>
 
         <SectionTitle style={{ marginTop: 28 }}>Account</SectionTitle>

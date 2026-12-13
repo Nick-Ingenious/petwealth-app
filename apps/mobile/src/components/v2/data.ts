@@ -31,11 +31,15 @@ export interface Pet {
   member: boolean;
   /** Sample photo (web: /public path; mobile maps it to a require()). */
   photo: "hero-dog" | null;
+  sex: "female" | "male";
+  /** ISO date, for the edit form. */
+  birthday: string;
+  spayedNeutered: boolean;
 }
 
 export const PETS: Pet[] = [
-  { id: "kaia", name: "Kaia", species: "dog", breed: "Japanese Chin", age: "5 yrs 3 mos", weight: "11 lbs", pron: "her", member: true, photo: "hero-dog" },
-  { id: "miso", name: "Miso", species: "cat", breed: "Domestic shorthair", age: "4 yrs 2 mos", weight: "10 lbs", pron: "his", member: false, photo: null },
+  { id: "kaia", name: "Kaia", species: "dog", breed: "Japanese Chin", age: "5 yrs 3 mos", weight: "11 lbs", pron: "her", member: true, photo: "hero-dog", sex: "female", birthday: "2021-09-04", spayedNeutered: true },
+  { id: "miso", name: "Miso", species: "cat", breed: "Domestic Shorthair", age: "4 yrs 2 mos", weight: "10 lbs", pron: "his", member: false, photo: null, sex: "male", birthday: "2022-10-11", spayedNeutered: true },
 ];
 
 export const petById = (id: string | null | undefined) => PETS.find((p) => p.id === id) ?? PETS[0]!;

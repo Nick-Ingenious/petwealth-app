@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Plus, ScanLine } from "lucide-react";
 import { PETS, PRODUCTS, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
-import { Avatar, Card, Eyebrow, FindingsBar, NextPill, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
+import { Avatar, Card, PawpCard, Eyebrow, FindingsBar, NextPill, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Home (v2 mockup)" };
@@ -135,8 +135,11 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
           ))}
         </div>
 
+        {/* 24/7 vet */}
+        <PawpCard className="mt-9" />
+
         {/* Refer */}
-        <Link href={href("/refer")} className="mt-6 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+        <Link href={href("/refer")} className="mt-4 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
           <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] font-display text-[18px] text-[#19242B]">20%</span>
           <span className="flex-1">
             <span className="block text-[16px] font-bold">Give 20%, get 20%</span>

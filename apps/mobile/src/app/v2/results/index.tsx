@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import { ArrowRight } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { PANEL_NAME, PETS, RESULTS, headline } from "@/components/v2/data";
-import { Avatar, Card, Chip, Display, Eyebrow, FindingsBar, MockGate, Page, StatusDot, countsLine, go, href, v2 } from "@/components/v2/ui";
+import { Avatar, Card, Chip, Display, Eyebrow, FindingsBar, MockGate, Page, PawpCard, StatusDot, countsLine, go, href, v2 } from "@/components/v2/ui";
 
 export default function V2Results() {
   const { pet: petId } = useLocalSearchParams<{ pet?: string }>();
@@ -48,6 +48,8 @@ export default function V2Results() {
             );
           })}
         </View>
+
+        <PawpCard style={{ marginTop: 32 }} />
 
         <Pressable
           accessibilityRole="button"

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
 import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
-import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, MockNote, SectionTitle, Shell, href, money } from "@/components/v2/ui";
+import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, MockNote, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Result (v2 mockup)" };
@@ -173,6 +173,8 @@ export default async function V2Result({ params, searchParams }: { params: Promi
             )}
           </>
         ) : null}
+
+        <PawpCard className="mt-8" />
 
         <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren&apos;t wired. Talk with a vet now opens the live Pawp link. Findings, Ct values and load bands are sample data; the real screens use the bands already set in the app.</MockNote>
       </div>

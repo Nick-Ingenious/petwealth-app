@@ -20,6 +20,8 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Register: kit found", "/v2/register?kit=FRES-001-937", "Kit recognized, pick the pet, register"],
       ["Kit registered", "/v2/register/done?kit=FRES-001-937&pet=kaia", "What happens next, and how to collect"],
       ["Add a pet", "/v2/pets/new", "Photo, name, species, breed, birthday, weight, sex, spayed or neutered"],
+      ["Edit a pet", "/v2/pets/kaia", "Change the photo and details, from Profile"],
+      ["Edit a pet with no photo", "/v2/pets/miso", "Add a photo, or keep the breed picture"],
       ["Add a pet from a kit", "/v2/pets/new?kit=FRES-001-937", "Species set by the kit, then back to registering"],
       ["Kit: pack the mailer", "/v2/kits/FRES-001-937?step=pack&pet=kaia", "After collecting: pack, then get the FedEx code"],
       ["Kit: ship with a QR code", "/v2/kits/FRES-001-937?step=ship&pet=kaia", "FedEx QR code, printed label option, free pickup"],

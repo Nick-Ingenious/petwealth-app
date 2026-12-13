@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CircleHelp, CreditCard, Gift, Package, ScanLine, ShoppingBag, User } from "lucide-react";
+import { Bell, CheckCircle2, CircleHelp, CreditCard, Gift, Package, Pencil, ScanLine, ShoppingBag, User } from "lucide-react";
 import { PETS, planById } from "@/components/v2/data";
 import { Avatar, Display, Eyebrow, List, Row, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
@@ -8,8 +8,10 @@ export const metadata = { title: "Profile (v2 mockup)" };
 
 const icon = "size-5 text-[#0E4655]";
 
-export default async function V2Profile() {
+export default async function V2Profile({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
   requireMockups();
+  const { saved: savedId } = await searchParams;
+  const saved = PETS.find((p) => p.id === savedId);
   const plan = planById("complete");
 
   return (
@@ -18,24 +20,33 @@ export default async function V2Profile() {
       <Display className="mt-1 text-[44px] lg:text-[56px]">Eddie</Display>
       <p className="mt-1 text-[15px] text-[#4A5565]">Member since Dec 2026</p>
 
-      <SectionTitle className="mt-8" right={<span className="text-[14.5px] font-semibold text-[#0E4655]">Add a pet</span>}>
+      {saved ? (
+        <div className="mt-5 flex items-center gap-3 rounded-[20px] bg-[#2FA866]/12 p-4 text-[15px] font-semibold text-[#155C36]">
+          <CheckCircle2 className="size-5 shrink-0" /> {saved.name}&apos;s details are saved.
+        </div>
+      ) : null}
+
+      <SectionTitle className="mt-8" right={<Link href={href("/pets/new")} className="text-[14.5px] font-semibold text-[#0E4655]">Add a pet</Link>}>
         Your pets
       </SectionTitle>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 lg:grid-cols-2">
         {PETS.map((p) => (
-          <Link key={p.id} href={href(`?pet=${p.id}`)} className="flex items-center gap-4 rounded-[24px] bg-white p-4 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+          <Link key={p.id} href={href(`/pets/${p.id}`)} className="flex items-center gap-4 rounded-[24px] bg-white p-4 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
             <Avatar pet={p} size={56} />
-            <span className="flex-1">
-              <span className="block text-[17px] font-bold">{p.name}</span>
-              <span className="block text-[13.5px] text-[#4A5565]">
-                {p.breed} · {p.age}
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2">
+                <span className="truncate text-[17px] font-bold">{p.name}</span>
+                {p.member ? <span className="shrink-0 whitespace-nowrap rounded-full bg-[#CAB3FF] px-2 py-0.5 text-[11.5px] font-bold text-[#19242B]">Member</span> : null}
+              </span>
+              <span className="block truncate text-[13.5px] text-[#4A5565]">{p.breed}</span>
+              <span className="block truncate text-[13.5px] text-[#4A5565]">
+                {p.age} · {p.weight}
               </span>
             </span>
-            {p.member ? (
-              <span className="rounded-full bg-[#0E4655]/10 px-2.5 py-1 text-[12px] font-bold text-[#0E4655]">Member</span>
-            ) : (
-              <span className="rounded-full bg-[#F3ECE3] px-2.5 py-1 text-[12px] font-bold text-[#4A5565]">One-off</span>
-            )}
+            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#19242B]/[0.05] text-[#0E4655]" aria-hidden>
+              <Pencil className="size-4" />
+            </span>
+            <span className="sr-only">Edit {p.name}</span>
           </Link>
         ))}
       </div>

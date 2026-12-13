@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { PANEL_NAME, PETS, RESULTS, detectedCount, headline } from "@/components/v2/data";
-import { Avatar, Display, Eyebrow, FindingsBar, Shell, StatusDot, href } from "@/components/v2/ui";
+import { Avatar, Display, Eyebrow, FindingsBar, Shell, StatusDot, href, PawpCard } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Results (v2 mockup)" };
@@ -60,6 +60,8 @@ export default async function V2Results({ searchParams }: { searchParams: Promis
           );
         })}
       </div>
+
+      <PawpCard className="mt-8" />
 
       <Link href={href("/shop")} className="mt-6 flex items-center gap-4 rounded-[28px] border border-dashed border-[#19242B]/20 p-5">
         <span className="flex-1">

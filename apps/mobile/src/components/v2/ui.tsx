@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
+import { Linking, Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Rect } from "react-native-svg";
@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User, type LucideIcon } from "lucide-react-native";
 import { Display as BaseDisplay, T } from "@/components/ui";
 import { fonts } from "@/lib/theme";
-import { DROP_OFF_WITHIN_DAYS, KIT_PATH, STATUS, bandWidths, type CollectStep, barSegments, ctPosition, loadBand, type Panel, type Pet, type Result, type Species } from "./data";
+import { DROP_OFF_WITHIN_DAYS, KIT_PATH, PAWP_URL, STATUS, bandWidths, type CollectStep, barSegments, ctPosition, loadBand, type Panel, type Pet, type Result, type Species } from "./data";
 
 export { MockGate } from "@/components/revenue/ui";
 
@@ -46,6 +46,7 @@ export const money = (n: number) => `$${n.toLocaleString("en-US")}`;
 
 export const HERO_DOG = require("../../../assets/home/hero-dog.jpg");
 export const WORDMARK_WHITE = require("../../../assets/home/wordmark-white.png");
+const PAWP_ART = require("../../../assets/report/pawp-phone.png");
 const COMPLETE_BOX = require("../../../assets/home/explore-box.png");
 
 const KITS: Record<Species, Record<Panel, number>> = {
@@ -613,6 +614,29 @@ export function MockQr({ cells, size = 220 }: { cells: boolean[][]; size?: numbe
       <Rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#FFFFFF" />
       {cells.flatMap((row, r) => row.map((on, c) => (on ? <Rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill={v2.ink} /> : null)))}
     </Svg>
+  );
+}
+
+/** Pawp tele-vet card, as in the live app: the Ask a Vet artwork on the lilac gradient. */
+export function PawpCard({ style }: { style?: StyleProp<ViewStyle> }) {
+  return (
+    <LinearGradient colors={["#EAC8F4", "#EAC8F4", "#DEDCFC"]} locations={[0, 0.6, 1]} start={{ x: 0, y: 0 }} end={{ x: 0.4, y: 1 }} style={[{ borderRadius: 28, paddingHorizontal: 20, paddingTop: 20, paddingBottom: 24, alignItems: "center" }, style]}>
+      <Image source={PAWP_ART} style={{ width: "100%", maxWidth: 320, aspectRatio: 599 / 399 }} contentFit="contain" accessibilityLabel="Pawp: ask a vet" />
+      <T weight="bold" size={24} color="#2B2570" style={{ marginTop: 12, textAlign: "center", lineHeight: 29 }}>
+        Join Pawp. Ask an online vet anything, 24/7.
+      </T>
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Ask a Vet Anything"
+        onPress={() => Linking.openURL(PAWP_URL)}
+        style={({ pressed }) => ({ marginTop: 20, minHeight: 52, borderRadius: 999, backgroundColor: pressed ? "#4A3CC4" : "#5546D6", paddingHorizontal: 28, flexDirection: "row", alignItems: "center", gap: 8 })}
+      >
+        <T weight="semibold" size={16} color="#FFFFFF">
+          Ask a Vet Anything
+        </T>
+        <ArrowRight size={18} color="#FFFFFF" />
+      </Pressable>
+    </LinearGradient>
   );
 }
 

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User } from "lucide-react";
-import { DROP_OFF_WITHIN_DAYS, KIT_PATH, STATUS, bandWidths, barSegments, ctPosition, loadBand, type Pet, type Result } from "./data";
+import { DROP_OFF_WITHIN_DAYS, KIT_PATH, PAWP_URL, STATUS, bandWidths, barSegments, ctPosition, loadBand, type Pet, type Result } from "./data";
 
 /**
  * v2 customer app redesign: shared pieces for the web mockups. Design review only, behind the
@@ -332,6 +332,29 @@ export function MockQr({ cells, className = "" }: { cells: boolean[][]; classNam
       <rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />
       {cells.flatMap((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill="#19242B" /> : null)))}
     </svg>
+  );
+}
+
+/** Pawp tele-vet card, as in the live app: the Ask a Vet artwork on the lilac gradient. */
+export function PawpCard({ className = "" }: { className?: string }) {
+  return (
+    <section
+      className={`rounded-[28px] px-5 pb-6 pt-5 text-center ${className}`}
+      style={{ background: "linear-gradient(160deg, #EAC8F4 0%, #EAC8F4 60%, #DEDCFC 100%)" }}
+    >
+      <Image src="/report/pawp-phone.png" alt="Pawp: ask a vet" width={599} height={399} className="mx-auto h-auto w-full max-w-[320px]" />
+      <h2 className="mx-auto mt-3 max-w-[22ch] text-balance text-[24px] font-bold leading-[1.2] tracking-[-0.01em] text-[#2B2570]">
+        Join Pawp. Ask an online vet anything, 24/7.
+      </h2>
+      <a
+        href={PAWP_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="mt-5 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#5546D6] px-7 text-[16px] font-semibold text-white shadow-[0_6px_18px_rgba(85,70,214,0.3)] hover:bg-[#4A3CC4]"
+      >
+        Ask a Vet Anything <ArrowRight className="size-5" />
+      </a>
+    </section>
   );
 }
 
