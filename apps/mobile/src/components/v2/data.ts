@@ -633,7 +633,7 @@ export const planCompare = (species: Species) => {
     {
       label: `What's tested (${animal})`,
       complete: kitCoverage("complete", species),
-      essentials: ["Depends on the kit:", `Fecal: ${kitCoverage("fecal", species)}`, `Respiratory: ${kitCoverage("respiratory", species)}`, `Oral: ${kitCoverage("oral", species).toLowerCase()}`],
+      essentials: ["Depends on the kit:", `Fecal: ${kitCoverage("fecal", species)}`, `Respiratory: ${kitCoverage("respiratory", species)}`, `Oral: ${productById("oral")!.counts[species]} targets`],
     },
     { label: "At month 6", complete: "A follow-up test, compared against the baseline", essentials: "A second test: the same kit again, or another one" },
     { label: "Kits a year", complete: "4", essentials: "2" },
