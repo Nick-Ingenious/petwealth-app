@@ -52,7 +52,7 @@ export default function V2Shop() {
                 </T>
                 {p.id !== "oral" ? (
                   <T size={12.5} color={v2.body} style={{ marginTop: 4 }}>
-                    {`${p.counts[pet.species]} pathogens tested for ${pet.species}s`}
+                    {`${p.counts[pet.species]} targets screened for ${pet.species}s`}
                   </T>
                 ) : null}
               </View>

@@ -163,7 +163,7 @@ export const DROP_OFF_WITHIN_DAYS = 6;
 export function kitStat(k: SampleKit) {
   if (k.panel === "oral") return "Bacteria below the gumline";
   const n = { dog: { fecal: 28, respiratory: 11 }, cat: { fecal: 27, respiratory: 6 } }[k.species][k.panel];
-  return `Tests for ${n} pathogens`;
+  return `Screens for ${n} targets`;
 }
 
 /**
@@ -453,9 +453,9 @@ export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);
  * is not used as a stat.
  */
 export const kitCoverage = (id: Product["id"], species: Species) => {
-  if (id === "oral") return "Bacteria below the gumline";
+  if (id === "oral") return "The bacteria behind gum disease";
   const n = productById(id)!.counts[species];
-  return id === "respiratory" ? `${n} pathogens` : `${n} pathogens and parasites`;
+  return `${n} targets`;
 };
 
 /** One cell of the plan comparison: text, lines of text, or a tick for included. */

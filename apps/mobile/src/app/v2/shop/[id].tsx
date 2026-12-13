@@ -115,7 +115,7 @@ export default function V2Product() {
               {String(p.counts[pet.species])}
             </T>
             <T size={14.5} color={v2.body}>
-              {`pathogens tested for ${pet.species}s`}
+              {`targets screened for ${pet.species}s`}
             </T>
             <T size={14.5} style={{ marginTop: 10, lineHeight: 22 }}>
               {COVERS[p.id]}
