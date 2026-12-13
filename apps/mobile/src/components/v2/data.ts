@@ -674,9 +674,31 @@ export const ASK_SUGGESTIONS = [
 export const NUDGES = [
   { when: "now", title: "Mochi's results are in", body: "2 oral findings to review, and a plan for what to do next." },
   { when: "1h ago", title: "Day 12 of Mochi's brushing streak", body: "Keep it going tonight. 18 days to the 30-day badge." },
-  { when: "9:00 AM", title: "30-second check-in for Miso", body: "How's his appetite and energy this month? Takes 30 seconds." },
+  { when: "9:00 AM", title: "Fecal kit for Mochi is waiting", body: "Collect and send it within 72 days for the most accurate results." },
+  { when: "Sun", title: "Anything new with Miso?", body: "Log poop, gums, coughing or brushing in a few taps." },
   { when: "Yesterday", title: "Jess joined with your link", body: "$30 off your next order is ready. Share again to save on more." },
 ];
+
+// ── Notification settings ───────────────────────────────────────────────
+
+export type LogReminder = "daily" | "weekly" | "monthly";
+export const LOG_REMINDERS: { id: LogReminder; label: string; when: string }[] = [
+  { id: "daily", label: "Daily", when: "Every evening at 7 PM" },
+  { id: "weekly", label: "Weekly", when: "Sundays at 7 PM" },
+  { id: "monthly", label: "Monthly", when: "The 1st of the month at 7 PM" },
+];
+
+/** Kits are made for a sample collected and sent back within this many days of delivery. */
+export const KIT_WINDOW_DAYS = 90;
+
+/** A kit that has arrived but isn't on its way to the lab yet: the sample account has one. */
+export const PENDING_KIT = { code: "FRES-001-937", petId: "kaia", name: "Fecal Health Kit", delivered: "2026-11-24" } as const;
+
+/** Days since the pending kit arrived and days left in its window, as of SAMPLE_TODAY. */
+export function kitWindow(delivered: string = PENDING_KIT.delivered) {
+  const day = Math.round((Date.parse(SAMPLE_TODAY) - Date.parse(delivered)) / 86_400_000);
+  return { day, left: Math.max(0, KIT_WINDOW_DAYS - day) };
+}
 
 // ── Sample breeder account (?account=breeder, or any br- pet) ──────────
 

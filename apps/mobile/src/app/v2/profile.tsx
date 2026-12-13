@@ -110,8 +110,8 @@ export default function V2Profile() {
 
         <SectionTitle style={{ marginTop: 28 }}>Settings</SectionTitle>
         <List>
-          <Row first to="/nudges" icon={<Icon Of={Bell} />}>
-            <Label title="Notifications" sub="Results, reminders and streaks. Preview them" />
+          <Row first to="/notifications" icon={<Icon Of={Bell} />}>
+            <Label title="Notifications" sub="Log check-ins, kit reminders, results" />
           </Row>
           <Row icon={<Icon Of={UserRound} />}>
             <Label title="My information" />

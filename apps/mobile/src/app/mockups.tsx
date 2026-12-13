@@ -42,6 +42,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Give $30, get $30", "/v2/refer", "Rewards, link, text a friend, friends list"],
       ["Shop tests", "/v2/shop", "One-off tests without membership, Essentials upsell"],
       ["Shop: Oral Health Kit", "/v2/shop/oral", "One-time or with membership, what's tested, how it works"],
+      ["Notification settings", "/v2/notifications", "Log check-in reminders, nudge to finish a kit within 90 days"],
       ["Nudges", "/v2/nudges", "Lock-screen preview of push copy"],
     ],
   },

@@ -99,10 +99,13 @@ export default async function V2Profile({ searchParams }: { searchParams: Promis
         <div>
           <SectionTitle>Account</SectionTitle>
           <List>
-            <Row to="/nudges">
+            <Row to="/notifications">
               <span className="flex items-center gap-3">
                 <Bell className={icon} />
-                <span className="text-[15.5px] font-semibold">Notifications</span>
+                <span>
+                  <span className="block text-[15.5px] font-semibold">Notifications</span>
+                  <span className="block text-[13px] text-[#4A5565]">Log check-ins, kit reminders, results</span>
+                </span>
               </span>
             </Row>
             <Row to="/profile">

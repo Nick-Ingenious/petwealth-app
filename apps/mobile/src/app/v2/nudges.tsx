@@ -11,7 +11,7 @@ import { Back, HERO_DOG, MockFlag, MockGate, MockNote, go, v2 } from "@/componen
 import { statusBar } from "@/lib/status-bar";
 
 /** Where tapping each notification lands, in order with NUDGES. */
-const TARGETS = ["/results/kaia-oral", "/plan", "?pet=miso", "/refer"];
+const TARGETS = ["/results/kaia-oral", "/plan", "/kits/FRES-001-937", "/log?pet=miso", "/refer"];
 
 export default function V2Nudges() {
   const insets = useSafeAreaInsets();

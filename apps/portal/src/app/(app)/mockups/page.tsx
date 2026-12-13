@@ -47,7 +47,8 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Shop tests", "/v2/shop", "Buy any test without a membership"],
       ["Shop: oral test", "/v2/shop/oral?pet=kaia", "One-time purchase or Essentials, save $59"],
       ["Shop: Complete Health Kit", "/v2/shop/complete", "One-time or Complete membership, save $79"],
-      ["Notifications", "/v2/nudges", "Push nudge copy"],
+      ["Notification settings", "/v2/notifications", "Log check-in reminders, nudge to finish a kit within 90 days"],
+      ["Nudges", "/v2/nudges", "Lock-screen preview of push copy"],
     ],
   },
   {
