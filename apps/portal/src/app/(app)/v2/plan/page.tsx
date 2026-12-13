@@ -3,13 +3,16 @@ import { ArrowRight, Check, Lock } from "lucide-react";
 import { BrushStreak } from "@/components/v2/brush-streak";
 import {
   JOURNEY,
+  MAX_PET_CHIPS,
   PETS,
+  accountPets,
   membershipPerks,
   petById,
   planById,
   previewSteps,
 } from "@/components/v2/data";
 import { Avatar, Card, Display, Eyebrow, MockNote, Shell, href, money } from "@/components/v2/ui";
+import { PetPicker } from "@/components/v2/pet-picker";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Plan (v2 mockup)" };
@@ -43,17 +46,23 @@ export default async function V2Plan({
           <Display className="mt-2 text-[44px] lg:text-[56px]">
             {pet.name}&apos;s health journey
           </Display>
-          <div className="mt-4 flex gap-2">
-            {PETS.map((p) => (
-              <Link
-                key={p.id}
-                href={href(`/plan?pet=${p.id}`)}
-                className={`rounded-full px-4 py-1.5 text-[14px] font-semibold ${p.id === pet.id ? "bg-white text-[#19242B]" : "text-white/80 ring-1 ring-white/25"}`}
-              >
-                {p.name}
-              </Link>
-            ))}
-          </div>
+          {accountPets(pet.id).length > MAX_PET_CHIPS ? (
+            <div className="mt-4">
+              <PetPicker pets={accountPets(pet.id)} current={pet} base="/v2/plan" tone="dark" />
+            </div>
+          ) : (
+            <div className="mt-4 flex gap-2">
+              {PETS.map((p) => (
+                <Link
+                  key={p.id}
+                  href={href(`/plan?pet=${p.id}`)}
+                  className={`rounded-full px-4 py-1.5 text-[14px] font-semibold ${p.id === pet.id ? "bg-white text-[#19242B]" : "text-white/80 ring-1 ring-white/25"}`}
+                >
+                  {p.name}
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
         <span className="relative mt-1 inline-flex">
           <svg

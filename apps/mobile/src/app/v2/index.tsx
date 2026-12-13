@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { LogCard } from "@/components/v2/log-form";
-import { JOURNEY, PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
+import { ALL_RESULTS, JOURNEY, MAX_PET_CHIPS, PANEL_NAME, PRODUCTS, accountPets, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
+import { PetPicker } from "@/components/v2/pet-picker";
 import {
   PawpCard,
   TestPrice,
@@ -37,8 +38,9 @@ import { statusBar } from "@/lib/status-bar";
 export default function V2Home() {
   const { pet: petId } = useLocalSearchParams<{ pet?: string }>();
   const pet = petById(petId);
-  const other = PETS.find((p) => p.id !== pet.id)!;
-  const latest = RESULTS.find((r) => r.petId === pet.id)!;
+  const pets = accountPets(pet.id);
+  const other = pets.find((p) => p.id !== pet.id)!;
+  const latest = ALL_RESULTS().find((r) => r.petId === pet.id)!;
   const plan = planById("complete");
   /** The first upcoming step of the membership year: the next test and when. */
   const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
@@ -62,9 +64,13 @@ export default function V2Home() {
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <Image source={WORDMARK_WHITE} style={{ width: 150, height: 24 }} contentFit="contain" accessibilityLabel="Petwealth" />
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${other.name}`} onPress={() => router.replace(href(`?pet=${other.id}`))}>
-                  <Avatar pet={other} size={44} ring />
-                </Pressable>
+                {pets.length > MAX_PET_CHIPS ? (
+                  <PetPicker pets={pets} current={pet} base="/v2" tone="hero" />
+                ) : (
+                  <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${other.name}`} onPress={() => router.replace(href(`?pet=${other.id}`))}>
+                    <Avatar pet={other} size={44} ring />
+                  </Pressable>
+                )}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Add a pet"

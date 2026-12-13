@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react";
-import { JOURNEY, PETS, PRODUCTS, membershipPerks, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
+import { ALL_RESULTS, JOURNEY, MAX_PET_CHIPS, PRODUCTS, accountPets, membershipPerks, type Pet, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { LogCard } from "@/components/v2/log-card";
+import { PetPicker } from "@/components/v2/pet-picker";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Home (v2 mockup)" };
@@ -11,8 +12,9 @@ export const metadata = { title: "Home (v2 mockup)" };
 export default async function V2Home({ searchParams }: { searchParams: Promise<{ pet?: string }> }) {
   requireMockups();
   const pet = petById((await searchParams).pet);
-  const other = PETS.find((p) => p.id !== pet.id)!;
-  const latest = RESULTS.find((r) => r.petId === pet.id)!;
+  const pets = accountPets(pet.id);
+  const other = pets.find((p) => p.id !== pet.id)!;
+  const latest = ALL_RESULTS().find((r) => r.petId === pet.id)!;
   const plan = planById("complete");
   /** The first upcoming step of the membership year: the next test and when. */
   const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
@@ -29,9 +31,13 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="h-6 w-auto lg:invisible" />
             <div className="flex items-center gap-2">
               {/* Both circles are 44px outside to outside: 40px avatar plus its 2px white ring. */}
-              <Link href={href(`?pet=${other.id}`)} aria-label={`Switch to ${other.name}`} className="flex size-11 items-center justify-center">
-                <Avatar pet={other} size={40} ring />
-              </Link>
+              {pets.length > MAX_PET_CHIPS ? (
+                <PetPicker pets={pets} current={pet} base="/v2" tone="hero" />
+              ) : (
+                <Link href={href(`?pet=${other.id}`)} aria-label={`Switch to ${other.name}`} className="flex size-11 items-center justify-center">
+                  <Avatar pet={other} size={40} ring />
+                </Link>
+              )}
               <Link href={href("/pets/new")} aria-label="Add a pet" className="flex size-11 items-center justify-center rounded-full border-2 border-white/45 hover:bg-white/10">
                 <Plus className="size-5" />
               </Link>

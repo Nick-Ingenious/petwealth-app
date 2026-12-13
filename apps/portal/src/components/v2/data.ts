@@ -37,6 +37,8 @@ export interface Pet {
   /** ISO date, for the edit form. */
   birthday: string;
   spayedNeutered: boolean;
+  /** Breeder accounts: the group the pet belongs to, e.g. a litter. */
+  group?: string;
 }
 
 export const PETS: Pet[] = [
@@ -44,7 +46,7 @@ export const PETS: Pet[] = [
   { id: "miso", name: "Miso", species: "cat", breed: "Domestic Shorthair", age: "4 yrs 2 mos", weight: "10 lbs", pron: "his", member: false, photo: null, sex: "male", birthday: "2022-10-11", spayedNeutered: true },
 ];
 
-export const petById = (id: string | null | undefined) => PETS.find((p) => p.id === id) ?? PETS[0]!;
+export const petById = (id: string | null | undefined) => PETS.find((p) => p.id === id) ?? BREEDER_PETS.find((p) => p.id === id) ?? PETS[0]!;
 
 // ── Results ─────────────────────────────────────────────────────────────
 
@@ -103,6 +105,9 @@ export const RESULTS: Result[] = [
   },
 ];
 
+/** Household and breeder results together, for lookups by id or pet. Lists use the account's own. */
+export const ALL_RESULTS = (): Result[] => [...RESULTS, ...BREEDER_RESULTS];
+
 /** One target the lab checked for, with a plain-language label when the lab copy has one. */
 export interface Target {
   labCode: string;
@@ -125,7 +130,7 @@ export function notDetected(r: Result): Target[] {
   });
 }
 
-export const resultById = (id: string) => RESULTS.find((r) => r.id === id);
+export const resultById = (id: string) => ALL_RESULTS().find((r) => r.id === id);
 
 export function detectedCount(r: Result) {
   return r.findings.filter((f) => f.detected).length;
@@ -441,7 +446,7 @@ function resultTime(r: Result) {
 export function recentResult(petId: string, panel: Panel): Result | undefined {
   const [y, m, d] = SAMPLE_TODAY.split("-").map(Number);
   const since = new Date(y!, m! - 1, d!).getTime() - 90 * 24 * 3600 * 1000;
-  return RESULTS.filter((r) => r.petId === petId && r.panel === panel && resultTime(r) >= since).sort((a, b) => resultTime(b) - resultTime(a))[0];
+  return ALL_RESULTS().filter((r) => r.petId === petId && r.panel === panel && resultTime(r) >= since).sort((a, b) => resultTime(b) - resultTime(a))[0];
 }
 
 /** Logs tied to a result's test in the 30 days up to its date: what was happening at home before the test. */
@@ -672,3 +677,97 @@ export const NUDGES = [
   { when: "9:00 AM", title: "30-second check-in for Miso", body: "How's his appetite and energy this month? Takes 30 seconds." },
   { when: "Yesterday", title: "Jess joined with your link", body: "$30 off your next order is ready. Share again to save on more." },
 ];
+
+// ── Sample breeder account (?account=breeder, or any br- pet) ──────────
+
+/** Past this many pets, the pet chips become one picker with search. */
+export const MAX_PET_CHIPS = 4;
+
+export const BREEDER = { name: "Willow Creek Goldens", groups: ["Spring litter", "Breeding dogs", "Retired"] } as const;
+
+const BREEDER_ROSTER: [name: string, sex: "female" | "male", group: (typeof BREEDER.groups)[number], age: string, weight: string][] = [
+  ["Acorn", "male", "Spring litter", "10 wks", "9 lbs"],
+  ["Birdie", "female", "Spring litter", "10 wks", "8 lbs"],
+  ["Clover", "female", "Spring litter", "10 wks", "8 lbs"],
+  ["Dune", "male", "Spring litter", "10 wks", "10 lbs"],
+  ["Ember", "female", "Spring litter", "10 wks", "9 lbs"],
+  ["Fable", "female", "Spring litter", "10 wks", "8 lbs"],
+  ["Gus", "male", "Spring litter", "10 wks", "10 lbs"],
+  ["Hazel", "female", "Spring litter", "10 wks", "9 lbs"],
+  ["Aspen", "female", "Breeding dogs", "4 yrs", "62 lbs"],
+  ["Bear", "male", "Breeding dogs", "5 yrs", "75 lbs"],
+  ["Biscuit", "female", "Breeding dogs", "3 yrs", "60 lbs"],
+  ["Cooper", "male", "Breeding dogs", "6 yrs", "78 lbs"],
+  ["Daisy", "female", "Breeding dogs", "4 yrs", "61 lbs"],
+  ["Finn", "male", "Breeding dogs", "3 yrs", "72 lbs"],
+  ["Goldie", "female", "Breeding dogs", "5 yrs", "63 lbs"],
+  ["Honey", "female", "Breeding dogs", "2 yrs", "58 lbs"],
+  ["Juniper", "female", "Breeding dogs", "3 yrs", "59 lbs"],
+  ["Leo", "male", "Breeding dogs", "4 yrs", "74 lbs"],
+  ["Maple", "female", "Breeding dogs", "6 yrs", "64 lbs"],
+  ["Nova", "female", "Breeding dogs", "2 yrs", "57 lbs"],
+  ["Ollie", "male", "Breeding dogs", "5 yrs", "76 lbs"],
+  ["Penny", "female", "Breeding dogs", "4 yrs", "60 lbs"],
+  ["Rosie", "female", "Breeding dogs", "3 yrs", "61 lbs"],
+  ["Sunny", "male", "Breeding dogs", "2 yrs", "70 lbs"],
+  ["Willow", "female", "Retired", "9 yrs", "66 lbs"],
+  ["Duke", "male", "Retired", "10 yrs", "80 lbs"],
+  ["Lady", "female", "Retired", "8 yrs", "62 lbs"],
+  ["Moose", "male", "Retired", "9 yrs", "79 lbs"],
+  ["Sadie", "female", "Retired", "10 yrs", "60 lbs"],
+  ["Tucker", "male", "Retired", "8 yrs", "77 lbs"],
+];
+
+export const BREEDER_PETS: Pet[] = BREEDER_ROSTER.map(([name, sex, group, age, weight]) => ({
+  id: `br-${name.toLowerCase()}`,
+  name,
+  species: "dog",
+  breed: "Golden Retriever",
+  age,
+  weight,
+  pron: sex === "female" ? "her" : "his",
+  member: false,
+  photo: null,
+  sex,
+  birthday: "2024-01-01",
+  spayedNeutered: group === "Retired",
+  group,
+}));
+
+/** One fecal result per breeder dog: 3 with findings, 5 at the lab, the rest clear. */
+const BREEDER_FINDINGS: Record<string, Finding[]> = {
+  "br-clover": [{ labCode: "Cystoisospora spp._CGI", name: "Cystoisospora (coccidia)", detected: true, ct: 26.1 }],
+  "br-finn": [{ labCode: "Giardia spp._CGI", name: "Giardia", detected: true, ct: 24.8 }],
+  "br-maple": [
+    { labCode: "Giardia spp._CGI", name: "Giardia", detected: true, ct: 29.3 },
+    { labCode: "Toxocara canis_CGI", name: "Toxocara canis", detected: true, ct: 31.0 },
+  ],
+};
+const BREEDER_PENDING = new Set(["br-dune", "br-hazel", "br-honey", "br-ollie", "br-lady"]);
+
+export const BREEDER_RESULTS: Result[] = BREEDER_PETS.map((p, i) => ({
+  id: `${p.id}-fecal`,
+  petId: p.id,
+  panel: "fecal",
+  date: BREEDER_PENDING.has(p.id) ? "Dec 11, 2026" : p.group === "Spring litter" ? "Dec 8, 2026" : `Nov ${10 + (i % 18)}, 2026`,
+  kit: "Fecal Health Kit",
+  status: BREEDER_PENDING.has(p.id) ? "processing" : "ready",
+  tested: 28,
+  findings: BREEDER_FINDINGS[p.id] ?? [],
+}));
+
+/** The pets on the account a page is showing: the breeder's when asked for or when the pet is one of theirs. */
+export const accountPets = (petId?: string | null, account?: string | null): Pet[] =>
+  account === "breeder" || petId?.startsWith("br-") ? BREEDER_PETS : PETS;
+
+export type PetStatus = "attention" | "pending" | "clear" | "none";
+
+/** Where a pet stands, from its latest result: something to look at, at the lab, all clear, or no tests yet. */
+export function petStatus(petId: string): { status: PetStatus; label: string; result?: Result } {
+  const result = ALL_RESULTS().filter((r) => r.petId === petId).sort((a, b) => resultTime(b) - resultTime(a))[0];
+  if (!result) return { status: "none", label: "No tests yet" };
+  if (result.status === "processing") return { status: "pending", label: "At the lab", result };
+  const n = detectedCount(result);
+  if (n) return { status: "attention", label: `${n} detected`, result };
+  return { status: "clear", label: "All clear", result };
+}

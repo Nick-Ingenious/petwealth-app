@@ -14,7 +14,10 @@ import {
   previewSteps,
   type JourneyStep,
   type Pet,
+  MAX_PET_CHIPS,
+  accountPets,
 } from "@/components/v2/data";
+import { PetPicker } from "@/components/v2/pet-picker";
 import {
   Avatar,
   Button,
@@ -64,17 +67,23 @@ export default function V2Plan() {
           </View>
           <ProgressAvatar pet={pet} progress={preview ? null : doneCount / JOURNEY.plan.length} />
         </View>
-        <View style={{ marginTop: 16, flexDirection: "row", gap: 8 }}>
-          {PETS.map((p) => (
-            <Chip
-              key={p.id}
-              label={p.name}
-              on={p.id === pet.id}
-              light
-              onPress={() => router.replace(href(`/plan?pet=${p.id}`))}
-            />
-          ))}
-        </View>
+        {accountPets(pet.id).length > MAX_PET_CHIPS ? (
+          <View style={{ marginTop: 16 }}>
+            <PetPicker pets={accountPets(pet.id)} current={pet} base="/v2/plan" tone="dark" />
+          </View>
+        ) : (
+          <View style={{ marginTop: 16, flexDirection: "row", gap: 8 }}>
+            {PETS.map((p) => (
+              <Chip
+                key={p.id}
+                label={p.name}
+                on={p.id === pet.id}
+                light
+                onPress={() => router.replace(href(`/plan?pet=${p.id}`))}
+              />
+            ))}
+          </View>
+        )}
 
         {preview ? (
           <>
