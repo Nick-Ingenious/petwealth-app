@@ -143,6 +143,24 @@ export default function V2Home() {
             <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
           )}
 
+          {/* Refer */}
+          <Card onPress={() => go("/refer")} label="Give $30, get $30" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
+              <T size={17} style={{ fontFamily: fonts.display, lineHeight: 21 }}>
+                $30
+              </T>
+            </View>
+            <View style={{ flex: 1 }}>
+              <T weight="bold" size={16}>
+                Give $30, get $30
+              </T>
+              <T size={14} color={v2.body}>
+                Friends get $30 off their first order. You get $30 off your next.
+              </T>
+            </View>
+            <ArrowRight size={20} color={v2.body} />
+          </Card>
+
           {/* One-off tests: a reason to buy again without joining */}
           <SectionTitle style={{ marginTop: 36 }} right={<TextLink to={`/shop?pet=${pet.id}`}>Shop all</TextLink>}>
             Test one area anytime
@@ -173,24 +191,6 @@ export default function V2Home() {
 
           {/* 24/7 vet */}
           <PawpCard style={{ marginTop: 32 }} />
-
-          {/* Refer */}
-          <Card onPress={() => go("/refer")} label="Give $30, get $30" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
-            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
-              <T size={17} style={{ fontFamily: fonts.display, lineHeight: 21 }}>
-                $30
-              </T>
-            </View>
-            <View style={{ flex: 1 }}>
-              <T weight="bold" size={16}>
-                Give $30, get $30
-              </T>
-              <T size={14} color={v2.body}>
-                Friends get $30 off their first order. You get $30 off your next.
-              </T>
-            </View>
-            <ArrowRight size={20} color={v2.body} />
-          </Card>
         </View>
       </Page>
     </MockGate>
