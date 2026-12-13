@@ -14,6 +14,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Home", "/v2", "Pet hero, latest result, membership year, one-off tests, refer"],
       ["Home: pet without membership", "/v2?pet=miso", "Membership card in place of the year"],
       ["Results", "/v2/results", "All results, filter by pet"],
+      ["Results, before the first test", "/v2/results?empty=1", "Order a kit or register one"],
       ["Result: 2 findings", "/v2/results/kaia-oral", "Detected, not detected, what it means, next steps, share, PDF"],
       ["Result: all clear", "/v2/results/kaia-fecal", "Nothing detected"],
       ["Result: 1 finding on a big panel", "/v2/results/miso-fecal", "Giardia on a 27-pathogen fecal panel, Essentials recheck card"],
