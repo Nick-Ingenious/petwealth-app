@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, Check, Lock, Plus, ScanLine } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react";
 import { JOURNEY, PETS, PRODUCTS, membershipPerks, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
@@ -104,13 +104,17 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             )}
 
             {/* Refer */}
-            <Link href={href("/refer")} className="mt-4 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
-              <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#CAB3FF] font-display text-[18px] text-[#19242B]">$30</span>
-              <span className="flex-1">
-                <span className="block text-[16px] font-bold">Give $30, get $30</span>
-                <span className="block text-[14px] text-[#4A5565]">Friends get $30 off their first order. You get $30 off your next.</span>
+            <Link href={href("/refer")} className="relative mt-4 block overflow-hidden rounded-[28px] bg-[#CAB3FF] p-6 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.08)]">
+              <Gift aria-hidden className="absolute -right-4 -top-4 size-28 rotate-12 text-[#19242B]/[0.07]" strokeWidth={1.5} />
+              <span className="block text-[12.5px] font-bold uppercase tracking-[0.1em] text-[#19242B]/70">Refer a friend</span>
+              <span className="mt-2 block font-display text-[34px] leading-[1.02] tracking-[-0.02em]">Give $30, get $30</span>
+              <span className="mt-2 block max-w-[34ch] text-[15px] leading-[22px] text-[#19242B]/80">
+                Your friend gets $30 off their first order. You get $30 off your next, for every friend who buys.
               </span>
-              <ArrowRight className="size-5 text-[#4A5565]" />
+              <span className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-[#19242B] px-5 text-[15.5px] font-semibold text-white">
+                Share your link
+                <ArrowRight className="size-4" />
+              </span>
             </Link>
           </div>
         </div>

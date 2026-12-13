@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, CalendarClock, Check, Lock, Plus, ScanLine } from "lucide-react-native";
+import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { JOURNEY, PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
 import {
@@ -144,22 +144,29 @@ export default function V2Home() {
           )}
 
           {/* Refer */}
-          <Card onPress={() => go("/refer")} label="Give $30, get $30" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
-            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
-              <T size={17} style={{ fontFamily: fonts.display, lineHeight: 21 }}>
-                $30
-              </T>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Refer a friend. Give $30, get $30. Share your link."
+            onPress={() => go("/refer")}
+            style={({ pressed }) => ({ marginTop: 16, overflow: "hidden", borderRadius: 28, backgroundColor: v2.lilac, padding: 24, opacity: pressed ? 0.92 : 1, ...softShadow })}
+          >
+            <View pointerEvents="none" style={{ position: "absolute", right: -16, top: -16, transform: [{ rotate: "12deg" }] }}>
+              <Gift size={112} color="rgba(25,36,43,0.07)" strokeWidth={1.5} />
             </View>
-            <View style={{ flex: 1 }}>
-              <T weight="bold" size={16}>
-                Give $30, get $30
+            <Eyebrow style={{ color: "rgba(25,36,43,0.7)" }}>Refer a friend</Eyebrow>
+            <T size={32} style={{ marginTop: 8, fontFamily: fonts.display, lineHeight: 34, letterSpacing: -0.5 }}>
+              Give $30, get $30
+            </T>
+            <T size={15} color="rgba(25,36,43,0.8)" style={{ marginTop: 8, lineHeight: 22 }}>
+              Your friend gets $30 off their first order. You get $30 off your next, for every friend who buys.
+            </T>
+            <View style={{ marginTop: 20, alignSelf: "flex-start", minHeight: 48, flexDirection: "row", alignItems: "center", gap: 8, borderRadius: 999, backgroundColor: v2.ink, paddingHorizontal: 20 }}>
+              <T weight="semibold" size={15.5} color="#FFFFFF">
+                Share your link
               </T>
-              <T size={14} color={v2.body}>
-                Friends get $30 off their first order. You get $30 off your next.
-              </T>
+              <ArrowRight size={16} color="#FFFFFF" />
             </View>
-            <ArrowRight size={20} color={v2.body} />
-          </Card>
+          </Pressable>
 
           {/* One-off tests: a reason to buy again without joining */}
           <SectionTitle style={{ marginTop: 36 }} right={<TextLink to={`/shop?pet=${pet.id}`}>Shop all</TextLink>}>
