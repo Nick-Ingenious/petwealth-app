@@ -5,7 +5,7 @@ import { logsFor, petById } from "@/components/v2/data";
 import { LogChips } from "@/components/v2/log-form";
 import { Back, Card, Display, Eyebrow, HealthLogList, MockGate, MockNote, Page, v2 } from "@/components/v2/ui";
 
-/** Everything logged for a pet (?pet=, default Kaia), newest first. Opened from Log on Home. */
+/** Everything logged for a pet (?pet=, default Mochi), newest first. Opened from Log on Home. */
 export default function V2HealthLog() {
   const params = useLocalSearchParams<{ pet?: string }>();
   const pet = petById(params.pet);

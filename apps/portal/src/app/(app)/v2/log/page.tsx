@@ -5,7 +5,7 @@ import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Health log (v2 mockup)" };
 
-/** Everything logged for a pet (?pet=, default Kaia), newest first. Opened from Log on Home. */
+/** Everything logged for a pet (?pet=, default Mochi), newest first. Opened from Log on Home. */
 export default async function V2HealthLog({ searchParams }: { searchParams: Promise<{ pet?: string }> }) {
   requireMockups();
   const sp = await searchParams;

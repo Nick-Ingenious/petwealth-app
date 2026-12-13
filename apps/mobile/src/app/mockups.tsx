@@ -9,12 +9,12 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
   {
     title: "Redesign (v2)",
     items: [
-      ["Home", "/v2", "Kaia (member): photo hero, latest result, next scheduled test, shop, refer"],
+      ["Home", "/v2", "Mochi (member): photo hero, latest result, next scheduled test, shop, refer"],
       ["Home: Miso", "/v2?pet=miso", "A pet without a membership: upsell card in place of the year"],
       ["Results", "/v2/results", "Every result, filter by pet"],
       ["Results, before the first test", "/v2/results?empty=1", "Order a kit or register one"],
-      ["Result: Kaia oral", "/v2/results/kaia-oral", "2 findings to review, next steps, follow-up included"],
-      ["Result: Kaia fecal", "/v2/results/kaia-fecal", "All clear"],
+      ["Result: Mochi oral", "/v2/results/kaia-oral", "2 findings to review, next steps, follow-up included"],
+      ["Result: Mochi fecal", "/v2/results/kaia-fecal", "All clear"],
       ["Result: Miso oral", "/v2/results/miso-oral", "Processing: results on the way"],
       ["Result: 1 finding on a big panel", "/v2/results/miso-fecal", "Giardia on a 27-pathogen fecal panel, Essentials recheck card (not a member)"],
       ["Register a kit", "/v2/register", "Scan the tube or type the kit ID (try ABCD-123 for the error)"],

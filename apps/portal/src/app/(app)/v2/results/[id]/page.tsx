@@ -19,7 +19,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
   const clear = r.status === "ready" ? notDetected(r) : [];
   const before = logsBeforeResult(r);
   const essentials = planById("essentials");
-  const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name) }));
+  const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Mochi", pet.name) }));
 
   return (
     <Shell tab="results" bleed>
@@ -69,7 +69,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
                       <p className="flex-1 text-[16.5px] font-bold italic">{f.name}</p>
                       <span className="rounded-full bg-[#F26B1D]/10 px-2.5 py-1 text-[12px] font-bold text-[#B44A0E]">Detected</span>
                     </div>
-                    <p className="mt-2 text-[14.5px] leading-[22px] text-[#4A5565]">{WHAT_IT_MEANS[f.labCode]?.replace("Kaia", pet.name) ?? info?.whatIsIt}</p>
+                    <p className="mt-2 text-[14.5px] leading-[22px] text-[#4A5565]">{WHAT_IT_MEANS[f.labCode]?.replace("Mochi", pet.name) ?? info?.whatIsIt}</p>
                     {f.ct !== undefined ? <AmountFound ct={f.ct} /> : null}
                     {info?.zoonotic ? (
                       <div className="mt-3 flex items-start gap-3 rounded-[18px] bg-[#FDF6E3] p-3.5">

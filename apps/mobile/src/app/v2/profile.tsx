@@ -92,7 +92,7 @@ export default function V2Profile() {
         <SectionTitle style={{ marginTop: 28 }}>Account</SectionTitle>
         <List>
           <Row first to="/membership/manage" icon={<Icon Of={Sparkles} />}>
-            <Label title="Membership" sub={`Kaia · ${plan.name} · ${money(plan.price)}/year`} />
+            <Label title="Membership" sub={`Mochi · ${plan.name} · ${money(plan.price)}/year`} />
           </Row>
           <Row icon={<Icon Of={Package} />}>
             <Label title="Orders" sub="Complete Health Kit · Delivered" />

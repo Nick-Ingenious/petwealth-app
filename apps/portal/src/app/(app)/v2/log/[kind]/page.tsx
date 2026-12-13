@@ -6,7 +6,7 @@ import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Log (v2 mockup)" };
 
-/** Log bleeding gums, vomiting, a lost tooth and the rest (?pet=, default Kaia). Poop has its own page; brushing logs from Home. */
+/** Log bleeding gums, vomiting, a lost tooth and the rest (?pet=, default Mochi). Poop has its own page; brushing logs from Home. */
 export default async function V2LogKind({ params, searchParams }: { params: Promise<{ kind: string }>; searchParams: Promise<{ pet?: string }> }) {
   requireMockups();
   const { kind: id } = await params;

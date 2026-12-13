@@ -23,7 +23,7 @@ export default async function V2Ask() {
       <div className="mt-5 flex flex-wrap gap-2">
         {ASK_SUGGESTIONS.map((q) => (
           <span key={q} className="rounded-full bg-white px-4 py-2.5 text-[14px] font-medium ring-1 ring-[#19242B]/10">
-            {q.replace("Kaia", pet.name)}
+            {q.replace("Mochi", pet.name)}
           </span>
         ))}
       </div>

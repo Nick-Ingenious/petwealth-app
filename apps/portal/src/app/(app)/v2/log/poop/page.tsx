@@ -5,7 +5,7 @@ import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Log an irregular poop (v2 mockup)" };
 
-/** Log an irregular poop for a pet (?pet=, default Kaia). Opened from Log on Home. */
+/** Log an irregular poop for a pet (?pet=, default Mochi). Opened from Log on Home. */
 export default async function V2LogPoop({ searchParams }: { searchParams: Promise<{ pet?: string }> }) {
   requireMockups();
   const sp = await searchParams;

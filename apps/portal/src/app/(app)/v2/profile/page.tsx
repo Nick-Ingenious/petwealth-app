@@ -59,7 +59,7 @@ export default async function V2Profile({ searchParams }: { searchParams: Promis
               <span className="flex items-center gap-3">
                 <CreditCard className={icon} />
                 <span>
-                  <span className="block text-[15.5px] font-semibold">Kaia&apos;s membership</span>
+                  <span className="block text-[15.5px] font-semibold">Mochi&apos;s membership</span>
                   <span className="block text-[13px] text-[#4A5565]">Complete · renews Dec 6, 2027</span>
                 </span>
               </span>

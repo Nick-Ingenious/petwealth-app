@@ -20,7 +20,7 @@ export default function V2Result() {
   const clear = r.status === "ready" ? notDetected(r) : [];
   const before = logsBeforeResult(r);
   const essentials = planById("essentials");
-  const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Kaia", pet.name).replace("her routine", `${pet.pron} routine`) }));
+  const steps = nextSteps(r).map((s) => ({ ...s, title: s.title.replace("her vet", `${pet.pron} vet`), body: s.body.replace("Mochi", pet.name).replace("her routine", `${pet.pron} routine`) }));
   const insets = useSafeAreaInsets();
   const [sharing, setSharing] = useState(false);
   const [sent, setSent] = useState(false);
@@ -89,7 +89,7 @@ export default function V2Result() {
                         </View>
                       </View>
                       <T size={14.5} color={v2.body} style={{ marginTop: 8, lineHeight: 22 }}>
-                        {WHAT_IT_MEANS[f.labCode]?.replace("Kaia", pet.name) ?? info?.whatIsIt ?? ""}
+                        {WHAT_IT_MEANS[f.labCode]?.replace("Mochi", pet.name) ?? info?.whatIsIt ?? ""}
                       </T>
                       {f.ct !== undefined ? <AmountFound ct={f.ct} /> : null}
                       {info?.zoonotic ? (

@@ -42,7 +42,7 @@ export interface Pet {
 }
 
 export const PETS: Pet[] = [
-  { id: "kaia", name: "Kaia", species: "dog", breed: "Japanese Chin", age: "5 yrs 3 mos", weight: "11 lbs", pron: "her", member: true, photo: "hero-dog", sex: "female", birthday: "2021-09-04", spayedNeutered: true },
+  { id: "kaia", name: "Mochi", species: "dog", breed: "Japanese Chin", age: "5 yrs 3 mos", weight: "11 lbs", pron: "her", member: true, photo: "hero-dog", sex: "female", birthday: "2021-09-04", spayedNeutered: true },
   { id: "miso", name: "Miso", species: "cat", breed: "Domestic Shorthair", age: "4 yrs 2 mos", weight: "10 lbs", pron: "his", member: false, photo: null, sex: "male", birthday: "2022-10-11", spayedNeutered: true },
 ];
 
@@ -164,7 +164,7 @@ export const WHAT_IT_MEANS: Record<string, string> = {
   "Porphyromonas gingivalis_VDP":
     "One of the bacteria most closely linked to gum disease. It lives below the gumline, where brushing doesn't reach, often before there are any signs.",
   "Tannerella forsythia_VDP":
-    "Often found alongside P. gingivalis. Together they are worth a closer look at the gumline at Kaia's next dental check.",
+    "Often found alongside P. gingivalis. Together they are worth a closer look at the gumline at Mochi's next dental check.",
   "Giardia spp._FGI":
     "A microscopic parasite that's common in cats, especially in multi-cat homes. It can come and go, so a cat can carry it without obvious signs.",
 };
@@ -464,7 +464,7 @@ export function logsBeforeResult(r: Result): LogEntry[] {
 /** Sample vet on file, for the share-with-your-vet sheet. */
 export const SAMPLE_VET_EMAIL = "frontdesk@riversidevet.example";
 
-/** File name of the full results PDF emailed to the vet: "Kaia-oral-results-Dec-9-2026.pdf". */
+/** File name of the full results PDF emailed to the vet: "Mochi-oral-results-Dec-9-2026.pdf". */
 export function pdfName(petName: string, r: Result) {
   return `${petName}-${PANEL_NAME[r.panel].toLowerCase()}-results-${r.date.replace(/,/g, "").replace(/ /g, "-")}.pdf`;
 }
@@ -474,7 +474,7 @@ export const NEXT_STEPS: Record<Panel, { title: string; body: string }[]> = {
   oral: [
     { title: "Share these results with her vet", body: "Ask about a dental exam. Your vet can confirm what's happening below the gumline." },
     { title: "Start a brushing routine", body: "A few minutes a day with a pet toothpaste. We'll keep your streak." },
-    { title: "Recheck in 6 months", body: "Your follow-up oral test is included in Kaia's membership." },
+    { title: "Recheck in 6 months", body: "Your follow-up oral test is included in Mochi's membership." },
   ],
   fecal: [
     { title: "Share these results with her vet", body: "Your vet can confirm the finding and talk you through treatment." },
@@ -549,7 +549,7 @@ export interface JourneyStep {
   body: string;
 }
 
-/** Kaia's membership year (Complete plan). */
+/** Mochi's membership year (Complete plan). */
 export const JOURNEY = {
   yearLabel: "Year 1 · Month 1 of 12",
   stats: [
@@ -564,7 +564,7 @@ export const JOURNEY = {
     { state: "next", when: "Dec 2027", title: "Renews with a new Complete Health Kit", body: "See what's changed" },
   ] as JourneyStep[],
   plan: [
-    { done: true, title: "Read Kaia's results" },
+    { done: true, title: "Read Mochi's results" },
     { done: false, title: "Share results with her vet" },
     { done: false, title: "Brush 30 days in a row" },
     { done: false, title: "Follow-up oral test in June" },
@@ -665,15 +665,15 @@ export const REFERRAL = {
 
 export const ASK_SUGGESTIONS = [
   "What should I ask her vet about these results?",
-  "How do I start brushing Kaia's teeth?",
+  "How do I start brushing Mochi's teeth?",
   "When should I test again?",
 ];
 
 // ── Push nudges (lock-screen copy for review) ───────────────────────────
 
 export const NUDGES = [
-  { when: "now", title: "Kaia's results are in", body: "2 oral findings to review, and a plan for what to do next." },
-  { when: "1h ago", title: "Day 12 of Kaia's brushing streak", body: "Keep it going tonight. 18 days to the 30-day badge." },
+  { when: "now", title: "Mochi's results are in", body: "2 oral findings to review, and a plan for what to do next." },
+  { when: "1h ago", title: "Day 12 of Mochi's brushing streak", body: "Keep it going tonight. 18 days to the 30-day badge." },
   { when: "9:00 AM", title: "30-second check-in for Miso", body: "How's his appetite and energy this month? Takes 30 seconds." },
   { when: "Yesterday", title: "Jess joined with your link", body: "$30 off your next order is ready. Share again to save on more." },
 ];

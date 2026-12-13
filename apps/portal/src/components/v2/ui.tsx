@@ -49,7 +49,7 @@ const TABS: { id: Tab; label: string; path: string; Icon: typeof Home }[] = [
   { id: "profile", label: "Profile", path: "/profile", Icon: User },
 ];
 
-/** Home and Plan are per pet: their tab links keep the pet you're looking at (Kaia is the default). */
+/** Home and Plan are per pet: their tab links keep the pet you're looking at (Mochi is the default). */
 const PER_PET: Tab[] = ["home", "plan"];
 const tabPath = (id: Tab, path: string, pet?: string) =>
   pet && pet !== "kaia" && PER_PET.includes(id) ? `${path}?pet=${pet}` : path;

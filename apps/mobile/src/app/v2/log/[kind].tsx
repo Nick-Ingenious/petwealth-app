@@ -7,7 +7,7 @@ import { LoggedBanner, PhotoField, SavedActions, Summary, TestOffer, VetPrompt, 
 import { Back, Button, Display, Eyebrow, MockGate, MockNote, Page, softShadow, v2 } from "@/components/v2/ui";
 
 /**
- * Log bleeding gums, vomiting, a lost tooth and the rest (?pet=, default Kaia): when it happened, a
+ * Log bleeding gums, vomiting, a lost tooth and the rest (?pet=, default Mochi): when it happened, a
  * note and an optional photo. Poop has its own screen; brushing logs from Home. Mockup: nothing is
  * saved and the photo isn't uploaded.
  */

@@ -12,7 +12,7 @@ const THREAD = [
   { from: "you", text: "What should I ask her vet about these results?" },
   {
     from: "team",
-    text: "Good question to bring along. Show them Kaia's oral result and ask whether her gumline looks inflamed, whether a dental exam or cleaning makes sense now, and what to watch for at home. Your vet can confirm what's happening below the gumline.",
+    text: "Good question to bring along. Show them Mochi's oral result and ask whether her gumline looks inflamed, whether a dental exam or cleaning makes sense now, and what to watch for at home. Your vet can confirm what's happening below the gumline.",
   },
   { from: "you", text: "Thanks. Should I start brushing before the appointment?" },
   { from: "team", text: "Yes, gentle daily brushing with a pet toothpaste is a good habit either way. Start slow, a few teeth at a time. We'll track her streak on the Plan tab." },

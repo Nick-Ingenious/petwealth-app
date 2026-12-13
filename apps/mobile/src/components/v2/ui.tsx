@@ -148,7 +148,7 @@ export const TAB_CLEARANCE = 112;
 /** Floating white pill with the five destinations. Place it last inside a tab screen's root View. */
 export function TabBar({ tab }: { tab: Tab }) {
   const insets = useSafeAreaInsets();
-  // Home and Plan are per pet: their tabs keep the pet you're looking at (Kaia is the default).
+  // Home and Plan are per pet: their tabs keep the pet you're looking at (Mochi is the default).
   const { pet } = useGlobalSearchParams<{ pet?: string }>();
   const tabPath = (id: Tab, path: string) =>
     pet && pet !== "kaia" && (id === "home" || id === "plan") ? `${path}?pet=${pet}` : path;
