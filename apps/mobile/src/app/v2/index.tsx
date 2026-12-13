@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react-native";
+import { ArrowLeftRight, ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { LogCard } from "@/components/v2/log-form";
 import { ALL_RESULTS, JOURNEY, MAX_PET_CHIPS, PANEL_NAME, PRODUCTS, accountPets, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
@@ -62,13 +62,34 @@ export default function V2Home() {
           />
           <View style={{ flex: 1, paddingHorizontal: 20, paddingTop: insets.top + 32, paddingBottom: 56 }}>
             <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-              <Image source={WORDMARK_WHITE} style={{ width: 150, height: 24 }} contentFit="contain" accessibilityLabel="Petwealth" />
+              <Image source={WORDMARK_WHITE} style={{ width: 150, height: 24, flexShrink: 1 }} contentFit="contain" accessibilityLabel="Petwealth" />
               <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
                 {pets.length > MAX_PET_CHIPS ? (
                   <PetPicker pets={pets} current={pet} base="/v2" tone="hero" />
                 ) : (
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Switch to ${other.name}`} onPress={() => router.replace(href(`?pet=${other.id}`))}>
-                    <Avatar pet={other} size={44} ring />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Switch to ${other.name}`}
+                    onPress={() => router.replace(href(`?pet=${other.id}`))}
+                    style={{
+                      minHeight: 44,
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                      borderRadius: 999,
+                      paddingLeft: 4,
+                      paddingRight: 14,
+                      paddingVertical: 4,
+                      backgroundColor: "rgba(25,36,43,0.35)",
+                      borderWidth: 1,
+                      borderColor: "rgba(255,255,255,0.45)",
+                    }}
+                  >
+                    <Avatar pet={other} size={34} />
+                    <T weight="semibold" size={14.5} color="#FFFFFF">
+                      {other.name}
+                    </T>
+                    <ArrowLeftRight size={16} color="#FFFFFF" />
                   </Pressable>
                 )}
                 <Pressable

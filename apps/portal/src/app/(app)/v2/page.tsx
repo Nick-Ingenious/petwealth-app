@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react";
 import { ALL_RESULTS, JOURNEY, MAX_PET_CHIPS, PRODUCTS, accountPets, membershipPerks, type Pet, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { LogCard } from "@/components/v2/log-card";
@@ -28,14 +28,20 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
         <div className="absolute inset-0 bg-gradient-to-b from-[#19242B]/45 via-transparent to-[#19242B]/80" />
         <div className="relative flex h-full flex-col px-5 pb-16 pt-6 lg:px-8 lg:pb-10">
           <div className="flex items-center justify-between">
-            <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="h-6 w-auto lg:invisible" />
+            <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="h-auto w-[150px] min-w-0 shrink lg:invisible" />
             <div className="flex items-center gap-2">
               {/* Both circles are 44px outside to outside: 40px avatar plus its 2px white ring. */}
               {pets.length > MAX_PET_CHIPS ? (
                 <PetPicker pets={pets} current={pet} base="/v2" tone="hero" />
               ) : (
-                <Link href={href(`?pet=${other.id}`)} aria-label={`Switch to ${other.name}`} className="flex size-11 items-center justify-center">
-                  <Avatar pet={other} size={40} ring />
+                <Link
+                  href={href(`?pet=${other.id}`)}
+                  aria-label={`Switch to ${other.name}`}
+                  className="inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#19242B]/35 py-1 pl-1 pr-3.5 text-[14.5px] font-semibold ring-1 ring-white/45 backdrop-blur-sm hover:bg-[#19242B]/50"
+                >
+                  <Avatar pet={other} size={34} />
+                  {other.name}
+                  <ArrowLeftRight className="size-4" />
                 </Link>
               )}
               <Link href={href("/pets/new")} aria-label="Add a pet" className="flex size-11 items-center justify-center rounded-full border-2 border-white/45 hover:bg-white/10">
