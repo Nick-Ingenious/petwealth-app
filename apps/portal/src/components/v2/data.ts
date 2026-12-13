@@ -566,7 +566,7 @@ export const JOURNEY = {
   plan: [
     { done: true, title: "Read Mochi's results" },
     { done: false, title: "Share results with her vet" },
-    { done: false, title: "Brush 30 days in a row" },
+    { done: false, title: "Brush every day" },
     { done: false, title: "Follow-up oral test in June" },
   ],
 };
