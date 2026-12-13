@@ -60,6 +60,22 @@ const KITS: Record<Species, Record<Panel, number>> = {
   },
 };
 
+/** Booklet illustrations for the collection steps, keyed by file name (see COLLECT in data). */
+export const IFU: Record<string, number> = {
+  "prep-gloves": require("../../../assets/ifu/prep-gloves.webp"),
+  "seal-specimen-bag": require("../../../assets/ifu/seal-specimen-bag.webp"),
+  "fec-write-date": require("../../../assets/ifu/fec-write-date.webp"),
+  "fec-open-tube": require("../../../assets/ifu/fec-open-tube.webp"),
+  "fec-scoop-sample": require("../../../assets/ifu/fec-scoop-sample.webp"),
+  "fec-avoid-overfill": require("../../../assets/ifu/fec-avoid-overfill.webp"),
+  "fec-secure-scoop-cap": require("../../../assets/ifu/fec-secure-scoop-cap.webp"),
+  "ora-write-date": require("../../../assets/ifu/ora-write-date.webp"),
+  "ora-open-swab-pouch": require("../../../assets/ifu/ora-open-swab-pouch.webp"),
+  "ora-lift-lip": require("../../../assets/ifu/ora-lift-lip.webp"),
+  "ora-swab-gumline": require("../../../assets/ifu/ora-swab-gumline.webp"),
+  "ora-insert-break-swab": require("../../../assets/ifu/ora-insert-break-swab.webp"),
+};
+
 /** Packshot for a product: the Complete Health Kit box, or the single-test kit for the species. */
 export const packshot = (id: "complete" | Panel, species: Species) => (id === "complete" ? COMPLETE_BOX : KITS[species][id]);
 

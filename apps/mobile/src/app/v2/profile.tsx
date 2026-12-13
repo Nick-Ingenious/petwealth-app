@@ -1,6 +1,6 @@
 import { View } from "react-native";
 import { router } from "expo-router";
-import { Bell, CircleHelp, Gift, LogOut, Package, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react-native";
+import { Bell, CircleHelp, Gift, LogOut, Package, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { PETS, planById } from "@/components/v2/data";
 import { Avatar, Display, Eyebrow, List, MockGate, MockNote, Page, Row, SectionTitle, href, money, v2 } from "@/components/v2/ui";
@@ -78,6 +78,9 @@ export default function V2Profile() {
           </Row>
           <Row to="/refer" icon={<Icon Of={Gift} />}>
             <Label title="Give 20%, get 20%" sub="1 reward ready to use" />
+          </Row>
+          <Row to="/register" icon={<Icon Of={ScanLine} />}>
+            <Label title="Register a kit" sub="Scan the tube to link it to your pet" />
           </Row>
           <Row to="/shop" icon={<Icon Of={ShoppingBag} />}>
             <Label title="Shop tests" sub="Fecal, oral, respiratory or all three" />

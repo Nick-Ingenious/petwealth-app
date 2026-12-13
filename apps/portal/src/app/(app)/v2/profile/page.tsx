@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Bell, CircleHelp, CreditCard, Gift, Package, ShoppingBag, User } from "lucide-react";
+import { Bell, CircleHelp, CreditCard, Gift, Package, ScanLine, ShoppingBag, User } from "lucide-react";
 import { PETS, planById } from "@/components/v2/data";
 import { Avatar, Display, Eyebrow, List, Row, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
@@ -57,6 +57,12 @@ export default async function V2Profile() {
               <span className="flex items-center gap-3">
                 <CreditCard className={icon} />
                 <span className="text-[15.5px] font-semibold">Add Miso to membership</span>
+              </span>
+            </Row>
+            <Row to="/register">
+              <span className="flex items-center gap-3">
+                <ScanLine className={icon} />
+                <span className="text-[15.5px] font-semibold">Register a kit</span>
               </span>
             </Row>
             <Row to="/shop">

@@ -3,7 +3,7 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, Check, Plus } from "lucide-react-native";
+import { ArrowRight, Check, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById } from "@/components/v2/data";
 import {
@@ -161,8 +161,24 @@ export default function V2Home() {
             ))}
           </ScrollView>
 
+          {/* Got a kit in hand */}
+          <Card onPress={() => go("/register")} label="Register a kit" style={{ marginTop: 28, flexDirection: "row", alignItems: "center", gap: 16 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center" }}>
+              <ScanLine size={20} color="#FFFFFF" />
+            </View>
+            <View style={{ flex: 1 }}>
+              <T weight="bold" size={16}>
+                Got a kit? Register it
+              </T>
+              <T size={14} color={v2.body}>
+                Scan the QR code on the tube to link it to your pet.
+              </T>
+            </View>
+            <ArrowRight size={20} color={v2.body} />
+          </Card>
+
           {/* Refer */}
-          <Card onPress={() => go("/refer")} label="Give 20%, get 20%" style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <Card onPress={() => go("/refer")} label="Give 20%, get 20%" style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 16 }}>
             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.lilac, alignItems: "center", justifyContent: "center" }}>
               <T size={17} style={{ fontFamily: fonts.display, lineHeight: 21 }}>
                 20%

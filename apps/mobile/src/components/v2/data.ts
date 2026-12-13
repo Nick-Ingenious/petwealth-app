@@ -136,6 +136,79 @@ export const WHAT_IT_MEANS: Record<string, string> = {
     "A microscopic parasite that's common in cats, especially in multi-cat homes. It can come and go, so a cat can carry it without obvious signs.",
 };
 
+// ── Kit registration ────────────────────────────────────────────────────
+
+/** Sample kit IDs the register mockup recognizes. Any other ID shows the "can't find it" state. */
+export interface SampleKit {
+  code: string;
+  species: Species;
+  panel: Panel;
+}
+export const SAMPLE_KITS: SampleKit[] = [
+  { code: "FRES-001-937", species: "dog", panel: "fecal" },
+  { code: "FREO-014-262", species: "cat", panel: "oral" },
+];
+export const kitByCode = (code: string | null | undefined) =>
+  SAMPLE_KITS.find((k) => k.code === (code ?? "").trim().toUpperCase().replace(/\s+/g, ""));
+
+/** Same as the live app: kits registered together ship in one mailer. */
+export const MAX_KITS_PER_MAILER = 10;
+export const DROP_OFF_WITHIN_DAYS = 6;
+
+/** What the kit card says under its name. Never quote the oral count as a stat. */
+export function kitStat(k: SampleKit) {
+  if (k.panel === "oral") return "Bacteria below the gumline";
+  const n = { dog: { fecal: 28, respiratory: 11 }, cat: { fecal: 27, respiratory: 6 } }[k.species][k.panel];
+  return `Tests for ${n} pathogens`;
+}
+
+/**
+ * Collection steps from the printed booklet (IFU v3), as the live kit page shows them. The
+ * booklet is the source of truth. image: file name in the ifu folder, without extension.
+ */
+export interface CollectStep {
+  image: string;
+  text: string;
+}
+const GLOVES: CollectStep = { image: "prep-gloves", text: "Put on both gloves before handling the collection materials." };
+const SEAL: CollectStep = { image: "seal-specimen-bag", text: "Check the cap is tight, then seal the tube inside the specimen bag." };
+export const COLLECT: Record<"fecal" | "oral", { intro: string; steps: CollectStep[] }> = {
+  fecal: {
+    intro: "Use a fresh sample, collected within a few hours.",
+    steps: [
+      GLOVES,
+      { image: "fec-write-date", text: "Write today's date on the tube label." },
+      { image: "fec-open-tube", text: "Twist off the cap with the scoop attached. Keep the tube upright." },
+      { image: "fec-scoop-sample", text: "Scoop about half a scoop of stool, about the size of a pea." },
+      { image: "fec-avoid-overfill", text: "Don't overfill, and keep out soil, grass, litter and urine." },
+      { image: "fec-secure-scoop-cap", text: "Put the scoop cap back and twist until it's tight." },
+      SEAL,
+    ],
+  },
+  oral: {
+    intro: "Collect before your pet eats or drinks, if you can.",
+    steps: [
+      GLOVES,
+      { image: "ora-write-date", text: "Write today's date on the tube label." },
+      { image: "ora-open-swab-pouch", text: "Open the swab pouch from the handle end. Never touch the tip." },
+      { image: "ora-lift-lip", text: "Lift the lip to show the outer gum line, where teeth meet gums." },
+      { image: "ora-swab-gumline", text: "Swab the gum line for 10 seconds, rotating in small circles." },
+      { image: "ora-insert-break-swab", text: "Put the tip in the tube, break the shaft at the breakpoint, and cap it." },
+      SEAL,
+    ],
+  },
+};
+export const collectFor = (panel: Panel) => (panel === "respiratory" ? null : COLLECT[panel]);
+
+/** After registering: the four steps the live kit page tracks, then results. */
+export const KIT_PATH = [
+  { id: "activate", title: "Register kit" },
+  { id: "collect", title: "Collect the sample" },
+  { id: "pack", title: "Pack the mailer" },
+  { id: "ship", title: "Ship to the lab" },
+  { id: "results", title: "Get results" },
+] as const;
+
 // ── Amount found (Ct) ───────────────────────────────────────────────────
 
 /**

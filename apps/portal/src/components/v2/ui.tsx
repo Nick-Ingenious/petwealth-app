@@ -64,6 +64,7 @@ function Rail({ tab, dark }: { tab?: Tab; dark?: boolean }) {
         ))}
       </nav>
       <div className={`mt-8 space-y-1 border-t pt-6 text-[14px] ${dark ? "border-white/10" : "border-[#19242B]/10"}`}>
+        <Link href={href("/register")} className={`block rounded-full px-4 py-2 ${quiet}`}>Register a kit</Link>
         <Link href={href("/shop")} className={`block rounded-full px-4 py-2 ${quiet}`}>Shop tests</Link>
         <Link href={href("/membership")} className={`block rounded-full px-4 py-2 ${quiet}`}>Membership</Link>
         <Link href={href("/refer")} className={`block rounded-full px-4 py-2 ${quiet}`}>Give 20%, get 20%</Link>
