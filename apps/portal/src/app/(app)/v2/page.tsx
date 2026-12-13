@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react";
 import { JOURNEY, PETS, PRODUCTS, membershipPerks, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
+import { LogCard } from "@/components/v2/log-card";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Home (v2 mockup)" };
@@ -102,6 +103,9 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             ) : (
               <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
             )}
+
+            {/* Log: brushing, poop, gums and the rest */}
+            <LogCard pet={pet} className="mt-4" />
 
             {/* Refer */}
             <Link href={href("/refer")} className="relative mt-4 block overflow-hidden rounded-[28px] bg-[#CAB3FF] p-6 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.08)]">

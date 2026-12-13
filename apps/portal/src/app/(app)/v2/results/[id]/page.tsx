@@ -129,7 +129,16 @@ export default async function V2Result({ params, searchParams }: { params: Promi
 
         {before.length ? (
           <>
-            <SectionTitle className="mt-8">Logged before this test</SectionTitle>
+            <SectionTitle
+              className="mt-8"
+              right={
+                <Link href={href(`/log?pet=${pet.id}`)} className="text-[14.5px] font-semibold text-[#0E4655]">
+                  See all
+                </Link>
+              }
+            >
+              Logged before this test
+            </SectionTitle>
             <p className="-mt-2 mb-3 text-[14.5px] leading-[22px] text-[#4A5565]">
               What you noticed in the 30 days before {pet.name}&apos;s sample. It&apos;s included when you share these results with {pet.pron} vet.
             </p>

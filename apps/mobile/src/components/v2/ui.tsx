@@ -1237,21 +1237,27 @@ export function HealthLogList({ entries, showPet, style }: { entries: LogEntry[]
             </View>
             <View style={{ flex: 1 }}>
               <T weight="bold" size={15}>
-                {"Irregular poop" + (showPet ? " · " + pet.name : "")}
+                {t.title + (showPet ? " · " + pet.name : "")}
               </T>
               <T weight="semibold" size={12.5} color={v2.body} style={{ letterSpacing: 0.8, textTransform: "uppercase" }}>
                 {t.when}
               </T>
-              <T size={14.5} style={{ marginTop: 4, lineHeight: 21 }}>
-                {t.look}
-              </T>
-              <T size={14} color={v2.body} style={{ lineHeight: 20 }}>
-                {"Ate: " + t.ate.toLowerCase()}
-              </T>
+              {t.detail.map((d, j) => (
+                <T key={d} size={j ? 14 : 14.5} color={j ? v2.body : v2.ink} style={{ marginTop: j ? 0 : 4, lineHeight: j ? 20 : 21 }}>
+                  {d}
+                </T>
+              ))}
               {e.note ? (
                 <T size={14} color={v2.body} style={{ marginTop: 4, lineHeight: 20, fontStyle: "italic" }}>
                   {"\u201C" + e.note + "\u201D"}
                 </T>
+              ) : null}
+              {e.photo ? (
+                <View style={{ marginTop: 6, alignSelf: "flex-start", borderRadius: 999, backgroundColor: "#F3ECE3", paddingHorizontal: 10, paddingVertical: 4 }}>
+                  <T weight="semibold" size={12.5} color={v2.body}>
+                    1 photo
+                  </T>
+                </View>
               ) : null}
             </View>
           </View>

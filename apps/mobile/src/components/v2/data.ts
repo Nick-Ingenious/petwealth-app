@@ -351,26 +351,70 @@ export type PoopLook = (typeof POOP_LOOK)[number]["id"];
 /** True when any picked sign is one to talk to a vet about soon. */
 export const poopNeedsVet = (look: readonly string[]) => POOP_LOOK.some((l) => "vet" in l && look.includes(l.id));
 
-/** "Today" for the sample data, so counts like "this month" don't drift. */
+/** "Today" for the sample data, so dates like "Dec 11" line up. */
 export const SAMPLE_TODAY = "2026-12-12";
 
-/** One saved health log entry. Sample data: new logs from the form aren't saved. */
+/**
+ * What can be logged from Home. Each kind ties to the test that looks into it, so an entry shows on
+ * that test's result and the confirmation can suggest the test. Brushing only feeds the streak.
+ */
+export const LOG_KINDS = [
+  { id: "brush", label: "Brushed teeth", title: "Log a brush", panel: "oral" },
+  { id: "poop", label: "Irregular poop", title: "Log an irregular poop", panel: "fecal" },
+  {
+    id: "vomit",
+    label: "Vomiting",
+    title: "Log vomiting",
+    panel: "fecal",
+    hint: "Once, about an hour after dinner",
+    vet: "If it happens more than once in a day, there's blood, or they won't eat, talk with a vet.",
+  },
+  {
+    id: "gums",
+    label: "Bleeding gums",
+    title: "Log bleeding gums",
+    panel: "oral",
+    hint: "A little blood on the chew toy",
+    vet: "Bleeding gums can be an early sign of gum disease. Worth a vet's eye if it keeps happening.",
+  },
+  {
+    id: "tooth",
+    label: "Lost or broken tooth",
+    title: "Log a lost or broken tooth",
+    panel: "oral",
+    hint: "Found a small tooth near the bed",
+    vet: "A lost or broken adult tooth can hurt. Worth having a vet take a look.",
+  },
+  { id: "breath", label: "Bad breath", title: "Log bad breath", panel: "oral", hint: "Stronger than usual for a few days" },
+  { id: "cough", label: "Coughing or sneezing", title: "Log coughing or sneezing", panel: "respiratory", hint: "Sneezing fits after waking up" },
+  { id: "other", label: "Something else", title: "Log something else", panel: null, hint: "Scratching the ears more than usual" },
+] as const;
+
+export type LogKind = (typeof LOG_KINDS)[number]["id"];
+export const logKind = (id: string) => LOG_KINDS.find((k) => k.id === id);
+
+/** One saved health log entry. Sample data: new logs from the forms aren't saved. */
 export interface LogEntry {
   id: string;
   petId: string;
+  kind: Exclude<LogKind, "brush">;
   /** ISO date. */
   date: string;
   time: (typeof POOP_TIME)[number];
-  look: PoopLook[];
-  ate: (typeof POOP_ATE)[number]["id"][];
+  /** Irregular poop only. */
+  look?: PoopLook[];
+  ate?: (typeof POOP_ATE)[number]["id"][];
   note?: string;
+  photo?: boolean;
 }
 
 export const HEALTH_LOG: LogEntry[] = [
-  { id: "log-kaia-3", petId: "kaia", date: "2026-12-11", time: "Morning", look: ["hard"], ate: ["usual"] },
-  { id: "log-kaia-2", petId: "kaia", date: "2026-12-05", time: "Evening", look: ["loose", "mucus"], ate: ["new-food", "treats"], note: "Switched to a new kibble on Dec 3." },
-  { id: "log-kaia-1", petId: "kaia", date: "2026-11-27", time: "Afternoon", look: ["loose"], ate: ["scraps"], note: "Had turkey at Thanksgiving." },
-  { id: "log-miso-1", petId: "miso", date: "2026-12-02", time: "Overnight", look: ["loose"], ate: ["got-into"], note: "Got into the dog's food." },
+  { id: "log-kaia-4", petId: "kaia", kind: "poop", date: "2026-12-11", time: "Morning", look: ["hard"], ate: ["usual"] },
+  { id: "log-kaia-3", petId: "kaia", kind: "poop", date: "2026-12-05", time: "Evening", look: ["loose", "mucus"], ate: ["new-food", "treats"], note: "Switched to a new kibble on Dec 3." },
+  { id: "log-kaia-2", petId: "kaia", kind: "gums", date: "2026-12-01", time: "Evening", note: "A little blood on her rope toy.", photo: true },
+  { id: "log-kaia-1", petId: "kaia", kind: "poop", date: "2026-11-27", time: "Afternoon", look: ["loose"], ate: ["scraps"], note: "Had turkey at Thanksgiving." },
+  { id: "log-miso-2", petId: "miso", kind: "cough", date: "2026-12-10", time: "Morning", note: "Sneezing fits after waking up." },
+  { id: "log-miso-1", petId: "miso", kind: "poop", date: "2026-12-02", time: "Overnight", look: ["loose"], ate: ["got-into"], note: "Got into the dog's food." },
 ];
 
 const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
@@ -378,30 +422,39 @@ const shortDate = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateStrin
 /** A pet's log, newest first. */
 export const logsFor = (petId?: string) => HEALTH_LOG.filter((e) => !petId || e.petId === petId).sort((a, b) => b.date.localeCompare(a.date));
 
-/** Plain text for one entry: "Dec 5, evening", "Loose or watery, Mucus", "New food, Treats or chews". */
-export const logText = (e: LogEntry) => ({
-  when: `${shortDate(e.date)}, ${e.time.toLowerCase()}`,
-  look: POOP_LOOK.filter((l) => e.look.includes(l.id)).map((l) => l.label).join(", "),
-  ate: POOP_ATE.filter((a) => e.ate.includes(a.id)).map((a) => a.label).join(", ") || "Not sure",
-});
+/** Plain text for one entry: its title, "Dec 5, evening", and detail lines (what it looked like, what they ate). */
+export function logText(e: LogEntry) {
+  const detail: string[] = [];
+  if (e.look?.length) detail.push(POOP_LOOK.filter((l) => e.look!.includes(l.id)).map((l) => l.label).join(", "));
+  if (e.ate) detail.push("Ate: " + (POOP_ATE.filter((a) => e.ate!.includes(a.id)).map((a) => a.label.toLowerCase()).join(", ") || "not sure"));
+  return { title: logKind(e.kind)!.label, when: `${shortDate(e.date)}, ${e.time.toLowerCase()}`, detail };
+}
 
-/** Logs in the 30 days up to a fecal result's date: what was happening at home before the test. */
-export function logsBeforeResult(r: Result): LogEntry[] {
-  if (r.panel !== "fecal") return [];
-  // r.date is "Dec 9, 2026". Parsed by hand: Hermes on mobile doesn't reliably parse that format.
+/** A result's date as a timestamp. r.date is "Dec 9, 2026", parsed by hand: Hermes on mobile doesn't reliably parse that format. */
+function resultTime(r: Result) {
   const [mon, day, year] = r.date.replace(",", "").split(" ");
   const month = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].indexOf(mon!);
-  const end = new Date(Number(year), month, Number(day), 23, 59, 59).getTime();
+  return new Date(Number(year), month, Number(day)).getTime();
+}
+
+/** The pet's test for this panel from the last 90 days, if any. A log then points to it instead of selling the test again. */
+export function recentResult(petId: string, panel: Panel): Result | undefined {
+  const [y, m, d] = SAMPLE_TODAY.split("-").map(Number);
+  const since = new Date(y!, m! - 1, d!).getTime() - 90 * 24 * 3600 * 1000;
+  return RESULTS.filter((r) => r.petId === petId && r.panel === panel && resultTime(r) >= since).sort((a, b) => resultTime(b) - resultTime(a))[0];
+}
+
+/** Logs tied to a result's test in the 30 days up to its date: what was happening at home before the test. */
+export function logsBeforeResult(r: Result): LogEntry[] {
+  const end = resultTime(r) + 24 * 3600 * 1000 - 1;
   const start = end - 30 * 24 * 3600 * 1000;
   return logsFor(r.petId).filter((e) => {
+    if (logKind(e.kind)!.panel !== r.panel) return false;
     const [y, m, dd] = e.date.split("-").map(Number);
     const t = new Date(y!, m! - 1, dd!, 12).getTime();
     return t >= start && t <= end;
   });
 }
-
-/** How many logs a pet has this month. */
-export const logsThisMonth = (petId: string) => logsFor(petId).filter((e) => e.date.slice(0, 7) === SAMPLE_TODAY.slice(0, 7)).length;
 
 /** Sample vet on file, for the share-with-your-vet sheet. */
 export const SAMPLE_VET_EMAIL = "frontdesk@riversidevet.example";

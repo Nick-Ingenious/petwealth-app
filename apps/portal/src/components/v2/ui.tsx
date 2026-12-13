@@ -656,12 +656,16 @@ export function HealthLogList({ entries, showPet, className = "" }: { entries: L
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-bold">
-                Irregular poop{showPet ? " · " + pet.name : ""}
+                {t.title}{showPet ? " · " + pet.name : ""}
               </span>
               <span className="block text-[13px] font-semibold uppercase tracking-[0.06em] text-[#4A5565]">{t.when}</span>
-              <span className="mt-1 block text-[14.5px] leading-[21px]">{t.look}</span>
-              <span className="block text-[14px] leading-[20px] text-[#4A5565]">Ate: {t.ate.toLowerCase()}</span>
+              {t.detail.map((d, i) => (
+                <span key={d} className={i ? "block text-[14px] leading-[20px] text-[#4A5565]" : "mt-1 block text-[14.5px] leading-[21px]"}>
+                  {d}
+                </span>
+              ))}
               {e.note ? <span className="mt-1 block text-[14px] italic leading-[20px] text-[#4A5565]">&ldquo;{e.note}&rdquo;</span> : null}
+              {e.photo ? <span className="mt-1.5 inline-flex rounded-full bg-[#F3ECE3] px-2.5 py-1 text-[12.5px] font-semibold text-[#4A5565]">1 photo</span> : null}
             </span>
           </li>
         );

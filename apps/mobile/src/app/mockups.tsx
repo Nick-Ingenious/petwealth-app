@@ -29,6 +29,8 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Kit: on its way", "/v2/kits/FRES-001-937?step=shipped&pet=kaia", "FedEx tracking until results"],
       ["Plan", "/v2/plan", "Health journey: winding timeline, action plan, brushing streak"],
       ["Log an irregular poop", "/v2/log/poop", "What it looked like, when, what they ate; vet prompt for blood, worms or straining"],
+      ["Log bleeding gums", "/v2/log/gums", "Short log from Home: when, a note, a photo; vet prompt and the oral test"],
+      ["Health log", "/v2/log", "Everything logged for a pet, newest first"],
       ["Plan, no membership yet", "/v2/plan?pet=miso", "The same journey, locked, with what membership adds"],
       ["Ask", "/v2/ask", "Questions for the care team (sample thread, not wired)"],
       ["Profile", "/v2/profile", "Pets, membership, orders, refer, shop, notifications"],

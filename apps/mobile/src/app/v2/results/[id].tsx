@@ -167,7 +167,9 @@ export default function V2Result() {
 
           {before.length ? (
             <>
-              <SectionTitle style={{ marginTop: 32 }}>Logged before this test</SectionTitle>
+              <SectionTitle style={{ marginTop: 32 }} right={<TextLink to={`/log?pet=${pet.id}`}>See all</TextLink>}>
+                Logged before this test
+              </SectionTitle>
               <T size={14.5} color={v2.body} style={{ marginTop: -4, marginBottom: 12, lineHeight: 22 }}>
                 {"What you noticed in the 30 days before " + pet.name + "'s sample. It's included when you share these results with " + pet.pron + " vet."}
               </T>

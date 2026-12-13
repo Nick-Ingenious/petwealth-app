@@ -1,14 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { PANEL_NAME, PETS, RESULTS, detectedCount, headline, logsFor } from "@/components/v2/data";
+import { PANEL_NAME, PETS, RESULTS, detectedCount, headline } from "@/components/v2/data";
 import {
   Avatar,
   Display,
   Eyebrow,
   FindingsBar,
-  HealthLogList,
-  SectionTitle,
   Shell,
   StatusDot,
   href,
@@ -117,28 +115,6 @@ export default async function V2Results({
           </div>
         </section>
       )}
-
-      {shown.length ? (
-        <section id="health-log" className="mt-8 scroll-mt-6">
-          <SectionTitle
-            right={
-              <Link href={href(petId ? "/log/poop?pet=" + petId : "/log/poop")} className="text-[14.5px] font-semibold text-[#0E4655]">
-                Log something
-              </Link>
-            }
-          >
-            Health log
-          </SectionTitle>
-          <p className="-mt-2 mb-3 text-[14.5px] leading-[22px] text-[#4A5565]">
-            What you noticed at home, next to what the lab found. It goes in the PDF when you share results with your vet.
-          </p>
-          {logsFor(petId).length ? (
-            <HealthLogList entries={logsFor(petId)} showPet={!petId} />
-          ) : (
-            <p className="rounded-[24px] border border-dashed border-[#19242B]/20 p-5 text-[14.5px] text-[#4A5565]">Nothing logged yet.</p>
-          )}
-        </section>
-      ) : null}
 
       <PawpCard className="mt-8" />
 

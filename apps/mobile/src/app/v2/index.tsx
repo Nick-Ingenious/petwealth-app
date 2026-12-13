@@ -5,6 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
+import { LogCard } from "@/components/v2/log-form";
 import { JOURNEY, PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
 import {
   PawpCard,
@@ -142,6 +143,9 @@ export default function V2Home() {
           ) : (
             <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
           )}
+
+          {/* Log: brushing, poop, gums and the rest */}
+          <LogCard pet={pet} style={{ marginTop: 16 }} />
 
           {/* Refer */}
           <Pressable
