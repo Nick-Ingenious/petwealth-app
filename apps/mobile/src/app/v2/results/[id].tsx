@@ -99,7 +99,7 @@ export default function V2Result() {
                         </T>
                       ) : null}
                       <View style={{ marginTop: 16, gap: 8 }}>
-                        <Button compact onPress={() => Linking.openURL(PAWP_URL)} icon={(c) => <Stethoscope size={18} color={c} />}>
+                        <Button compact variant="lilac" onPress={() => Linking.openURL(PAWP_URL)} icon={(c) => <Stethoscope size={18} color={c} />}>
                           Talk with a vet now
                         </Button>
                         <Button compact variant="secondary" onPress={() => setSharing(true)} icon={(c) => <Mail size={18} color={c} />}>

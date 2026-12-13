@@ -75,7 +75,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
                       </p>
                     ) : null}
                     <div className="mt-4 grid gap-2 sm:grid-cols-2">
-                      <a href={PAWP_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#0E4655] px-4 text-[14.5px] font-semibold text-white">
+                      <a href={PAWP_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-[#CAB3FF] px-4 text-[14.5px] font-semibold text-[#19242B] hover:bg-[#B89FFF]">
                         <Stethoscope className="size-4" /> Talk with a vet now
                       </a>
                       <Link href={href(`/results/${r.id}?share=1`)} scroll={false} className="flex min-h-[46px] items-center justify-center gap-2 rounded-full bg-white px-4 text-[14.5px] font-semibold ring-1 ring-[#19242B]/15">

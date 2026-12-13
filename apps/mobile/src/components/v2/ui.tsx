@@ -263,6 +263,8 @@ const BUTTON = {
   primary: { bg: v2.teal, fg: "#FFFFFF", border: undefined },
   secondary: { bg: "#FFFFFF", fg: v2.ink, border: v2.ringLine },
   light: { bg: "#FFFFFF", fg: v2.teal, border: undefined },
+  /** Lilac, as the live "Ask a vet about" pill. */
+  lilac: { bg: v2.lilac, fg: v2.ink, border: undefined },
 } as const;
 
 /** Full-radius pill. Pass `to` (a /v2 path) or `onPress`. */
