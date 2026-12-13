@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Check, Plus, ScanLine } from "lucide-react";
 import { PETS, PRODUCTS, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
-import { Avatar, Card, PawpCard, Eyebrow, FindingsBar, NextPill, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
+import { Avatar, Card, PawpCard, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Home (v2 mockup)" };
@@ -91,9 +91,6 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
                   {pet.name}&apos;s membership year
                 </SectionTitle>
                 <YearTimeline />
-                <div className="mt-5">
-                  <NextPill to={`/results/${latest.id}#share`}>Next: share results with {pet.pron} vet</NextPill>
-                </div>
               </div>
             ) : (
               <Card dark className="mt-6 bg-gradient-to-br from-[#19242B] to-[#143E4A] text-white">

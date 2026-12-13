@@ -156,9 +156,9 @@ export function Button({
 }
 
 /** Full-width dark pill with a round white arrow, as on the home "Next:" row. */
-export function NextPill({ to, children }: { to: string; children: ReactNode }) {
+export function NextPill({ to, children, keepScroll }: { to: string; children: ReactNode; keepScroll?: boolean }) {
   return (
-    <Link href={href(to)} className="flex min-h-[64px] items-center gap-3 rounded-full bg-[#0E4655] py-2 pl-6 pr-2 text-[16px] font-semibold text-white">
+    <Link href={href(to)} scroll={keepScroll ? false : undefined} className="flex min-h-[64px] items-center gap-3 rounded-full bg-[#0E4655] py-2 pl-6 pr-2 text-[16px] font-semibold text-white">
       <span className="flex-1">{children}</span>
       <span className="flex size-12 items-center justify-center rounded-full bg-white text-[#0E4655]">
         <ArrowRight className="size-5" />

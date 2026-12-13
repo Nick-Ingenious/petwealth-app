@@ -15,7 +15,6 @@ import {
   Eyebrow,
   FindingsBar,
   MockGate,
-  NextPill,
   Page,
   PetPhoto,
   SectionTitle,
@@ -127,9 +126,6 @@ export default function V2Home() {
             <View style={{ marginTop: 28 }}>
               <SectionTitle right={<TextLink to="/membership/manage">{`${money(plan.price)}/yr plan`}</TextLink>}>{`${pet.name}'s membership year`}</SectionTitle>
               <YearTimeline />
-              <View style={{ marginTop: 20 }}>
-                <NextPill to={`/results/${latest.id}`}>{`Next: share results with ${pet.pron} vet`}</NextPill>
-              </View>
             </View>
           ) : (
             <DarkCard style={{ marginTop: 24 }}>

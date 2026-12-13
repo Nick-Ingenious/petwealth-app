@@ -7,7 +7,7 @@ import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, Trian
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
 import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
-import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
+import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, List, MockGate, MockNote, NextPill, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 import { fonts } from "@/lib/theme";
 
@@ -188,7 +188,7 @@ export default function V2Result() {
               </View>
 
               <View style={{ marginTop: 32, gap: 12 }}>
-                <Button onPress={() => setSharing(true)} icon={(c) => <Send size={20} color={c} />}>{`Share with ${pet.pron} vet`}</Button>
+                <NextPill onPress={() => setSharing(true)}>{`Next: share results with ${pet.pron} vet`}</NextPill>
                 <Button variant="secondary" icon={(c) => <Download size={20} color={c} />}>
                   Download PDF
                 </Button>

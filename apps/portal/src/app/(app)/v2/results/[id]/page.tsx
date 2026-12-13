@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
 import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById } from "@/components/v2/data";
-import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, MockNote, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
+import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, MockNote, NextPill, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Result (v2 mockup)" };
@@ -143,11 +143,11 @@ export default async function V2Result({ params, searchParams }: { params: Promi
               ))}
             </ol>
 
-            <div id="share" className="mt-8 grid gap-3 sm:grid-cols-2">
-              <Link href={href(`/results/${r.id}?share=1`)} scroll={false} className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-[#0E4655] px-6 text-[16px] font-semibold text-white">
-                <Send className="size-5" /> Share with {pet.pron} vet
-              </Link>
-              <span className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[16px] font-semibold ring-1 ring-[#19242B]/10">
+            <div id="share" className="mt-8 grid gap-3 sm:grid-cols-[1fr_auto]">
+              <NextPill to={`/results/${r.id}?share=1`} keepScroll>
+                Next: share results with {pet.pron} vet
+              </NextPill>
+              <span className="flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-white px-6 text-[16px] font-semibold ring-1 ring-[#19242B]/10 sm:min-h-[64px]">
                 <Download className="size-5" /> Download PDF
               </span>
             </div>
