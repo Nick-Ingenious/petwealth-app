@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, ChevronDown } from "lucide-react";
 import { LOG_KINDS, logText, logsFor, type Pet } from "./data";
 
 const chip =
@@ -10,10 +10,15 @@ const chip =
 
 /**
  * One-tap log chips. "Brushed teeth" logs straight away and adds a day to the streak; the rest open
- * their log form. Set `brush` to false to leave brushing out (the Health log page).
+ * their log form. Set `brush` to false to leave brushing out (the Health log page), and `compact`
+ * to show the three most common with a "More" chip (Home).
  */
-export function LogChips({ pet, brush = true, streak = 12 }: { pet: Pet; brush?: boolean; streak?: number }) {
+export function LogChips({ pet, brush = true, compact = false, streak = 12 }: { pet: Pet; brush?: boolean; compact?: boolean; streak?: number }) {
   const [brushed, setBrushed] = useState(false);
+  // Compact (Home): the three most common, then "More" opens the rest in place.
+  const [all, setAll] = useState(!compact);
+  const kinds = LOG_KINDS.filter((k) => k.id !== "brush");
+  const shown = all ? kinds : kinds.slice(0, 3);
   return (
     <div className="flex flex-wrap gap-2" aria-live="polite">
       {brush ? (
@@ -33,11 +38,17 @@ export function LogChips({ pet, brush = true, streak = 12 }: { pet: Pet; brush?:
           )}
         </button>
       ) : null}
-      {LOG_KINDS.filter((k) => k.id !== "brush").map((k) => (
+      {shown.map((k) => (
         <Link key={k.id} href={`/v2/log/${k.id}?pet=${pet.id}` as never} className={chip}>
           {k.label}
         </Link>
       ))}
+      {all ? null : (
+        <button type="button" onClick={() => setAll(true)} aria-expanded={false} className={chip + " text-[#0E4655]"}>
+          More
+          <ChevronDown className="size-4" />
+        </button>
+      )}
     </div>
   );
 }
@@ -58,7 +69,7 @@ export function LogCard({ pet, className = "" }: { pet: Pet; className?: string 
       </div>
       <p className="mt-1 text-[14.5px] leading-[21px] text-[#4A5565]">Noticed something? Log it so you and {pet.pron} vet can spot patterns.</p>
       <div className="mt-4">
-        <LogChips pet={pet} />
+        <LogChips pet={pet} compact />
       </div>
       {latest ? (
         <Link href={`/v2/log?pet=${pet.id}` as never} className="mt-4 flex items-center gap-3 border-t border-[#19242B]/[0.07] pt-4">

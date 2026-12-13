@@ -213,7 +213,7 @@ function Option({ on, onPress, title, price, body, badge }: { on: boolean; onPre
 }
 
 const PITCH: Record<Panel, { title: string; covers: string }> = {
-  fecal: { title: "Find the cause with a fecal test", covers: "common parasites and bacteria" },
+  fecal: { title: "Find the cause with a fecal test", covers: "parasites, bacteria and viruses" },
   oral: { title: "See what's behind it with an oral test", covers: "the bacteria behind gum disease" },
   respiratory: { title: "See what's behind it with a respiratory test", covers: "common viruses and bacteria" },
 };
@@ -320,16 +320,22 @@ export function TestOffer({ pet, panel }: { pet: Pet; panel: Panel }) {
 
 /**
  * One-tap log chips. "Brushed teeth" logs straight away and adds a day to the streak; the rest open
- * their log screen. Set `brush` to false to leave brushing out (the Health log screen).
+ * their log screen. Set `brush` to false to leave brushing out (the Health log screen), and
+ * `compact` to show the three most common with a "More" chip (Home).
  */
-export function LogChips({ pet, brush = true, streak = 12 }: { pet: Pet; brush?: boolean; streak?: number }) {
+export function LogChips({ pet, brush = true, compact = false, streak = 12 }: { pet: Pet; brush?: boolean; compact?: boolean; streak?: number }) {
   const [brushed, setBrushed] = useState(false);
+  // Compact (Home): the three most common, then "More" opens the rest in place.
+  const [all, setAll] = useState(!compact);
+  const kinds = LOG_KINDS.filter((k) => k.id !== "brush");
+  const shown = all ? kinds : kinds.slice(0, 3);
   return (
     <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }} accessibilityLiveRegion="polite">
       {brush ? <Chip label={brushed ? `Brushed today · Day ${streak + 1}` : "Brushed teeth"} on={brushed} onPress={() => setBrushed(!brushed)} /> : null}
-      {LOG_KINDS.filter((k) => k.id !== "brush").map((k) => (
+      {shown.map((k) => (
         <Chip key={k.id} label={k.label} onPress={() => go(`/log/${k.id}?pet=${pet.id}`)} />
       ))}
+      {all ? null : <Chip label="More" onPress={() => setAll(true)} />}
     </View>
   );
 }
@@ -348,7 +354,7 @@ export function LogCard({ pet, style }: { pet: Pet; style?: StyleProp<ViewStyle>
         {`Noticed something? Log it so you and ${pet.pron} vet can spot patterns.`}
       </T>
       <View style={{ marginTop: 16 }}>
-        <LogChips pet={pet} />
+        <LogChips pet={pet} compact />
       </View>
       {latest ? (
         <Pressable

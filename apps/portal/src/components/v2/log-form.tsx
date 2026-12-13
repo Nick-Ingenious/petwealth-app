@@ -192,7 +192,7 @@ function Option({ on, onClick, title, price, body, badge }: { on: boolean; onCli
 }
 
 const PITCH: Record<Panel, { title: string; covers: string }> = {
-  fecal: { title: "Find the cause with a fecal test", covers: "common parasites and bacteria" },
+  fecal: { title: "Find the cause with a fecal test", covers: "parasites, bacteria and viruses" },
   oral: { title: "See what's behind it with an oral test", covers: "the bacteria behind gum disease" },
   respiratory: { title: "See what's behind it with a respiratory test", covers: "common viruses and bacteria" },
 };
