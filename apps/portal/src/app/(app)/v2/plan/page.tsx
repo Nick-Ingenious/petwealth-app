@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowRight, Check, Flame, Lock } from "lucide-react";
+import { ArrowRight, Check, Lock } from "lucide-react";
+import { BrushStreak } from "@/components/v2/brush-streak";
 import {
   JOURNEY,
   PETS,
@@ -241,28 +242,7 @@ export default async function V2Plan({
               ))}
             </ul>
           </Card>
-          <Card dark>
-            <div className="flex items-center gap-3">
-              <span className="flex size-11 items-center justify-center rounded-full bg-[#FFB27A]/20 text-[#FFB27A]">
-                <Flame className="size-5" />
-              </span>
-              <div>
-                <p className="text-[18px] font-bold">Day 12 of brushing</p>
-                <p className="text-[14px] text-white/70">18 days to the 30-day badge</p>
-              </div>
-            </div>
-            <div className="mt-4 grid grid-cols-10 gap-1.5">
-              {Array.from({ length: 30 }, (_, i) => (
-                <span
-                  key={i}
-                  className={`h-2.5 rounded-full ${i < 12 ? "bg-[#5FC9C4]" : "bg-white/15"}`}
-                />
-              ))}
-            </div>
-            <span className="mt-5 flex min-h-[52px] items-center justify-center rounded-full bg-white text-[15.5px] font-semibold text-[#0E4655]">
-              Log tonight&apos;s brush
-            </span>
-          </Card>
+          <BrushStreak />
         </div>
       )}
       {preview ? (

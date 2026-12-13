@@ -46,6 +46,9 @@ export default function V2Plan() {
   // A pet without a membership sees the same journey as a preview: what joining would add, locked.
   const preview = !pet.member;
   const [done, setDone] = useState(() => JOURNEY.plan.map((p) => p.done));
+  /** "Log tonight's brush" adds a day to the streak on this screen only. */
+  const [brushed, setBrushed] = useState(false);
+  const day = STREAK + (brushed ? 1 : 0);
   const doneCount = done.filter(Boolean).length;
 
   return (
@@ -161,7 +164,7 @@ export default function V2Plan() {
             <Card dark>
               <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8 }}>
                 <T weight="bold" size={34} color="#FFFFFF" style={{ lineHeight: 40 }}>
-                  {`Day ${STREAK}`}
+                  {`Day ${day}`}
                 </T>
                 <T size={14.5} color={v2.white70}>
                   {`of ${GOAL}`}
@@ -175,22 +178,43 @@ export default function V2Plan() {
                       width: 14,
                       height: 14,
                       borderRadius: 7,
-                      backgroundColor: i < STREAK ? MINT : "rgba(255,255,255,0.12)",
+                      backgroundColor: i < day ? MINT : "rgba(255,255,255,0.12)",
                     }}
                   />
                 ))}
               </View>
               <T size={14.5} color={v2.white80} style={{ marginTop: 14 }}>
-                {`Keep it going tonight. ${GOAL - STREAK} days to the 30-day badge.`}
+                {brushed
+                  ? `Nice work. ${GOAL - day} days to the 30-day badge.`
+                  : `Keep it going tonight. ${GOAL - day} days to the 30-day badge.`}
               </T>
-              <Button variant="light" compact style={{ marginTop: 16 }}>
-                {"Log tonight's brush"}
-              </Button>
+              {brushed ? (
+                <View
+                  accessibilityLiveRegion="polite"
+                  style={{ marginTop: 16, minHeight: 48, flexDirection: "row", alignItems: "center", justifyContent: "space-between", borderRadius: 999, backgroundColor: "rgba(255,255,255,0.1)", paddingLeft: 20, paddingRight: 6 }}
+                >
+                  <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                    <Check size={16} color={MINT} strokeWidth={3} />
+                    <T weight="semibold" size={15.5} color="#FFFFFF">
+                      Logged for tonight
+                    </T>
+                  </View>
+                  <Pressable accessibilityRole="button" onPress={() => setBrushed(false)} hitSlop={8} style={{ minHeight: 44, justifyContent: "center", paddingHorizontal: 14 }}>
+                    <T weight="semibold" size={14.5} color={v2.white80}>
+                      Undo
+                    </T>
+                  </Pressable>
+                </View>
+              ) : (
+                <Button variant="light" compact style={{ marginTop: 16 }} onPress={() => setBrushed(true)}>
+                  {"Log tonight's brush"}
+                </Button>
+              )}
             </Card>
 
             <MockNote light>
-              Mockup: the checklist toggles on this screen only. The streak and dates are sample
-              data.
+              Mockup: the checklist and brush log work on this screen only. The streak and dates are
+              sample data.
             </MockNote>
           </>
         )}
