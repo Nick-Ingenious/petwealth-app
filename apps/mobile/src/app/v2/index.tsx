@@ -3,9 +3,9 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, Check, Lock, Plus, ScanLine } from "lucide-react-native";
+import { ArrowRight, CalendarClock, Check, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
+import { JOURNEY, PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
 import {
   PawpCard,
   TestPrice,
@@ -39,6 +39,8 @@ export default function V2Home() {
   const other = PETS.find((p) => p.id !== pet.id)!;
   const latest = RESULTS.find((r) => r.petId === pet.id)!;
   const plan = planById("complete");
+  /** The first upcoming step of the membership year: the next test and when. */
+  const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const heroH = Math.max(460, Math.round(height * 0.62));
@@ -124,10 +126,19 @@ export default function V2Home() {
 
           {/* Membership year, or the way in for a pet without one */}
           {pet.member ? (
-            <View style={{ marginTop: 28 }}>
-              <SectionTitle right={<TextLink to="/membership/manage">{`${money(plan.price)}/yr plan`}</TextLink>}>{`${pet.name}'s membership year`}</SectionTitle>
-              <YearTimeline />
-            </View>
+            <Card onPress={() => go("/plan")} label={`Next scheduled test: ${nextTest.title}, ${nextTest.when}`} style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 16 }}>
+              <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: "#F1EBFF", alignItems: "center", justifyContent: "center" }}>
+                <CalendarClock size={20} color={v2.teal} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Eyebrow>Next scheduled test</Eyebrow>
+                <T weight="bold" size={16} style={{ marginTop: 2 }}>
+                  {nextTest.title}
+                </T>
+                <T size={14} color={v2.body}>{`${nextTest.when} · included in ${pet.name}'s membership`}</T>
+              </View>
+              <ArrowRight size={20} color={v2.body} />
+            </Card>
           ) : (
             <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
           )}

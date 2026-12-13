@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Check, Lock, Plus, ScanLine } from "lucide-react";
-import { PETS, PRODUCTS, membershipPerks, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
+import { ArrowRight, CalendarClock, Check, Lock, Plus, ScanLine } from "lucide-react";
+import { JOURNEY, PETS, PRODUCTS, membershipPerks, type Pet, RESULTS, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
@@ -13,6 +13,8 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
   const other = PETS.find((p) => p.id !== pet.id)!;
   const latest = RESULTS.find((r) => r.petId === pet.id)!;
   const plan = planById("complete");
+  /** The first upcoming step of the membership year: the next test and when. */
+  const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
   const n = detectedCount(latest);
 
   return (
@@ -86,12 +88,17 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
 
             {/* Membership year, or the way in for a pet without one */}
             {pet.member ? (
-              <div className="mt-6">
-                <SectionTitle right={<Link href={href("/membership/manage")} className="text-[14.5px] font-semibold text-[#0E4655]">{money(plan.price)}/yr plan</Link>}>
-                  {pet.name}&apos;s membership year
-                </SectionTitle>
-                <YearTimeline />
-              </div>
+              <Link href={href("/plan")} className="mt-4 flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#F1EBFF] text-[#0E4655]">
+                  <CalendarClock className="size-5" />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#4A5565]">Next scheduled test</span>
+                  <span className="mt-0.5 block text-[16px] font-bold">{nextTest.title}</span>
+                  <span className="block text-[14px] text-[#4A5565]">{nextTest.when} · included in {pet.name}&apos;s membership</span>
+                </span>
+                <ArrowRight className="size-5 text-[#4A5565]" />
+              </Link>
             ) : (
               <MembershipPreview pet={pet} price={plan.price} save={plan.save} />
             )}

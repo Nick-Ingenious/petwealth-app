@@ -11,7 +11,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
   {
     title: "Redesign (v2)",
     items: [
-      ["Home", "/v2", "Pet hero, latest result, membership year, one-off tests, refer"],
+      ["Home", "/v2", "Pet hero, latest result, next scheduled test, one-off tests, refer"],
       ["Home: pet without membership", "/v2?pet=miso", "Membership card in place of the year"],
       ["Results", "/v2/results", "All results, filter by pet"],
       ["Results, before the first test", "/v2/results?empty=1", "Order a kit or register one"],
