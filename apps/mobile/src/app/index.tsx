@@ -282,6 +282,19 @@ export default function Dashboard() {
 
       {/* Sheet */}
       <View style={{ marginTop: -25, borderTopLeftRadius: 18, borderTopRightRadius: 18, backgroundColor: colors.canvas, paddingHorizontal: 14, paddingTop: 12, gap: 14 }}>
+        {/* Staff and invited testers only (the portal's APP_V2 flag); hidden for everyone else. */}
+        {home.data?.features?.appV2 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/v2")}
+            style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 999, backgroundColor: colors.lilac, paddingHorizontal: 20 }}
+          >
+            <T weight="semibold" size={15} style={{ flex: 1 }}>
+              Try the new app (preview)
+            </T>
+            <ArrowRight size={18} color={colors.ink} />
+          </Pressable>
+        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }} style={{ borderRadius: 999, backgroundColor: colors.tabTrack }}>
           <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, padding: 4, flexGrow: 1 }}>
             {TABS.map((t) => {

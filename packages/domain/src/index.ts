@@ -12,3 +12,4 @@ export * from "./pathogens";
 export * from "./acquisition";
 export * from "./unit-economics";
 export * from "./revenue";
+export * from "./app-v2";

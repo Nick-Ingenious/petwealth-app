@@ -10,7 +10,7 @@ import { colors } from "@/lib/theme";
  * (apps/portal/src/app/(app)/kits/[code]/instructions.tsx). The booklet in the kit is the source
  * of truth; these mirror it panel by panel.
  */
-const IFU = {
+export const IFU = {
   "fec-avoid-overfill": require("../../../assets/ifu/fec-avoid-overfill.webp"),
   "fec-liquid-stool-swab": require("../../../assets/ifu/fec-liquid-stool-swab.webp"),
   "fec-open-tube": require("../../../assets/ifu/fec-open-tube.webp"),

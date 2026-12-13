@@ -4,12 +4,18 @@ import { revalidatePath } from "next/cache";
 import { cancelMyPickup, getMyPickupDays, markSampleCollected, scheduleMyPickup, switchMyMailerToPrintedLabel } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
+/** The kit page, live and v2 (behind the APP_V2 flag), shows the change on its next render. */
+function refreshKit(code: string) {
+  revalidatePath(`/kits/${code}`);
+  revalidatePath(`/v2/kits/${code}`);
+}
+
 export async function sampleCollectedAction(code: string): Promise<ActionResult> {
   const r = await runAction(async (ctx) => {
     await markSampleCollected(ctx, code);
     return undefined;
   });
-  if (r.ok) revalidatePath(`/kits/${code}`);
+  if (r.ok) refreshKit(code);
   return r;
 }
 
@@ -19,7 +25,7 @@ export async function printableLabelAction(code: string, mailerId: string): Prom
     await switchMyMailerToPrintedLabel(ctx, mailerId);
     return undefined;
   });
-  if (r.ok) revalidatePath(`/kits/${code}`);
+  if (r.ok) refreshKit(code);
   return r;
 }
 
@@ -34,7 +40,7 @@ export async function schedulePickupAction(code: string, mailerId: string, input
     await scheduleMyPickup(ctx, mailerId, input);
     return undefined;
   });
-  if (r.ok) revalidatePath(`/kits/${code}`);
+  if (r.ok) refreshKit(code);
   return r;
 }
 
@@ -43,6 +49,6 @@ export async function cancelPickupAction(code: string, mailerId: string): Promis
     await cancelMyPickup(ctx, mailerId);
     return undefined;
   });
-  if (r.ok) revalidatePath(`/kits/${code}`);
+  if (r.ok) refreshKit(code);
   return r;
 }
