@@ -373,11 +373,14 @@ export function PetPhoto({
   className = "",
   sizes = "100vw",
   priority,
+  focus = "62% 40%",
 }: {
   pet: Pet;
   className?: string;
   sizes?: string;
   priority?: boolean;
+  /** Crop focus as an object-position, e.g. "0% 40%" to keep the face clear of text on the left. */
+  focus?: string;
 }) {
   if (pet.photo) {
     return (
@@ -387,7 +390,8 @@ export function PetPhoto({
         fill
         sizes={sizes}
         priority={priority}
-        className={`object-cover object-[62%_40%] ${className}`}
+        className={`object-cover ${className}`}
+        style={{ objectPosition: focus }}
       />
     );
   }

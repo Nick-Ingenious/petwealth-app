@@ -790,14 +790,15 @@ export function countsLine(r: Result) {
 // ── Pets ────────────────────────────────────────────────────────────────
 
 /** Pet photo filling its parent, or the lilac gradient when there is none. */
-export function PetPhoto({ pet }: { pet: Pet }) {
+/** focusX moves the crop sideways, e.g. "0%" to keep the face clear of text on the left. */
+export function PetPhoto({ pet, focusX = "62%" }: { pet: Pet; focusX?: `${number}%` }) {
   if (pet.photo) {
     return (
       <Image
         source={HERO_DOG}
         style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
         contentFit="cover"
-        contentPosition={{ left: "62%", top: "40%" }}
+        contentPosition={{ left: focusX, top: "40%" }}
         accessibilityLabel={pet.name}
       />
     );

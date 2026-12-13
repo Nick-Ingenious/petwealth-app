@@ -43,7 +43,7 @@ export default function V2Home() {
   const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
-  const heroH = Math.max(460, Math.round(height * 0.62));
+  const heroH = Math.max(340, Math.round(height * 0.42));
 
   return (
     <MockGate>
@@ -51,7 +51,7 @@ export default function V2Home() {
       <Page tab="home" bleed>
         {/* Hero: the pet is the hero. */}
         <View style={{ height: heroH, backgroundColor: v2.ink, overflow: "hidden" }}>
-          <PetPhoto pet={pet} />
+          <PetPhoto pet={pet} focusX="5%" />
           <LinearGradient
             colors={["rgba(25,36,43,0.45)", "rgba(25,36,43,0)", "rgba(25,36,43,0.8)"]}
             locations={[0, 0.45, 1]}
@@ -78,7 +78,7 @@ export default function V2Home() {
               <T size={17} color="rgba(255,255,255,0.85)">
                 Good evening, Eddie
               </T>
-              <T accessibilityRole="header" size={88} color="#FFFFFF" style={{ fontFamily: fonts.display, lineHeight: 92, letterSpacing: -3.5 }}>
+              <T accessibilityRole="header" size={72} color="#FFFFFF" style={{ fontFamily: fonts.display, lineHeight: 76, letterSpacing: -2.8 }}>
                 {pet.name}
               </T>
               <T size={15.5} color="rgba(255,255,255,0.85)" style={{ marginTop: 4 }}>

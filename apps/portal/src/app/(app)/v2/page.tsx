@@ -20,8 +20,8 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
   return (
     <Shell tab="home" bleed pet={pet.id}>
       {/* Hero: the pet is the hero. */}
-      <section className="relative h-[62dvh] min-h-[460px] overflow-hidden bg-[#19242B] text-white lg:h-[440px] lg:min-h-0 lg:rounded-[32px]">
-        <PetPhoto pet={pet} priority sizes="(min-width: 1024px) 860px, 480px" />
+      <section className="relative h-[42dvh] min-h-[340px] overflow-hidden bg-[#19242B] text-white lg:h-[440px] lg:min-h-0 lg:rounded-[32px]">
+        <PetPhoto pet={pet} priority focus="5% 40%" sizes="(min-width: 1024px) 860px, 480px" />
         <div className="absolute inset-0 bg-gradient-to-b from-[#19242B]/45 via-transparent to-[#19242B]/80" />
         <div className="relative flex h-full flex-col px-5 pb-16 pt-6 lg:px-8 lg:pb-10">
           <div className="flex items-center justify-between">
@@ -38,7 +38,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
           </div>
           <div className="mt-auto">
             <p className="text-[17px] text-white/85">Good evening, Eddie</p>
-            <h1 className="font-display text-[88px] leading-[0.95] tracking-[-0.04em] lg:text-[112px]">{pet.name}</h1>
+            <h1 className="font-display text-[72px] leading-[0.95] tracking-[-0.04em] lg:text-[112px]">{pet.name}</h1>
             <p className="mt-2 text-[15.5px] text-white/85">
               {pet.breed} · {pet.age} · {pet.weight}
             </p>
