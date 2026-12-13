@@ -351,11 +351,11 @@ export const PLANS: Plan[] = [
     id: "complete",
     name: "Complete",
     price: 349,
-    summary: "The full baseline, then a follow-up test at month 6",
+    summary: "All 3 kits (fecal, oral and respiratory), then a follow-up test at month 6",
     // Lowest case: the Complete Health Kit plus an oral or respiratory follow-up ($428).
     save: PRICE.complete + PRICE.oral - 349,
     year: [
-      { when: "Month 1", title: "Complete Health Kit", body: "Her full baseline: fecal, oral and respiratory testing." },
+      { when: "Month 1", title: "Complete Health Kit", body: "All 3 kits: fecal, oral and respiratory. Her full baseline." },
       { when: "Month 6", title: "Follow-up test", body: "A fecal, oral or respiratory test, compared against her baseline." },
       { when: "All year", title: "Ongoing care", body: "An action plan, reminders and answers between tests." },
     ],
@@ -364,12 +364,12 @@ export const PLANS: Plan[] = [
     id: "essentials",
     name: "Essentials",
     price: 199,
-    summary: "Two single tests a year, on the area you most want to watch",
+    summary: "Two single kits a year: fecal, oral or respiratory, your pick each time",
     // Lowest case: two oral or respiratory tests ($258).
     save: PRICE.oral * 2 - 199,
     year: [
-      { when: "Month 1", title: "Single test", body: "A fecal, oral or respiratory test to start." },
-      { when: "Month 6", title: "Single test", body: "The same test again, or switch to another one." },
+      { when: "Month 1", title: "One kit you choose", body: "Fecal, oral or respiratory. What's tested depends on the kit." },
+      { when: "Month 6", title: "A second kit", body: "The same test again, or switch to another one." },
       { when: "All year", title: "Ongoing care", body: "An action plan, reminders and answers between tests." },
     ],
   },
@@ -447,6 +447,36 @@ export const PRODUCTS: Product[] = [
 ];
 
 export const productById = (id: string) => PRODUCTS.find((p) => p.id === id);
+
+/**
+ * What one kit tests for, for this species. Oral is a phrase, never a count: the oral pathogen count
+ * is not used as a stat.
+ */
+export const kitCoverage = (id: Product["id"], species: Species) => {
+  if (id === "oral") return "Bacteria below the gumline";
+  const n = productById(id)!.counts[species];
+  return id === "respiratory" ? `${n} pathogens` : `${n} pathogens and parasites`;
+};
+
+/** One cell of the plan comparison: text, lines of text, or a tick for included. */
+export type PlanCell = string | string[] | true;
+
+/** Side-by-side facts for Complete vs Essentials, for this species. */
+export const planCompare = (species: Species) => {
+  const animal = species === "dog" ? "dogs" : "cats";
+  return [
+    { label: "Kits to start", complete: "All 3: fecal, oral and respiratory", essentials: "1 kit you choose: fecal, oral or respiratory" },
+    {
+      label: `What's tested (${animal})`,
+      complete: kitCoverage("complete", species),
+      essentials: ["Depends on the kit:", `Fecal: ${kitCoverage("fecal", species)}`, `Respiratory: ${kitCoverage("respiratory", species)}`, `Oral: ${kitCoverage("oral", species).toLowerCase()}`],
+    },
+    { label: "At month 6", complete: "A follow-up test, compared against the baseline", essentials: "A second test: the same kit again, or another one" },
+    { label: "Kits a year", complete: "4", essentials: "2" },
+    { label: "Action plan, reminders and vet answers", complete: true, essentials: true },
+    { label: "20% off extra tests", complete: true, essentials: true },
+  ] as { label: string; complete: PlanCell; essentials: PlanCell }[];
+};
 
 /** A membership takes 20% off any one-off test for that pet. */
 export const MEMBER_DISCOUNT = 0.2;

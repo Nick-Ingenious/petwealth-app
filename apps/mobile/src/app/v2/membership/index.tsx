@@ -5,15 +5,62 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Check } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PLANS, petById, planById, type PlanId } from "@/components/v2/data";
-import { Back, Display, Eyebrow, MockGate, MockNote, Page, PetPhoto, href, money, v2 } from "@/components/v2/ui";
+import { PLANS, kitCoverage, petById, planById, planCompare, type PlanId, type Species } from "@/components/v2/data";
+import { Back, Display, Eyebrow, MockGate, MockNote, Page, PetPhoto, href, money, softShadow, v2 } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 
-/** Hero body per plan. Complete matches the home upsell. */
-const PITCH: Record<PlanId, string> = {
-  complete: "The Complete Health Kit, a follow-up test at month 6, a plan that updates with every result, and answers whenever you have a question.",
-  essentials: "Two single tests a year on the area you most want to watch, a plan that updates with every result, and answers whenever you have a question.",
-};
+/** Hero body per plan, for this species. */
+const pitch = (id: PlanId, species: Species) =>
+  id === "complete"
+    ? `All 3 kits in one box (fecal, oral and respiratory), testing for ${kitCoverage("complete", species)}. Then a follow-up test at month 6, and a plan that updates with every result.`
+    : "One kit at a time, on the area you most want to watch: fecal, oral or respiratory. What's tested depends on the kit. A second test at month 6, and a plan that updates with every result.";
+
+/** Complete vs Essentials, side by side. Tapping a plan's header picks it. */
+function ComparePlans({ species, planId, onPick }: { species: Species; planId: PlanId; onPick: (id: PlanId) => void }) {
+  return (
+    <View style={{ marginTop: 16, overflow: "hidden", borderRadius: 24, backgroundColor: "#FFFFFF", ...softShadow }}>
+      <View style={{ flexDirection: "row" }}>
+        {PLANS.map((p) => {
+          const on = p.id === planId;
+          return (
+            <Pressable key={p.id} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => onPick(p.id)} style={{ flex: 1, padding: 16, backgroundColor: on ? v2.teal : "transparent" }}>
+              <T weight="bold" size={17} color={on ? "#FFFFFF" : v2.ink}>
+                {p.name}
+              </T>
+              <T size={14} color={on ? v2.white80 : v2.body}>{`${money(p.price)} a year`}</T>
+            </Pressable>
+          );
+        })}
+      </View>
+      {planCompare(species).map((row) => (
+        <View key={row.label} style={{ borderTopWidth: 1, borderTopColor: v2.line, paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16 }}>
+          <Eyebrow>{row.label}</Eyebrow>
+          <View style={{ marginTop: 6, flexDirection: "row", gap: 16 }}>
+            {(["complete", "essentials"] as const).map((id) => {
+              const v = row[id];
+              const on = id === planId;
+              return (
+                <View key={id} style={{ flex: 1 }}>
+                  {v === true ? (
+                    <View accessibilityLabel="Included" style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: "rgba(47,168,102,0.15)", alignItems: "center", justifyContent: "center" }}>
+                      <Check size={14} color="#1E7A48" strokeWidth={3} />
+                    </View>
+                  ) : (
+                    (Array.isArray(v) ? v : [v]).map((line) => (
+                      <T key={line} weight={on ? "semibold" : "regular"} size={14.5} color={on ? v2.ink : v2.body} style={{ lineHeight: 21 }}>
+                        {line}
+                      </T>
+                    ))
+                  )}
+                </View>
+              );
+            })}
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
 
 export default function V2Membership() {
   const params = useLocalSearchParams<{ pet?: string; plan?: string }>();
@@ -54,7 +101,7 @@ export default function V2Membership() {
               {`Stay ahead of ${pet.name}'s health, all year.`}
             </Display>
             <T size={16} color="rgba(255,255,255,0.85)" style={{ marginTop: 12, lineHeight: 24 }}>
-              {PITCH[plan.id]}
+              {pitch(plan.id, pet.species)}
             </T>
 
             {/* Plan toggle */}
@@ -95,7 +142,10 @@ export default function V2Membership() {
 
         {/* The year */}
         <View style={{ paddingHorizontal: 20, paddingTop: 28 }}>
-          <Display size={28}>Your year with Petwealth</Display>
+          <Display size={28}>Compare plans</Display>
+          <ComparePlans species={pet.species} planId={plan.id} onPick={setPlanId} />
+
+          <Display size={28} style={{ marginTop: 36 }}>{`Your year with ${plan.name}`}</Display>
           <View style={{ marginTop: 18 }}>
             {plan.year.map((s, i) => {
               const last = i === plan.year.length - 1;
@@ -121,7 +171,7 @@ export default function V2Membership() {
                       {s.title}
                     </T>
                     <T size={15} color={v2.body} style={{ marginTop: 2, lineHeight: 22 }}>
-                      {s.body.replace(/^Her /, `${pron} `).replace(/ her /g, ` ${pet.pron} `)}
+                      {s.body.replace(/\bHer /, `${pron} `).replace(/ her /g, ` ${pet.pron} `)}
                     </T>
                   </View>
                 </View>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Check } from "lucide-react";
-import { PLANS, PRICE, petById, planById } from "@/components/v2/data";
+import { PLANS, PRICE, kitCoverage, petById, planById, planCompare } from "@/components/v2/data";
 import { Back, Display, Eyebrow, MockNote, PetPhoto, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
@@ -26,8 +26,8 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
           <Display className="mt-2 text-[42px] lg:text-[58px]">Stay ahead of {pet.name}&apos;s health, all year.</Display>
           <p className="mt-3 max-w-[560px] text-[16px] leading-[25px] text-white/85">
             {plan.id === "complete"
-              ? `The Complete Health Kit, a follow-up test at month 6, a plan that updates with every result, and support whenever you have a question.`
-              : `Two single tests a year on the area you most want to watch, a plan that updates with every result, and support whenever you have a question.`}
+              ? `All 3 kits in one box (fecal, oral and respiratory), testing for ${kitCoverage("complete", pet.species)}. Then a follow-up test at month 6, and a plan that updates with every result.`
+              : `One kit at a time, on the area you most want to watch: fecal, oral or respiratory. What's tested depends on the kit. A second test at month 6, and a plan that updates with every result.`}
           </p>
 
           {/* Plan toggle */}
@@ -53,7 +53,53 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
       </section>
 
       <div className="px-5 lg:px-0">
-        <h2 className="mt-8 text-[22px] font-bold tracking-[-0.01em]">Your year with Petwealth</h2>
+        {/* Complete vs Essentials, side by side */}
+        <h2 className="mt-8 text-[22px] font-bold tracking-[-0.01em]">Compare plans</h2>
+        <div className="mt-4 overflow-hidden rounded-[24px] bg-white shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+          <div className="grid grid-cols-2">
+            {PLANS.map((p) => (
+              <Link
+                key={p.id}
+                href={href(`/membership?pet=${pet.id}&plan=${p.id}`)}
+                scroll={false}
+                className={`px-4 py-4 ${p.id === plan.id ? "bg-[#0E4655] text-white" : "text-[#19242B]"}`}
+              >
+                <span className="block text-[17px] font-bold">{p.name}</span>
+                <span className={`block text-[14px] ${p.id === plan.id ? "text-white/80" : "text-[#4A5565]"}`}>{money(p.price)} a year</span>
+              </Link>
+            ))}
+          </div>
+          {planCompare(pet.species).map((row) => (
+            <div key={row.label} className="border-t border-[#19242B]/[0.07] px-4 pb-4 pt-3">
+              <p className="text-[12.5px] font-bold uppercase tracking-[0.08em] text-[#4A5565]">{row.label}</p>
+              <div className="mt-1.5 grid grid-cols-2 gap-4">
+                {(["complete", "essentials"] as const).map((id) => {
+                  const v = row[id];
+                  return (
+                    <div key={id} className={`text-[14.5px] leading-[21px] ${id === plan.id ? "font-semibold text-[#19242B]" : "text-[#4A5565]"}`}>
+                      {v === true ? (
+                        <span className="flex size-6 items-center justify-center rounded-full bg-[#2FA866]/15 text-[#1E7A48]">
+                          <Check className="size-3.5" strokeWidth={3} />
+                          <span className="sr-only">Included</span>
+                        </span>
+                      ) : Array.isArray(v) ? (
+                        v.map((line) => (
+                          <span key={line} className="block">
+                            {line}
+                          </span>
+                        ))
+                      ) : (
+                        v
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <h2 className="mt-10 text-[22px] font-bold tracking-[-0.01em]">Your year with {plan.name}</h2>
         <ol className="relative mt-5 space-y-6">
           <span className="absolute bottom-6 left-[19px] top-6 w-px bg-[#19242B]/15" />
           {plan.year.map((s, i) => (
