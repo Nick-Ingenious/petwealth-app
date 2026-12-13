@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { Linking, TextInput, View } from "react-native";
+import { Linking, Pressable, TextInput, View } from "react-native";
+import { Image } from "expo-image";
 import { useLocalSearchParams } from "expo-router";
 import { Check, TriangleAlert } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PAWP_URL, POOP_ATE, POOP_DAY, POOP_LOOK, POOP_TIME, petById, poopNeedsVet, productById } from "@/components/v2/data";
-import { Back, Button, Card, Chip, Display, Eyebrow, MockGate, MockNote, Page, go, softShadow, v2 } from "@/components/v2/ui";
+import { PAWP_URL, POOP_ATE, POOP_DAY, POOP_LOOK, POOP_TIME, petById, planById, poopNeedsVet, productById, testPrice, type Pet } from "@/components/v2/data";
+import { Back, Button, Card, Chip, Display, Eyebrow, MockGate, MockNote, Page, TestPrice, TextLink, go, money, packshot, softShadow, v2 } from "@/components/v2/ui";
 
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
@@ -25,6 +26,108 @@ function Question({ n, title, hint, children }: { n: number; title: string; hint
   );
 }
 
+/** One buy option: a radio-style card with its price. */
+function Option({ on, onPress, title, price, body, badge }: { on: boolean; onPress: () => void; title: string; price: ReactNode; body: string; badge?: string }) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      onPress={onPress}
+      style={{ flexDirection: "row", gap: 12, borderRadius: 20, backgroundColor: "#FFFFFF", padding: 16, borderWidth: on ? 2 : 1, borderColor: on ? v2.teal : v2.ringLine }}
+    >
+      <View style={{ marginTop: 2, width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: on ? v2.teal : "rgba(25,36,43,0.25)", alignItems: "center", justifyContent: "center" }}>
+        {on ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: v2.teal }} /> : null}
+      </View>
+      <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: "row", justifyContent: "space-between", gap: 8 }}>
+          <T weight="bold" size={16} style={{ flex: 1 }}>
+            {title}
+          </T>
+          {price}
+        </View>
+        <T size={14} color={v2.body} style={{ lineHeight: 20 }}>
+          {body}
+        </T>
+        {badge ? (
+          <View style={{ marginTop: 8, alignSelf: "flex-start", borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 10, paddingVertical: 4 }}>
+            <T weight="bold" size={12.5}>
+              {badge}
+            </T>
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * After a log: recommend the fecal test, with the same buy options as its product page. A member
+ * pet gets the member price; a pet without a membership can also pick Essentials.
+ */
+function FecalOffer({ pet }: { pet: Pet }) {
+  const p = productById("fecal")!;
+  const t = testPrice(p, pet);
+  const plan = planById("essentials");
+  const save = p.price * 2 - plan.price;
+  const [member, setMember] = useState(false);
+
+  return (
+    <View style={{ marginTop: 20, borderRadius: 28, backgroundColor: "#F1EBFF", padding: 20 }}>
+      <Eyebrow style={{ color: "rgba(25,36,43,0.7)" }}>{`Recommended for ${pet.name}`}</Eyebrow>
+      <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 14 }}>
+        <View style={{ width: 76, height: 76, borderRadius: 18, backgroundColor: "#FFFFFF", padding: 6 }}>
+          <Image source={packshot("fecal", pet.species)} style={{ flex: 1 }} contentFit="contain" accessibilityLabel="Fecal test" />
+        </View>
+        <View style={{ flex: 1 }}>
+          <T weight="bold" size={18} style={{ lineHeight: 23 }}>
+            Find the cause with a fecal test
+          </T>
+          <T size={14} color={v2.body} style={{ marginTop: 4, lineHeight: 20 }}>
+            {`Screens for ${p.counts[pet.species]} targets, including common parasites and bacteria. Results in 24 to 48 hours.*`}
+          </T>
+        </View>
+      </View>
+
+      <View style={{ marginTop: 16, gap: 10 }}>
+        <Option
+          on={!member}
+          onPress={() => setMember(false)}
+          title="One-time purchase"
+          price={<TestPrice product={p} pet={pet} size={16} save={false} color={v2.ink} />}
+          body={pet.member ? `Member price for ${pet.name}: 20% off with ${pet.pron} membership.` : `Just this test, for ${pet.name}.`}
+        />
+        {pet.member ? null : (
+          <Option
+            on={member}
+            onPress={() => setMember(true)}
+            title={`${plan.name} membership`}
+            price={
+              <T weight="bold" size={16}>
+                {`${money(plan.price)}/yr`}
+              </T>
+            }
+            body="This test now and again in 6 months, plus an action plan and 20% off any extra test."
+            badge={`Save ${money(save)}`}
+          />
+        )}
+      </View>
+
+      <Button style={{ marginTop: 16 }} onPress={() => go(member ? `/membership?pet=${pet.id}&plan=essentials` : `/shop/fecal?pet=${pet.id}&added=1`)}>
+        {member ? `Join ${plan.name} · ${money(plan.price)}/year` : `Buy fecal test · ${money(t.price)}`}
+      </Button>
+      <T size={13} color={v2.body} style={{ marginTop: 8, textAlign: "center" }}>
+        Ships back free with the prepaid return label
+      </T>
+      <T size={12.5} color={v2.body} style={{ marginTop: 12 }}>
+        *Once your sample reaches our lab.
+      </T>
+      <View style={{ marginTop: 8, alignSelf: "flex-start" }}>
+        <TextLink to={`/shop/fecal?pet=${pet.id}`}>See what the fecal test checks for</TextLink>
+      </View>
+    </View>
+  );
+}
+
 /**
  * Log an irregular poop: what it looked like, when it happened and what they ate. Saving shows a
  * summary, a vet prompt for signs worth a vet's eye, and the fecal test. Mockup: nothing is saved.
@@ -32,7 +135,6 @@ function Question({ n, title, hint, children }: { n: number; title: string; hint
 export default function V2LogPoop() {
   const params = useLocalSearchParams<{ pet?: string }>();
   const pet = petById(params.pet);
-  const fecalCount = productById("fecal")!.counts[pet.species];
   const plan = pet.id === "kaia" ? "/plan" : `/plan?pet=${pet.id}`;
 
   const [look, setLook] = useState<string[]>([]);
@@ -113,14 +215,7 @@ export default function V2LogPoop() {
               </View>
             ) : null}
 
-            <Card onPress={() => go(`/shop/fecal?pet=${pet.id}`)} label="Fecal test" style={{ marginTop: 16 }}>
-              <T weight="bold" size={16}>
-                If it keeps happening, test for the cause
-              </T>
-              <T size={14.5} color={v2.body} style={{ marginTop: 4, lineHeight: 21 }}>
-                {`A fecal test screens for ${fecalCount} targets, including common parasites and bacteria.`}
-              </T>
-            </Card>
+            <FecalOffer pet={pet} />
 
             <Button style={{ marginTop: 24 }} onPress={() => go(plan)}>
               Done
