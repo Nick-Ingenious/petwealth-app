@@ -1,8 +1,8 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User } from "lucide-react";
-import { STATUS, bandWidths, barSegments, ctPosition, loadBand, type Pet, type Result } from "./data";
+import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User } from "lucide-react";
+import { DROP_OFF_WITHIN_DAYS, KIT_PATH, STATUS, bandWidths, barSegments, ctPosition, loadBand, type Pet, type Result } from "./data";
 
 /**
  * v2 customer app redesign: shared pieces for the web mockups. Design review only, behind the
@@ -274,6 +274,64 @@ export function SectionTitle({ children, right, className = "" }: { children: Re
       <h2 className="text-[19px] font-bold tracking-[-0.01em]">{children}</h2>
       {right}
     </div>
+  );
+}
+
+export type KitStep = "collect" | "pack" | "ship" | "shipped";
+
+const PATH_TODO: Record<string, string> = {
+  collect: "Follow the steps below when you're ready.",
+  pack: "Seal the specimen bag inside the white mailer.",
+  ship: `Your FedEx code shows up here, and by email. Drop off within ${DROP_OFF_WITHIN_DAYS} days of collecting.`,
+  results: "Usually 24 to 48 hours*",
+};
+
+/** A kit's path from registered to results, with where it is now. */
+export function KitPath({ current, petName }: { current: KitStep; petName: string }) {
+  const at = current === "shipped" ? KIT_PATH.length - 1 : KIT_PATH.findIndex((s) => s.id === current);
+  const doneText: Record<string, string> = { activate: `Linked to ${petName}`, collect: "Sample collected", pack: "Packed", ship: "Dropped off Dec 13" };
+  return (
+    <Card>
+      <ol>
+        {KIT_PATH.map((s, i) => {
+          const done = i < at;
+          const now = i === at;
+          const last = i === KIT_PATH.length - 1;
+          return (
+            <li key={s.id} className="flex gap-4">
+              <div className="flex flex-col items-center">
+                <span
+                  className={`flex size-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold ${
+                    done ? "bg-[#2FA866] text-white" : now ? "bg-[#0E4655] text-white" : "bg-[#19242B]/[0.06] text-[#4A5565]"
+                  }`}
+                >
+                  {done ? <Check className="size-4" strokeWidth={3} /> : i + 1}
+                </span>
+                {!last ? <span className={`my-1 w-0.5 flex-1 ${done ? "bg-[#2FA866]" : "bg-[#19242B]/10"}`} /> : null}
+              </div>
+              <div className={last ? "" : "pb-5"}>
+                <p className={`pt-1 text-[16px] font-bold ${!done && !now ? "text-[#4A5565]" : ""}`}>
+                  {s.title}
+                  {now ? <span className="ml-2 rounded-full bg-[#CAB3FF] px-2 py-0.5 align-middle text-[11.5px] font-bold uppercase tracking-[0.06em] text-[#19242B]">Now</span> : null}
+                </p>
+                <p className="mt-0.5 text-[14px] leading-[21px] text-[#4A5565]">{done ? doneText[s.id] : PATH_TODO[s.id]}</p>
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+    </Card>
+  );
+}
+
+/** Stand-in QR code (see mockQr): black modules on white. */
+export function MockQr({ cells, className = "" }: { cells: boolean[][]; className?: string }) {
+  const n = cells.length;
+  return (
+    <svg viewBox={`-2 -2 ${n + 4} ${n + 4}`} className={className} role="img" aria-label="FedEx return QR code (sample)">
+      <rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#fff" />
+      {cells.flatMap((row, r) => row.map((on, c) => (on ? <rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill="#19242B" /> : null)))}
+    </svg>
   );
 }
 

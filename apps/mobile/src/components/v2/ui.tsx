@@ -2,12 +2,13 @@ import type { ReactNode } from "react";
 import { Pressable, ScrollView, View, type StyleProp, type TextStyle, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
+import Svg, { Rect } from "react-native-svg";
 import { router, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User, type LucideIcon } from "lucide-react-native";
 import { Display as BaseDisplay, T } from "@/components/ui";
 import { fonts } from "@/lib/theme";
-import { STATUS, bandWidths, barSegments, ctPosition, loadBand, type Panel, type Pet, type Result, type Species } from "./data";
+import { DROP_OFF_WITHIN_DAYS, KIT_PATH, STATUS, bandWidths, type CollectStep, barSegments, ctPosition, loadBand, type Panel, type Pet, type Result, type Species } from "./data";
 
 export { MockGate } from "@/components/revenue/ui";
 
@@ -74,6 +75,8 @@ export const IFU: Record<string, number> = {
   "ora-lift-lip": require("../../../assets/ifu/ora-lift-lip.webp"),
   "ora-swab-gumline": require("../../../assets/ifu/ora-swab-gumline.webp"),
   "ora-insert-break-swab": require("../../../assets/ifu/ora-insert-break-swab.webp"),
+  "pack-1-tube-clear-bag": require("../../../assets/ifu/pack-1-tube-clear-bag.webp"),
+  "pack-2-clear-bag-white-mailer": require("../../../assets/ifu/pack-2-clear-bag-white-mailer.webp"),
 };
 
 /** Packshot for a product: the Complete Health Kit box, or the single-test kit for the species. */
@@ -336,12 +339,12 @@ export function Button({
 }
 
 /** Full-width dark pill with a round white arrow, as on the home "Next:" row. */
-export function NextPill({ children, to }: { children: string; to: string }) {
+export function NextPill({ children, to, onPress }: { children: string; to?: string; onPress?: () => void }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={children}
-      onPress={() => go(to)}
+      onPress={onPress ?? (() => go(to))}
       style={({ pressed }) => ({ minHeight: 64, borderRadius: 999, backgroundColor: v2.teal, flexDirection: "row", alignItems: "center", gap: 12, paddingLeft: 24, paddingRight: 8, paddingVertical: 8, opacity: pressed ? 0.9 : 1 })}
     >
       <T weight="semibold" size={16} color="#FFFFFF" style={{ flex: 1 }}>
@@ -521,6 +524,95 @@ export function CheckCircle({ done, size = 24, light }: { done: boolean; size?: 
     </View>
   ) : (
     <View style={{ width: size, height: size, borderRadius: size / 2, borderWidth: 2, borderColor: light ? "rgba(255,255,255,0.35)" : "rgba(25,36,43,0.25)" }} />
+  );
+}
+
+// ── Kits ────────────────────────────────────────────────────────────────
+
+export type KitStep = "collect" | "pack" | "ship" | "shipped";
+
+const PATH_TODO: Record<string, string> = {
+  collect: "Follow the steps below when you're ready.",
+  pack: "Seal the specimen bag inside the white mailer.",
+  ship: `Your FedEx code shows up here, and by email. Drop off within ${DROP_OFF_WITHIN_DAYS} days of collecting.`,
+  results: "Usually 24 to 48 hours*",
+};
+
+/** A kit's path from registered to results, with where it is now. */
+export function KitPath({ current, petName, style }: { current: KitStep; petName: string; style?: StyleProp<ViewStyle> }) {
+  const at = current === "shipped" ? KIT_PATH.length - 1 : KIT_PATH.findIndex((s) => s.id === current);
+  const doneText: Record<string, string> = { activate: `Linked to ${petName}`, collect: "Sample collected", pack: "Packed", ship: "Dropped off Dec 13" };
+  return (
+    <Card style={style}>
+      {KIT_PATH.map((s, i) => {
+        const done = i < at;
+        const now = i === at;
+        const last = i === KIT_PATH.length - 1;
+        return (
+          <View key={s.id} style={{ flexDirection: "row", gap: 16 }}>
+            <View style={{ alignItems: "center" }}>
+              <View style={{ width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: done ? STATUS.clear : now ? v2.teal : "rgba(25,36,43,0.06)" }}>
+                {done ? (
+                  <Check size={16} color="#FFFFFF" strokeWidth={3} />
+                ) : (
+                  <T weight="bold" size={14} color={now ? "#FFFFFF" : v2.body}>
+                    {String(i + 1)}
+                  </T>
+                )}
+              </View>
+              {!last ? <View style={{ width: 2, flex: 1, marginVertical: 4, backgroundColor: done ? STATUS.clear : "rgba(25,36,43,0.1)" }} /> : null}
+            </View>
+            <View style={{ flex: 1, paddingBottom: last ? 0 : 20 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingTop: 4 }}>
+                <T weight="bold" size={16} color={done || now ? v2.ink : v2.body}>
+                  {s.title}
+                </T>
+                {now ? (
+                  <View style={{ borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 8, paddingVertical: 2 }}>
+                    <T weight="bold" size={11.5} style={{ letterSpacing: 0.7 }}>
+                      NOW
+                    </T>
+                  </View>
+                ) : null}
+              </View>
+              <T size={14} color={v2.body} style={{ marginTop: 2, lineHeight: 21 }}>
+                {done ? doneText[s.id] : PATH_TODO[s.id]}
+              </T>
+            </View>
+          </View>
+        );
+      })}
+    </Card>
+  );
+}
+
+/** Numbered steps with the booklet illustration on the left. */
+export function IllustratedSteps({ steps, style }: { steps: CollectStep[]; style?: StyleProp<ViewStyle> }) {
+  return (
+    <View style={[{ gap: 12 }, style]}>
+      {steps.map((s, i) => (
+        <View key={s.image} style={{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 24, backgroundColor: "#FFFFFF", padding: 12, ...softShadow }}>
+          <View style={{ width: 80, height: 80, borderRadius: 16, overflow: "hidden", backgroundColor: v2.stone }}>
+            <Image source={IFU[s.image]} style={{ flex: 1 }} contentFit="contain" />
+          </View>
+          <T size={15} style={{ flex: 1, paddingRight: 8, lineHeight: 22 }}>
+            <T weight="bold" size={15} color={v2.teal}>{`${i + 1}. `}</T>
+            {s.text}
+          </T>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Stand-in QR code (see mockQr): dark modules on white. */
+export function MockQr({ cells, size = 220 }: { cells: boolean[][]; size?: number }) {
+  const n = cells.length;
+  return (
+    <Svg width={size} height={size} viewBox={`-2 -2 ${n + 4} ${n + 4}`} accessibilityLabel="FedEx return QR code (sample)">
+      <Rect x={-2} y={-2} width={n + 4} height={n + 4} fill="#FFFFFF" />
+      {cells.flatMap((row, r) => row.map((on, c) => (on ? <Rect key={`${r}-${c}`} x={c} y={r} width={1.02} height={1.02} fill={v2.ink} /> : null)))}
+    </Svg>
   );
 }
 

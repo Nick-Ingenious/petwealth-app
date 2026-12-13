@@ -200,6 +200,46 @@ export const COLLECT: Record<"fecal" | "oral", { intro: string; steps: CollectSt
 };
 export const collectFor = (panel: Panel) => (panel === "respiratory" ? null : COLLECT[panel]);
 
+/** Packing, as the live kit page shows it (booklet p.16 to 18). */
+export const PACK_STEPS: CollectStep[] = [
+  { image: "pack-1-tube-clear-bag", text: "Check the cap is tight, then seal the clear specimen bag." },
+  { image: "pack-2-clear-bag-white-mailer", text: "Put the sealed bag in the white bubble mailer and seal it." },
+];
+
+/** Sample FedEx return for the ship step. */
+export const SAMPLE_RMA = "7731 4208 5519";
+
+/**
+ * A stand-in QR code for the mockup: a 25 by 25 grid with the three corner finder squares and a
+ * fixed pseudo-random fill. Not scannable. The live app shows the real FedEx code.
+ */
+export function mockQr(size = 25): boolean[][] {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+  const finder = (r: number, c: number) => {
+    for (const [fr, fc] of [[0, 0], [0, size - 7], [size - 7, 0]] as const) {
+      const y = r - fr, x = c - fc;
+      if (y >= 0 && y < 7 && x >= 0 && x < 7) return y === 0 || y === 6 || x === 0 || x === 6 || (y >= 2 && y <= 4 && x >= 2 && x <= 4) ? 1 : 0;
+      if (y >= -1 && y <= 7 && x >= -1 && x <= 7) return 0;
+    }
+    return -1;
+  };
+  return Array.from({ length: size }, (_, r) =>
+    Array.from({ length: size }, (_, c) => {
+      const f = finder(r, c);
+      return f === -1 ? rnd() > 0.52 : f === 1;
+    }),
+  );
+}
+
+/** After drop-off: the mailer's trip, from FedEx tracking. */
+export const SAMPLE_TRACKING = [
+  { title: "Dropped off at FedEx", when: "Dec 13, 10:42 am", done: true },
+  { title: "On its way to the lab", when: "Dec 13, 6:15 pm", done: true },
+  { title: "At the lab", when: "Expected Dec 15", done: false },
+  { title: "Results ready", when: "Usually 24 to 48 hours*", done: false },
+];
+
 /** After registering: the four steps the live kit page tracks, then results. */
 export const KIT_PATH = [
   { id: "activate", title: "Register kit" },
