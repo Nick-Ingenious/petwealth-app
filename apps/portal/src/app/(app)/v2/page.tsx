@@ -50,7 +50,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             </div>
           </div>
           <div className="mt-auto">
-            <p className="text-[28px] font-semibold leading-[32px] tracking-[-0.01em] text-white/90 lg:text-[36px] lg:leading-[40px]">Long Live</p>
+            <p className="text-[28px] font-semibold italic leading-[32px] tracking-[-0.01em] text-white/90 lg:text-[36px] lg:leading-[40px]">Long Live</p>
             <h1 className="font-display text-[72px] leading-[0.95] tracking-[-0.04em] lg:text-[112px]">{pet.name}</h1>
             <p className="mt-2 text-[15.5px] text-white/85">
               {pet.breed} · {pet.age} · {pet.weight}

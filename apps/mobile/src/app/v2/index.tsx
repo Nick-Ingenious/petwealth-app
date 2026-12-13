@@ -103,7 +103,8 @@ export default function V2Home() {
               </View>
             </View>
             <View style={{ marginTop: "auto" }}>
-              <T weight="semibold" size={28} color="rgba(255,255,255,0.9)" style={{ lineHeight: 32, letterSpacing: -0.3 }}>
+              <T weight="semibold" size={28} color="rgba(255,255,255,0.9)" style={{ alignSelf: "flex-start", lineHeight: 32, letterSpacing: -0.3, transform: [{ skewX: "-12deg" }] }}>
+                {/* Sofia Pro ships no italic file, so the slant is drawn here (web synthesizes it). */}
                 Long Live
               </T>
               <T accessibilityRole="header" size={72} color="#FFFFFF" style={{ fontFamily: fonts.display, lineHeight: 76, letterSpacing: -2.8 }}>
