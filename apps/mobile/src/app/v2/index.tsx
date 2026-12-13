@@ -3,10 +3,10 @@ import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeftRight, ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react-native";
+import { ArrowLeftRight, ArrowRight, CalendarClock, Check, Gift, Lock, Package, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
 import { LogCard } from "@/components/v2/log-form";
-import { ALL_RESULTS, JOURNEY, MAX_PET_CHIPS, PANEL_NAME, PRODUCTS, accountPets, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
+import { ALL_RESULTS, JOURNEY, KIT_WINDOW_DAYS, PENDING_KIT, kitWindow, MAX_PET_CHIPS, PANEL_NAME, PRODUCTS, accountPets, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
 import { PetPicker } from "@/components/v2/pet-picker";
 import {
   PawpCard,
@@ -41,6 +41,8 @@ export default function V2Home() {
   const pets = accountPets(pet.id);
   const other = pets.find((p) => p.id !== pet.id)!;
   const latest = ALL_RESULTS().find((r) => r.petId === pet.id)!;
+  const kitWaiting = pet.id === PENDING_KIT.petId;
+  const kit = kitWindow();
   const plan = planById("complete");
   /** The first upcoming step of the membership year: the next test and when. */
   const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
@@ -137,8 +139,37 @@ export default function V2Home() {
             </T>
           </Card>
 
+          {/* A kit waiting at home: nudge to collect it inside its 90-day window */}
+          {kitWaiting ? (
+            <Card onPress={() => go(`/kits/${PENDING_KIT.code}`)} label={`${pet.name}'s fecal kit is waiting. Collect the sample`} style={{ marginTop: 24 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
+                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center" }}>
+                  <Package size={20} color="#FFFFFF" />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T weight="bold" size={16}>
+                    {`${pet.name}'s ${PANEL_NAME.fecal.toLowerCase()} kit is waiting`}
+                  </T>
+                  <T size={14} color={v2.body}>
+                    {`Collect and send it within ${kit.left} days for the most accurate results.`}
+                  </T>
+                </View>
+                <ArrowRight size={20} color={v2.body} />
+              </View>
+              <View style={{ marginTop: 16, height: 8, borderRadius: 4, backgroundColor: v2.line, overflow: "hidden" }}>
+                <View style={{ width: `${(kit.day / KIT_WINDOW_DAYS) * 100}%`, height: "100%", borderRadius: 4, backgroundColor: v2.teal }} />
+              </View>
+              <View style={{ marginTop: 8, flexDirection: "row", justifyContent: "space-between" }}>
+                <T size={13.5} color={v2.body}>{`Day ${kit.day} of ${KIT_WINDOW_DAYS}`}</T>
+                <T weight="semibold" size={13.5}>
+                  Collect the sample
+                </T>
+              </View>
+            </Card>
+          ) : null}
+
           {/* Got a kit in hand */}
-          <Card onPress={() => go("/register")} label="Register a kit" style={{ marginTop: 24, flexDirection: "row", alignItems: "center", gap: 16 }}>
+          <Card onPress={() => go("/register")} label="Register a kit" style={{ marginTop: kitWaiting ? 16 : 24, flexDirection: "row", alignItems: "center", gap: 16 }}>
             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center" }}>
               <ScanLine size={20} color="#FFFFFF" />
             </View>

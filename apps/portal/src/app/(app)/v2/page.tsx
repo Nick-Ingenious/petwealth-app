@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, CalendarClock, Check, Gift, Lock, Plus, ScanLine } from "lucide-react";
-import { ALL_RESULTS, JOURNEY, MAX_PET_CHIPS, PRODUCTS, accountPets, membershipPerks, type Pet, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
+import { ArrowLeftRight, ArrowRight, CalendarClock, Check, Gift, Lock, Package, Plus, ScanLine } from "lucide-react";
+import { ALL_RESULTS, JOURNEY, KIT_WINDOW_DAYS, PENDING_KIT, kitWindow, MAX_PET_CHIPS, PRODUCTS, accountPets, membershipPerks, type Pet, detectedCount, headline, petById, planById, PANEL_NAME } from "@/components/v2/data";
 import { Avatar, Card, PawpCard, TestPrice, Eyebrow, FindingsBar, PetPhoto, SectionTitle, Shell, StatusDot, href, money } from "@/components/v2/ui";
 import { LogCard } from "@/components/v2/log-card";
 import { PetPicker } from "@/components/v2/pet-picker";
@@ -19,6 +19,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
   /** The first upcoming step of the membership year: the next test and when. */
   const nextTest = JOURNEY.steps.find((s) => s.state === "next")!;
   const n = detectedCount(latest);
+  const { day: kitDay, left: kitLeft } = kitWindow();
 
   return (
     <Shell tab="home" bleed pet={pet.id}>
@@ -87,6 +88,35 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
 
           {/* The two main actions: register a kit, then membership */}
           <div className="mt-6 lg:mt-0">
+          {/* A kit waiting at home: nudge to collect it inside its 90-day window */}
+          {pet.id === PENDING_KIT.petId ? (
+            <Link href={href(`/kits/${PENDING_KIT.code}`)} className="mb-4 block rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+              <span className="flex items-center gap-4">
+                <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#0E4655] text-white">
+                  <Package className="size-5" />
+                </span>
+                <span className="flex-1">
+                  <span className="block text-[16px] font-bold">
+                    {pet.name}&apos;s {PANEL_NAME.fecal.toLowerCase()} kit is waiting
+                  </span>
+                  <span className="block text-[14px] text-[#4A5565]">
+                    Collect and send it within {kitLeft} days for the most accurate results.
+                  </span>
+                </span>
+                <ArrowRight className="size-5 text-[#4A5565]" />
+              </span>
+              <span className="mt-4 block h-2 overflow-hidden rounded-full bg-[#19242B]/[0.07]" aria-hidden>
+                <span className="block h-full rounded-full bg-[#0E4655]" style={{ width: `${(kitDay / KIT_WINDOW_DAYS) * 100}%` }} />
+              </span>
+              <span className="mt-2 flex justify-between text-[13.5px]">
+                <span className="text-[#4A5565]">
+                  Day {kitDay} of {KIT_WINDOW_DAYS}
+                </span>
+                <span className="font-semibold">Collect the sample</span>
+              </span>
+            </Link>
+          ) : null}
+
           {/* Got a kit in hand */}
           <Link href={href("/register")} className="flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
             <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-[#0E4655] text-white">
