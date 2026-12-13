@@ -8,9 +8,8 @@ export function productTitle(p: Product) {
   return p.id === "complete" ? "Complete Health Kit" : `${PANEL_NAME[p.id]} test`;
 }
 
-/** Oral: lead with what it finds, never the count (copy-and-claims.md). */
+/** Targets screened by this kit for the species; the Complete Health Kit adds "All 3 tests". */
 export function productStat(p: Product, species: Species) {
-  if (p.id === "oral") return "Bacteria below the gumline";
   if (p.id === "complete") return `All 3 tests · ${p.counts[species]} targets`;
   return `${p.counts[species]} targets`;
 }

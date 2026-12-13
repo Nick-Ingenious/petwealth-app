@@ -63,7 +63,7 @@ export default async function V2Shop({
                 </span>
               ) : null}
             </div>
-            <div className="min-w-0 flex-1 px-1 pb-1 pt-4">
+            <div className="flex min-w-0 flex-1 flex-col px-1 pb-1 pt-4">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
                 <p className="text-[19px] font-bold">{productTitle(p)}</p>
                 <p className="whitespace-nowrap text-[18px] font-bold">
@@ -71,8 +71,8 @@ export default async function V2Shop({
                 </p>
               </div>
               <p className="mt-1 text-[14.5px] leading-[21px] text-[#4A5565]">{p.blurb}</p>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[13.5px] font-semibold text-[#0E4655]">
+              <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                <span className="whitespace-nowrap text-[13.5px] font-semibold text-[#0E4655]">
                   {productStat(p, pet.species)}
                 </span>
                 {pet.member ? (
