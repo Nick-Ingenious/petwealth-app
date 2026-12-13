@@ -103,7 +103,7 @@ export default function V2Home() {
               </View>
             </View>
             <View style={{ marginTop: "auto" }}>
-              <T size={17} color="rgba(255,255,255,0.85)">
+              <T weight="semibold" size={28} color="rgba(255,255,255,0.9)" style={{ lineHeight: 32, letterSpacing: -0.3 }}>
                 Long Live
               </T>
               <T accessibilityRole="header" size={72} color="#FFFFFF" style={{ fontFamily: fonts.display, lineHeight: 76, letterSpacing: -2.8 }}>
