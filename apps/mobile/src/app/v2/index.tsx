@@ -104,7 +104,7 @@ export default function V2Home() {
             </View>
             <View style={{ marginTop: "auto" }}>
               <T size={17} color="rgba(255,255,255,0.85)">
-                Good evening, Eddie
+                Long live
               </T>
               <T accessibilityRole="header" size={72} color="#FFFFFF" style={{ fontFamily: fonts.display, lineHeight: 76, letterSpacing: -2.8 }}>
                 {pet.name}
