@@ -1,11 +1,12 @@
 import Link from "next/link";
-import { can, getMonthlyReport, getProfitReport, type AttentionTone, type MonthlyReport } from "@petwealth/api";
+import { can, getMonthlyReport, getProfitReport, getRepeatBuyers, type AttentionTone, type MonthlyReport } from "@petwealth/api";
 import { PANEL_LABEL, formatCents, type Panel } from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
 import { requireStaff } from "@/lib/auth";
 import { Card, CardTitle, Empty, Eyebrow, NoWrap, Section, StatLabel, StatTile, Swatch } from "@/components/report-ui";
 import { ExportButton, MonthPicker } from "./report-controls";
 import { Profit } from "./profit-section";
+import { RepeatBuyersSection } from "./repeat-buyers-section";
 
 export const metadata = { title: "Monthly report" };
 
@@ -42,7 +43,11 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
   const month = typeof sp.month === "string" ? sp.month : undefined;
   // Profit shows ad spend, so it follows the Acquisition permission.
   const showProfit = can(staff, "acquisition.view");
-  const [r, profit] = await Promise.all([getMonthlyReport(staff, { month }), showProfit ? getProfitReport(staff, { month }) : null]);
+  const [r, profit, repeat] = await Promise.all([
+    getMonthlyReport(staff, { month }),
+    showProfit ? getProfitReport(staff, { month }) : null,
+    getRepeatBuyers(staff, { month }),
+  ]);
   const when = r.period.isPartial ? "this month." : `in ${r.period.monthLabel.split(" ")[0]}.`;
 
   return (
@@ -97,6 +102,13 @@ export default async function ReportsPage({ searchParams }: PageProps<"/reports"
           <Demand r={r} />
         </Section>
 
+        <Section
+          id="repeat"
+          title="Repeat buyers"
+          sub="Pet parents' own orders, not wholesale, refunded or cancelled ones. Orders a customer places within a day of each other count as one purchase. A returning buyer had bought before this month.">
+          <RepeatBuyersSection b={repeat} vs={r.period.prevLabel} endLabel={r.period.isPartial ? "so far" : `by the end of ${r.period.monthLabel.split(" ")[0]}`} />
+        </Section>
+
         {profit ? (
           <Section
             id="profit"
@@ -133,6 +145,7 @@ const TABS = [
   ["overview", "Overview"],
   ["journey", "Kit journey"],
   ["demand", "Demand"],
+  ["repeat", "Repeat buyers"],
   ["profit", "Profit"],
   ["lab", "Lab"],
   ["results", "Results"],
