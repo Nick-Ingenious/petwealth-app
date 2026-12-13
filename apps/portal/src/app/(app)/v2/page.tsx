@@ -16,7 +16,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
   const n = detectedCount(latest);
 
   return (
-    <Shell tab="home" bleed>
+    <Shell tab="home" bleed pet={pet.id}>
       {/* Hero: the pet is the hero. */}
       <section className="relative h-[62dvh] min-h-[460px] overflow-hidden bg-[#19242B] text-white lg:h-[440px] lg:min-h-0 lg:rounded-[32px]">
         <PetPhoto pet={pet} priority sizes="(min-width: 1024px) 860px, 480px" />

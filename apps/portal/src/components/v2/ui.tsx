@@ -23,26 +23,30 @@ const TABS: { id: Tab; label: string; path: string; Icon: typeof Home }[] = [
   { id: "profile", label: "Profile", path: "/profile", Icon: User },
 ];
 
+/** Home and Plan are per pet: their tab links keep the pet you're looking at (Kaia is the default). */
+const PER_PET: Tab[] = ["home", "plan"];
+const tabPath = (id: Tab, path: string, pet?: string) => (pet && pet !== "kaia" && PER_PET.includes(id) ? `${path}?pet=${pet}` : path);
+
 /**
  * App frame. Phones: one column with a floating tab bar. Desktop (lg): a left rail with the same
  * five destinations, and the page in a wider column.
  */
-export function Shell({ tab, children, dark, bleed }: { tab?: Tab; children: ReactNode; dark?: boolean; bleed?: boolean }) {
+export function Shell({ tab, children, dark, bleed, pet }: { tab?: Tab; children: ReactNode; dark?: boolean; bleed?: boolean; pet?: string }) {
   return (
     <div className={`min-h-dvh ${dark ? "bg-gradient-to-b from-[#19242B] to-[#143E4A] text-white" : "bg-[#F8F2EA] text-[#19242B]"}`}>
       <div className="lg:mx-auto lg:grid lg:max-w-[1180px] lg:grid-cols-[232px_1fr] lg:gap-10 lg:px-8">
-        <Rail tab={tab} dark={dark} />
+        <Rail tab={tab} dark={dark} pet={pet} />
         <main className={`mx-auto w-full ${bleed ? "max-w-[480px] lg:max-w-[860px] lg:pt-10" : "max-w-[480px] px-5 pt-6 lg:max-w-[860px] lg:px-0 lg:pt-10"} pb-32 lg:pb-16`}>
           {children}
         </main>
       </div>
-      {tab ? <TabBar tab={tab} /> : null}
+      {tab ? <TabBar tab={tab} pet={pet} /> : null}
       <MockFlag />
     </div>
   );
 }
 
-function Rail({ tab, dark }: { tab?: Tab; dark?: boolean }) {
+function Rail({ tab, dark, pet }: { tab?: Tab; dark?: boolean; pet?: string }) {
   const quiet = dark ? "text-white/70 hover:text-white" : "text-[#4A5565] hover:text-[#19242B]";
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col pt-10 lg:flex">
@@ -53,7 +57,7 @@ function Rail({ tab, dark }: { tab?: Tab; dark?: boolean }) {
         {TABS.map(({ id, label, path, Icon }) => (
           <Link
             key={id}
-            href={href(path)}
+            href={href(tabPath(id, path, pet))}
             className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] font-semibold ${
               tab === id ? (dark ? "bg-white/15 text-white" : "bg-[#0E4655]/10 text-[#0E4655]") : quiet
             }`}
@@ -73,14 +77,14 @@ function Rail({ tab, dark }: { tab?: Tab; dark?: boolean }) {
   );
 }
 
-function TabBar({ tab }: { tab: Tab }) {
+function TabBar({ tab, pet }: { tab: Tab; pet?: string }) {
   return (
     <nav className="fixed inset-x-0 bottom-0 z-20 px-4 pb-[max(12px,env(safe-area-inset-bottom))] lg:hidden">
       <div className="mx-auto flex max-w-[448px] items-center justify-between rounded-full bg-white/95 p-1.5 shadow-[0_10px_30px_rgba(25,36,43,0.16)] backdrop-blur">
         {TABS.map(({ id, label, path, Icon }) => (
           <Link
             key={id}
-            href={href(path)}
+            href={href(tabPath(id, path, pet))}
             className={`flex flex-1 flex-col items-center gap-0.5 rounded-full py-2 text-[11.5px] ${tab === id ? "bg-[#0E4655]/10 font-bold text-[#0E4655]" : "text-[#4A5565]"}`}
           >
             <Icon className="size-[22px]" strokeWidth={1.7} />

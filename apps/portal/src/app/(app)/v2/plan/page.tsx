@@ -35,7 +35,7 @@ export default async function V2Plan({
   const plan = planById("complete");
 
   return (
-    <Shell tab="plan" dark>
+    <Shell tab="plan" dark pet={pet.id}>
       <div className="flex items-start gap-4">
         <div className="flex-1">
           <Eyebrow light>{preview ? "No membership yet" : JOURNEY.yearLabel}</Eyebrow>

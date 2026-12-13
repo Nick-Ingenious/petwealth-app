@@ -28,7 +28,7 @@ export default async function V2Results({
   const shown = sp.empty ? [] : RESULTS.filter((r) => !petId || r.petId === petId);
 
   return (
-    <Shell tab="results">
+    <Shell tab="results" pet={petId}>
       <Display className="text-[44px] lg:text-[56px]">Results</Display>
       {shown.length ? (
         <>

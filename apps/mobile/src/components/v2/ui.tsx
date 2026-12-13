@@ -3,7 +3,7 @@ import { Linking, Pressable, ScrollView, View, type StyleProp, type TextStyle, t
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import Svg, { Rect } from "react-native-svg";
-import { router, type Href } from "expo-router";
+import { router, useGlobalSearchParams, type Href } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, MessageCircle, User, type LucideIcon } from "lucide-react-native";
 import { Display as BaseDisplay, T } from "@/components/ui";
@@ -101,6 +101,9 @@ export const TAB_CLEARANCE = 112;
 /** Floating white pill with the five destinations. Place it last inside a tab screen's root View. */
 export function TabBar({ tab }: { tab: Tab }) {
   const insets = useSafeAreaInsets();
+  // Home and Plan are per pet: their tabs keep the pet you're looking at (Kaia is the default).
+  const { pet } = useGlobalSearchParams<{ pet?: string }>();
+  const tabPath = (id: Tab, path: string) => (pet && pet !== "kaia" && (id === "home" || id === "plan") ? `${path}?pet=${pet}` : path);
   return (
     <View pointerEvents="box-none" style={{ position: "absolute", left: 16, right: 16, bottom: Math.max(insets.bottom, 12) }}>
       <View style={{ flexDirection: "row", borderRadius: 999, backgroundColor: "rgba(255,255,255,0.96)", padding: 6, ...softShadow, shadowOpacity: 0.16, shadowRadius: 30, shadowOffset: { width: 0, height: 10 }, elevation: 8 }}>
@@ -112,7 +115,7 @@ export function TabBar({ tab }: { tab: Tab }) {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={label}
-              onPress={() => (on ? undefined : router.replace(href(path)))}
+              onPress={() => (on ? undefined : router.replace(href(tabPath(id, path))))}
               style={{ flex: 1, alignItems: "center", gap: 2, borderRadius: 999, paddingVertical: 8, backgroundColor: on ? "rgba(14,70,85,0.10)" : "transparent" }}
             >
               <Icon size={22} strokeWidth={1.7} color={on ? v2.teal : v2.body} />
