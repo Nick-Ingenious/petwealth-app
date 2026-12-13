@@ -272,7 +272,7 @@ export function TestOffer({ pet, panel }: { pet: Pet; panel: Panel }) {
           </T>
           <T size={14} color={v2.body} style={{ marginTop: 4, lineHeight: 20 }}>
             {/* Oral never quotes its count. */}
-            {(panel === "oral" ? `Screens for ${pitch.covers}.` : `Screens for ${p.counts[pet.species]} targets, including ${pitch.covers}.`) +
+            {`Screens for ${p.counts[pet.species]} targets, including ${pitch.covers}.` +
               " Results in 24 to 48 hours.*"}
           </T>
         </View>

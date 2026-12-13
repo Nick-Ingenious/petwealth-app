@@ -249,7 +249,7 @@ export function TestOffer({ pet, panel }: { pet: Pet; panel: Panel }) {
           <span className="block text-[19px] font-bold leading-tight">{pitch.title}</span>
           <span className="mt-1 block text-[14px] leading-[20px] text-[#4A5565]">
             {/* Oral never quotes its count. */}
-            {panel === "oral" ? `Screens for ${pitch.covers}.` : `Screens for ${p.counts[pet.species]} targets, including ${pitch.covers}.`} Results in 24 to 48 hours.*
+            {`Screens for ${p.counts[pet.species]} targets, including ${pitch.covers}.`} Results in 24 to 48 hours.*
           </span>
         </span>
       </div>
