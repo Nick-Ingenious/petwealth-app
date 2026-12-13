@@ -5,7 +5,7 @@ import { Stack, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, Check, Lock, Plus, ScanLine } from "lucide-react-native";
 import { T } from "@/components/ui";
-import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, type Pet } from "@/components/v2/data";
+import { PANEL_NAME, PETS, PRODUCTS, RESULTS, headline, petById, planById, membershipPerks, type Pet } from "@/components/v2/data";
 import {
   PawpCard,
   ArrowDot,
@@ -225,11 +225,7 @@ function YearTimeline({ steps = KAIA_YEAR }: { steps?: Step[] }) {
 
 /** For a pet without a membership: the same year, as a preview of what joining adds, then the perks and the way in. */
 function MembershipPreview({ pet, price, save }: { pet: Pet; price: number; save: number }) {
-  const perks = [
-    { title: "Complete Health Kit", body: `Fecal, oral and respiratory testing for ${pet.pron} full baseline. Ships when you join.` },
-    { title: "Follow-up test at month 6", body: `Compared against ${pet.pron} baseline, so you can see what's changed.` },
-    { title: "A plan all year", body: "Updates with every result, with reminders and answers between tests." },
-  ];
+  const perks = membershipPerks(pet);
   return (
     <View style={{ marginTop: 28 }}>
       <SectionTitle>{`${pet.name}'s year with membership`}</SectionTitle>

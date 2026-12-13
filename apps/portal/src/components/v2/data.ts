@@ -377,6 +377,14 @@ export const PLANS: Plan[] = [
 
 export const planById = (id: string | null | undefined) => PLANS.find((p) => p.id === id) ?? PLANS[0]!;
 
+export interface JourneyStep {
+  /** "locked" is a step a membership would add, shown to a pet without one. */
+  state: "done" | "now" | "next" | "locked";
+  when: string;
+  title: string;
+  body: string;
+}
+
 /** Kaia's membership year (Complete plan). */
 export const JOURNEY = {
   yearLabel: "Year 1 · Month 1 of 12",
@@ -390,13 +398,31 @@ export const JOURNEY = {
     { state: "now", when: "Now", title: "Action plan", body: "Share results with her vet" },
     { state: "next", when: "Jun 2027", title: "Follow-up oral test", body: "Month 6 · included" },
     { state: "next", when: "Dec 2027", title: "Renews with a new Complete Health Kit", body: "See what's changed" },
-  ] as { state: "done" | "now" | "next"; when: string; title: string; body: string }[],
+  ] as JourneyStep[],
   plan: [
     { done: true, title: "Read Kaia's results" },
     { done: false, title: "Share results with her vet" },
     { done: false, title: "Brush 30 days in a row" },
     { done: false, title: "Follow-up oral test in June" },
   ],
+};
+
+/** What a membership adds, for the non-member previews on Home and Plan. */
+export const membershipPerks = (pet: Pet) => [
+  { title: "Complete Health Kit", body: `Fecal, oral and respiratory testing for ${pet.pron} full baseline. Ships when you join.` },
+  { title: "Follow-up test at month 6", body: `Compared against ${pet.pron} baseline, so you can see what's changed.` },
+  { title: "A plan all year", body: "Updates with every result, with reminders and answers between tests." },
+];
+
+/** A non-member's year on Plan: the test they've had, then what membership would add (locked). */
+export const previewSteps = (pet: Pet): JourneyStep[] => {
+  const last = RESULTS.find((r) => r.petId === pet.id);
+  return [
+    ...(last ? [{ state: "done" as const, when: last.date, title: `${PANEL_NAME[last.panel]} test`, body: last.status === "processing" ? "Results on the way" : "Results in" }] : []),
+    { state: "locked", when: "When you join", title: "Complete Health Kit", body: `${pet.pron === "her" ? "Her" : "His"} full baseline` },
+    { state: "locked", when: "Month 6", title: "Follow-up test", body: "Compared against the baseline" },
+    { state: "locked", when: "Month 12", title: "Renews", body: "See what's changed" },
+  ];
 };
 
 // ── Shop (one-off tests) ────────────────────────────────────────────────

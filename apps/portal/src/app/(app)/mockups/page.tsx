@@ -33,6 +33,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Kit: ship with a printed label", "/v2/kits/FRES-001-937?step=ship&label=pdf&pet=kaia", "Prepaid return label to print"],
       ["Kit: on its way", "/v2/kits/FRES-001-937?step=shipped&pet=kaia", "FedEx tracking until results"],
       ["Plan", "/v2/plan", "Health journey, action plan, brushing streak"],
+      ["Plan, no membership yet", "/v2/plan?pet=miso", "The same journey, locked, with what membership adds"],
       ["Ask", "/v2/ask", "Questions about results and care"],
       ["Profile", "/v2/profile", "Pets, membership, orders, refer, account"],
       ["Membership: Complete", "/v2/membership", "$349 a year: Complete Health Kit, then a follow-up test"],

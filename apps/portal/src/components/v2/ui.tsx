@@ -359,8 +359,12 @@ export function PawpCard({ className = "" }: { className?: string }) {
 }
 
 /** Note at the foot of a mock screen: what is sample data or not wired. */
-export function MockNote({ children }: { children: ReactNode }) {
-  return <p className="mt-8 rounded-2xl border border-dashed border-[#7D61C7]/40 bg-[#CAB3FF]/15 px-4 py-3 text-[13px] leading-5 text-[#4A3A7A]">{children}</p>;
+export function MockNote({ children, light }: { children: ReactNode; light?: boolean }) {
+  return (
+    <p className={`mt-8 rounded-2xl border border-dashed px-4 py-3 text-[13px] leading-5 ${light ? "border-[#CAB3FF]/40 bg-[#CAB3FF]/10 text-[#E4D9FF]" : "border-[#7D61C7]/40 bg-[#CAB3FF]/15 text-[#4A3A7A]"}`}>
+      {children}
+    </p>
+  );
 }
 
 export const money = (n: number) => `$${n.toLocaleString("en-US")}`;

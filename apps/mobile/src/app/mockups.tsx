@@ -28,6 +28,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Kit: ship with a QR code", "/v2/kits/FRES-001-937?step=ship&pet=kaia", "FedEx QR code, printed label option, free pickup"],
       ["Kit: on its way", "/v2/kits/FRES-001-937?step=shipped&pet=kaia", "FedEx tracking until results"],
       ["Plan", "/v2/plan", "Health journey: winding timeline, action plan, brushing streak"],
+      ["Plan, no membership yet", "/v2/plan?pet=miso", "The same journey, locked, with what membership adds"],
       ["Ask", "/v2/ask", "Questions for the care team (sample thread, not wired)"],
       ["Profile", "/v2/profile", "Pets, membership, orders, refer, shop, notifications"],
       ["Membership", "/v2/membership", "Paywall: Complete $349 / Essentials $199 per pet per year"],
