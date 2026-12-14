@@ -183,12 +183,17 @@ export default function V2HomeScreen() {
         ) : null}
         <HomeLog petId={pet.id} petName={pet.name} />
         {membership ? (
-          <Card>
-            <Eyebrow>{`${MEMBERSHIP_PLAN_INFO[membership.plan].name} membership`}</Eyebrow>
-            <T weight="bold" size={17} style={{ marginTop: 8, lineHeight: 23 }}>
-              {membership.month6Sent ? `${pet.name}'s month 6 ${membership.month6Panel} kit is on its way` : `Next: ${aKit(membership.month6Panel)} in ${monthYear(membership.month6At)}`}
-            </T>
-            <T size={14} color={v2.body} style={{ marginTop: 4 }}>{`Renews ${longDate(membership.renewsAt)}`}</T>
+          <Card onPress={() => go(`/membership/manage?pet=${pet.id}`)} label={`Manage ${pet.name}'s membership`}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+              <View style={{ flex: 1 }}>
+                <Eyebrow>{`${MEMBERSHIP_PLAN_INFO[membership.plan].name} membership`}</Eyebrow>
+                <T weight="bold" size={17} style={{ marginTop: 8, lineHeight: 23 }}>
+                  {membership.month6Sent ? `${pet.name}'s month 6 ${membership.month6Panel} kit is on its way` : `Next: ${aKit(membership.month6Panel)} in ${monthYear(membership.month6At)}`}
+                </T>
+                <T size={14} color={v2.body} style={{ marginTop: 4 }}>{`Renews ${longDate(membership.renewsAt)}`}</T>
+              </View>
+              <ArrowRight size={20} color={v2.body} />
+            </View>
           </Card>
         ) : mine.isSuccess ? (
           <RowCard Icon={BadgeCheck} title="Make it a membership" body={`Test ${pet.name} twice a year and save up to ${dollars(MEMBERSHIP_PLAN_INFO.complete.saveCents)}.`} onPress={() => go(`/membership?pet=${pet.id}`)} />

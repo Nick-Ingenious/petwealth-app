@@ -6,7 +6,7 @@ import { CalendarCheck, Check, Package, RotateCcw, type LucideIcon } from "lucid
 import { MEMBERSHIP_PLAN_INFO, aKit, dollars, longDate, monthYear, productBlurb, productName, type MembershipPlan, type Panel } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2MembershipOffer } from "@/lib/api";
-import { Avatar, Back, Card, Display, Eyebrow, Page, PageLoading, SectionTitle, openCheckout, softShadow, v2 } from "@/components/v2/ui";
+import { Avatar, Back, Card, Display, Eyebrow, NextPill, Page, PageLoading, SectionTitle, go, openCheckout, softShadow, v2 } from "@/components/v2/ui";
 
 const FIRST_KITS: Panel[] = ["fecal", "oral", "respiratory"];
 
@@ -42,11 +42,11 @@ export default function V2MembershipScreen() {
     ...(planId === "complete"
       ? [
           { Icon: Package, when: "Now", title: "Complete Health Kit", body: "Fecal, oral and respiratory testing in one box." },
-          { Icon: RotateCcw, when: "Month 6", title: "A follow-up fecal test", body: "Sent automatically, so you can see what's changed." },
+          { Icon: RotateCcw, when: "Month 6", title: "A follow-up test", body: "Fecal unless you pick oral or respiratory. Sent automatically, so you can see what's changed." },
         ]
       : [
           { Icon: Package, when: "Now", title: "The kit you choose", body: "Fecal, oral or respiratory." },
-          { Icon: RotateCcw, when: "Month 6", title: "The same test again", body: "Sent automatically, so you can see what's changed." },
+          { Icon: RotateCcw, when: "Month 6", title: "A follow-up test", body: "The same test again, or pick another. Sent automatically, so you can see what's changed." },
         ]),
     { Icon: CalendarCheck, when: "All year", title: "An action plan and reminders", body: `What each result means for ${pet.name}, and a nudge when it's time to test.` },
   ];
@@ -85,8 +85,11 @@ export default function V2MembershipScreen() {
             {`${pet.name} is already a member`}
           </T>
           <T size={14.5} color={v2.body} style={{ marginTop: 8, lineHeight: 22 }}>
-            {`${current.month6Sent ? `The month 6 ${current.month6Panel} kit is on its way.` : `Next up: ${aKit(current.month6Panel)} in ${monthYear(current.month6At)}.`} Renews ${longDate(current.renewsAt)}. Manage or cancel from your account on petwealth.com.`}
+            {`${current.month6Sent ? `The month 6 ${current.month6Panel} kit is on its way.` : `Next up: ${aKit(current.month6Panel)} in ${monthYear(current.month6At)}.`} Renews ${longDate(current.renewsAt)}.`}
           </T>
+          <View style={{ marginTop: 20 }}>
+            <NextPill onPress={() => go(`/membership/manage?pet=${pet.id}`)}>Manage membership</NextPill>
+          </View>
         </Card>
       ) : (
         <>

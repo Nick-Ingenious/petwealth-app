@@ -1,0 +1,1 @@
+ALTER TABLE "memberships" ADD COLUMN "month6_panel_choice" "panel";
