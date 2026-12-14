@@ -213,6 +213,7 @@ export const pets = pgTable(
  * webhook creates it from a membership SKU plus the `_pet_id` line property, and each renewal
  * order moves the period on a year. The month 6 kit is a $0 draft order the app creates once per
  * period: `month6KitPeriodStart` records which period it was made for, which keeps it idempotent.
+ * The customer can pick which test it is (`month6PanelChoice`) until then.
  */
 export const memberships = pgTable(
   "memberships",
@@ -238,6 +239,11 @@ export const memberships = pgTable(
     lastShopifyOrderId: text().notNull(),
     /** Shopify subscription contract, when Shopify tells us (see services/memberships.ts). */
     shopifySubscriptionContractId: text().unique(),
+    /**
+     * The test the customer picked for this year's month 6 kit. Null means the default (see
+     * month6Panel). Changeable until the kit is claimed for the period; a renewal clears it.
+     */
+    month6PanelChoice: panelEnum(),
     month6KitPeriodStart: timestamp({ withTimezone: true }),
     month6KitDraftOrderId: text(),
     month6KitShopifyOrderId: text(),

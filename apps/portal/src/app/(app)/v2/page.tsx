@@ -178,13 +178,16 @@ function MembershipCard({ pet, membership }: { pet: { id: string; name: string }
   if (membership) {
     const kit = PANEL_WORD[membership.month6Panel];
     return (
-      <Card>
-        <Eyebrow>{MEMBERSHIP_PLAN_INFO[membership.plan].name} membership</Eyebrow>
-        <p className="mt-2 text-[17px] font-bold leading-snug">
-          {membership.month6Sent ? `${pet.name}'s month 6 ${kit} kit is on its way` : `Next: ${aKit(membership.month6Panel)} in ${monthYear(membership.month6At)}`}
-        </p>
-        <p className="mt-1 text-[14px] text-[#4A5565]">Renews {shortDate(membership.renewsAt)}</p>
-      </Card>
+      <Link href={href(`/membership/manage?pet=${pet.id}`)} className={row} aria-label={`Manage ${pet.name}'s membership`}>
+        <div className="min-w-0 flex-1">
+          <Eyebrow>{MEMBERSHIP_PLAN_INFO[membership.plan].name} membership</Eyebrow>
+          <span className="mt-2 block text-[17px] font-bold leading-snug">
+            {membership.month6Sent ? `${pet.name}'s month 6 ${kit} kit is on its way` : `Next: ${aKit(membership.month6Panel)} in ${monthYear(membership.month6At)}`}
+          </span>
+          <span className="mt-1 block text-[14px] text-[#4A5565]">Renews {shortDate(membership.renewsAt)}</span>
+        </div>
+        <ArrowRight className="size-5 shrink-0 text-[#4A5565]" />
+      </Link>
     );
   }
   return (

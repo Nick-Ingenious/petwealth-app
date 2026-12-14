@@ -10,7 +10,9 @@ import {
   membershipFirstKit,
   membershipSku,
   membershipState,
+  membershipYearProgress,
   month6Panel,
+  month6ShipsLabel,
   parseMembershipSku,
 } from "./membership";
 
@@ -55,6 +57,42 @@ describe("kits", () => {
     expect(membershipFirstKit({ plan: "essentials", firstPanel: "oral" })).toBe("oral");
     expect(month6Panel({ plan: "complete", firstPanel: null })).toBe("fecal");
     expect(month6Panel({ plan: "essentials", firstPanel: "respiratory" })).toBe("respiratory");
+  });
+
+  it("uses the customer's month 6 pick over the default", () => {
+    expect(month6Panel({ plan: "complete", firstPanel: null, month6PanelChoice: "oral" })).toBe(
+      "oral",
+    );
+    expect(
+      month6Panel({ plan: "essentials", firstPanel: "respiratory", month6PanelChoice: "fecal" }),
+    ).toBe("fecal");
+    expect(month6Panel({ plan: "complete", firstPanel: null, month6PanelChoice: null })).toBe(
+      "fecal",
+    );
+  });
+
+  it("says when the month 6 kit ships", () => {
+    const due = new Date("2027-06-06T15:00:00Z");
+    expect(month6ShipsLabel(due, new Date("2027-06-10T00:00:00Z"))).toBe("Ships this week");
+    expect(month6ShipsLabel(due, new Date("2027-06-01T00:00:00Z"))).toBe("Ships this week");
+    expect(month6ShipsLabel(due, new Date("2027-05-25T00:00:00Z"))).toBe("Ships in 2 weeks");
+    expect(month6ShipsLabel(due, new Date("2027-05-10T00:00:00Z"))).toBe("Ships in about a month");
+    expect(month6ShipsLabel(due, new Date("2026-12-14T00:00:00Z"))).toBe("Ships in June 2027");
+  });
+
+  it("counts the months of the membership year", () => {
+    const start = new Date("2026-12-06T15:00:00Z");
+    const renews = addMonths(start, 12);
+    expect(membershipYearProgress(start, renews, new Date("2026-12-14T00:00:00Z")).month).toBe(1);
+    expect(membershipYearProgress(start, renews, new Date("2027-01-06T15:00:00Z")).month).toBe(2);
+    expect(membershipYearProgress(start, renews, new Date("2027-12-01T00:00:00Z")).month).toBe(12);
+    expect(membershipYearProgress(start, renews, new Date("2028-02-01T00:00:00Z"))).toEqual({
+      month: 12,
+      fraction: 1,
+    });
+    expect(membershipYearProgress(start, renews, new Date("2026-12-01T00:00:00Z")).fraction).toBe(
+      0,
+    );
   });
 
   it("matches the store's kit SKUs", () => {
