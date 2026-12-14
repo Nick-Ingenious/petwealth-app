@@ -19,12 +19,12 @@ export const shopHref = (pet?: string) => href(`/shop${pet ? `?pet=${pet}` : ""}
 
 export type Tab = "home" | "results" | "plan" | "account";
 
-/** Ask comes in a later slice; Account opens the live My Information page for now. */
+/** Ask comes in a later slice. */
 const TABS: { id: Tab; label: string; to: string; Icon: typeof Home }[] = [
   { id: "home", label: "Home", to: BASE, Icon: Home },
   { id: "results", label: "Results", to: `${BASE}/results`, Icon: FileText },
   { id: "plan", label: "Plan", to: `${BASE}/plan`, Icon: ListChecks },
-  { id: "account", label: "Account", to: "/my-information", Icon: User },
+  { id: "account", label: "Account", to: `${BASE}/account`, Icon: User },
 ];
 
 /** Home and Plan are per pet: their tabs keep the pet you're looking at. */
