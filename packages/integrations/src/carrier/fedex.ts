@@ -167,7 +167,11 @@ export class FedExCarrier implements Carrier, Pickups {
     this.http = cfg.fetch ?? fetch;
   }
 
-  private async request<T>(path: string, body: unknown, opts: { form?: boolean; returnsApi?: boolean; method?: "POST" | "PUT" } = {}): Promise<T> {
+  private async request<T>(
+    path: string,
+    body: unknown,
+    opts: { form?: boolean; returnsApi?: boolean; method?: "POST" | "PUT"; retriedAuth?: boolean } = {},
+  ): Promise<T> {
     let headers: Record<string, string>;
     if (opts.form) {
       headers = { "content-type": "application/x-www-form-urlencoded" };
@@ -192,7 +196,12 @@ export class FedExCarrier implements Carrier, Pickups {
     const errors = errorsIn(json);
     if (!res.ok || (opts.returnsApi && errors.length)) {
       const msg = errors.length ? errors.map((e) => `${e.code}: ${e.message}`).join("; ") : `HTTP ${res.status}`;
-      if (res.status === 401 && !opts.form) this.token = null;
+      if (res.status === 401 && !opts.form) {
+        // FedEx can revoke a token before its stated expiry. A 401 means the
+        // call wasn't processed, so get a fresh token and try once more.
+        this.token = null;
+        if (!opts.retriedAuth) return this.request<T>(path, body, { ...opts, retriedAuth: true });
+      }
       throw new CarrierError(`FedEx ${path} failed: ${msg}`, res.status >= 500 || res.status === 429 || res.status === 401, errors);
     }
     return json;
