@@ -12,8 +12,11 @@
  * where we don't. Return shipping counts once the customer ships the kit
  * back and FedEx has priced that mailer (that's when FedEx charges us), or
  * at the estimate once the kit reaches the lab. Lab processing counts once a
- * kit reaches the lab, and a rerun costs processing again. Kits that never
- * come back cost neither. Kits still out with customers are reported as
+ * kit reaches the lab, and a rerun costs processing again. A Complete Health
+ * Kit with its own processing cost on file is charged that once per kit (when
+ * any of its tubes reaches the lab) instead of each panel's cost; reruns
+ * still cost the panel's own processing. Kits that never come back cost
+ * neither. Kits still out with customers are reported as
  * pending cost.
  */
 import { panelsForTestType, type Panel, type TestType } from "./catalog";
@@ -29,9 +32,12 @@ export const UNIT_COST_COMPONENT_LABEL: Record<UnitCostComponent, string> = {
   lab_processing: "Lab processing per test",
 };
 
-/** Kit and shipping costs are per product bought; lab processing is per panel tested. */
+/**
+ * Kit and shipping costs are per product bought. Lab processing is per panel
+ * tested, or per Complete Health Kit where the lab prices the bundle.
+ */
 export const COSTED_ITEMS: { item: TestType | Panel; components: UnitCostComponent[] }[] = [
-  { item: "complete", components: ["unit", "air_freight", "ship_to_customer", "return_ship"] },
+  { item: "complete", components: ["unit", "air_freight", "ship_to_customer", "return_ship", "lab_processing"] },
   { item: "fecal", components: ["unit", "air_freight", "ship_to_customer", "return_ship", "lab_processing"] },
   { item: "oral", components: ["unit", "air_freight", "ship_to_customer", "return_ship", "lab_processing"] },
   { item: "respiratory", components: ["unit", "air_freight", "ship_to_customer", "return_ship", "lab_processing"] },
@@ -49,6 +55,9 @@ export interface UnitCostEntry {
 export const PAYMENT_FEE = { basisPoints: 290, fixedCents: 30 } as const;
 export const paymentFeeCents = (totalCents: number) => (totalCents > 0 ? Math.round((totalCents * PAYMENT_FEE.basisPoints) / 10_000) + PAYMENT_FEE.fixedCents : 0);
 
+/** The costs that apply to an item, in form order; empty for an item we don't cost. */
+export const componentsForItem = (item: string): UnitCostComponent[] => COSTED_ITEMS.find((c) => c.item === item)?.components ?? [];
+
 /** Unit costs by item and component, looked up by order date. */
 export class CostBook {
   private readonly byKey = new Map<string, UnitCostEntry[]>();
@@ -61,6 +70,11 @@ export class CostBook {
       this.byKey.set(k, [...(this.byKey.get(k) ?? []), e]);
     }
     for (const list of this.byKey.values()) list.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  }
+
+  /** Whether any cost is on file for the item and component. */
+  has(item: string, component: UnitCostComponent): boolean {
+    return !!this.byKey.get(`${item} ${component}`)?.length;
   }
 
   /** The cost in effect on the order date; the earliest entry for orders before it; 0 (and noted as missing) if none. */
@@ -129,8 +143,38 @@ export interface OrderProfit extends CostBreakdown {
   pendingCents: number;
   /** Shipping (both ways) that came from FedEx prices rather than the unit cost estimate. */
   actualShipCents: number;
+  /** Counts behind the average cost of each line (see `CostCounts`). */
+  counts: CostCounts;
   items: { testType: TestType; units: number; revenueCents: number; costCents: number }[];
 }
+
+/** What each cost line was spread over, to show its average. */
+export interface CostCounts {
+  /** Kits sold (a Complete Health Kit is one). */
+  unitsSold: number;
+  /** 1 when FedEx priced every outbound shipment of the order, with what it charged. */
+  shipOutPricedOrders: number;
+  shipOutPricedCents: number;
+  /** Kits counted as shipped back, and those whose return mailer FedEx priced, with what it charged. */
+  returnUnits: number;
+  returnPricedUnits: number;
+  returnPricedCents: number;
+  /** Times the lab charged us: each kit tested (a Complete Health Kit priced as a bundle is one), plus each rerun. */
+  labRuns: number;
+  /** 1 when the order paid a card fee. */
+  cardOrders: number;
+}
+
+export const emptyCostCounts = (): CostCounts => ({
+  unitsSold: 0,
+  shipOutPricedOrders: 0,
+  shipOutPricedCents: 0,
+  returnUnits: 0,
+  returnPricedUnits: 0,
+  returnPricedCents: 0,
+  labRuns: 0,
+  cardOrders: 0,
+});
 
 /** Revenue, costs and gross profit of one order. */
 export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
@@ -160,6 +204,11 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
   const totals: CostBreakdown = { productCents: 0, shipToCustomerCents: 0, returnShipCents: 0, labCents: 0, paymentFeeCents: 0 };
   let pendingCents = 0;
   let actualShipCents = actualOut ?? 0;
+  const counts = emptyCostCounts();
+  if (actualOut != null) {
+    counts.shipOutPricedOrders = 1;
+    counts.shipOutPricedCents = actualOut;
+  }
   const items = o.items.map((i, idx) => {
     const kits = kitsByItem.get(i.id)!;
     const panels = panelsForTestType(i.testType);
@@ -175,11 +224,27 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
     const unitsKnown = Math.min(backUnits, perPanel(priced));
     const returnShip = knownCents + returnEstimate * (backUnits - unitsKnown);
     actualShipCents += knownCents;
+    counts.unitsSold += i.quantity;
+    counts.returnUnits += backUnits;
+    counts.returnPricedUnits += unitsKnown;
+    counts.returnPricedCents += unitsKnown > 0 ? knownCents : 0;
 
     const product = (cost(i.testType, "unit") + cost(i.testType, "air_freight")) * i.quantity;
     const shipOut = shipOutFor(idx);
-    const lab = kits.reduce((a, k) => a + (k.returned ? cost(k.panel, "lab_processing") * (1 + k.reruns) : 0), 0);
-    pendingCents += returnEstimate * pendingUnits + kits.reduce((a, k) => a + (k.pending ? cost(k.panel, "lab_processing") : 0), 0);
+    let lab: number;
+    if (i.testType === "complete" && book.has("complete", "lab_processing")) {
+      // The lab prices the whole kit: once per unit back at the lab, plus each panel's own cost for a rerun.
+      const perKit = cost("complete", "lab_processing");
+      const labUnits = Math.min(i.quantity, perPanel((k) => k.returned));
+      const labPendingUnits = Math.min(i.quantity - labUnits, perPanel((k) => k.pending));
+      lab = perKit * labUnits + kits.reduce((a, k) => a + (k.returned && k.reruns > 0 ? cost(k.panel, "lab_processing") * k.reruns : 0), 0);
+      counts.labRuns += labUnits + kits.reduce((a, k) => a + (k.returned ? k.reruns : 0), 0);
+      pendingCents += returnEstimate * pendingUnits + perKit * labPendingUnits;
+    } else {
+      lab = kits.reduce((a, k) => a + (k.returned ? cost(k.panel, "lab_processing") * (1 + k.reruns) : 0), 0);
+      counts.labRuns += kits.reduce((a, k) => a + (k.returned ? 1 + k.reruns : 0), 0);
+      pendingCents += returnEstimate * pendingUnits + kits.reduce((a, k) => a + (k.pending ? cost(k.panel, "lab_processing") : 0), 0);
+    }
     totals.productCents += product;
     totals.shipToCustomerCents += shipOut;
     totals.returnShipCents += returnShip;
@@ -189,6 +254,7 @@ export function orderProfit(o: ProfitOrderInput, book: CostBook): OrderProfit {
   });
 
   totals.paymentFeeCents = o.cardFee ? paymentFeeCents(o.totalCents) : 0;
+  if (totals.paymentFeeCents > 0) counts.cardOrders = 1;
   const costCents = totals.productCents + totals.shipToCustomerCents + totals.returnShipCents + totals.labCents + totals.paymentFeeCents;
-  return { revenueCents, ...totals, costCents, grossProfitCents: revenueCents - costCents, pendingCents, actualShipCents, items };
+  return { revenueCents, ...totals, costCents, grossProfitCents: revenueCents - costCents, pendingCents, actualShipCents, counts, items };
 }

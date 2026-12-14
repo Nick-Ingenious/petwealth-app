@@ -1,6 +1,18 @@
 import { randomInt } from "node:crypto";
 import QRCode from "qrcode";
-import type { Carrier, CreatedShipment, RateQuote, RateQuoteRequest, ReturnShipmentRequest, TrackingUpdate } from "./types";
+import type {
+  Address,
+  Carrier,
+  CreatedShipment,
+  PickupDay,
+  PickupRequest,
+  Pickups,
+  RateQuote,
+  RateQuoteRequest,
+  ReturnShipmentRequest,
+  ScheduledPickup,
+  TrackingUpdate,
+} from "./types";
 
 const MINUTE = 60_000;
 
@@ -13,7 +25,7 @@ const MINUTE = 60_000;
  *   < 30 min  in_transit (picked up at +10 min)
  *   ≥ 30 min  delivered  (at +30 min)
  */
-export class TestCarrier implements Carrier {
+export class TestCarrier implements Carrier, Pickups {
   readonly name = "test" as const;
 
   constructor(private readonly now: () => number = Date.now) {}
@@ -30,6 +42,24 @@ export class TestCarrier implements Carrier {
     const pdf = testLabelPdf(`PETWEALTH TEST RETURN LABEL  ${req.rmaNumber}  ${trackingNumber}`);
     return { trackingNumber, label: { format: "pdf", mimeType: "application/pdf", contentBase64: pdf.toString("base64") }, chargeCents: 1500 };
   }
+
+  /** The next five weekdays, from 8 AM. */
+  async pickupDays(_address: Address): Promise<PickupDay[]> {
+    const times = (from: number, to: number) => Array.from({ length: (to - from) * 2 + 1 }, (_, i) => `${String(from + Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+    const days: PickupDay[] = [];
+    for (let d = 1; days.length < 5; d++) {
+      const date = new Date(this.now() + d * 864e5);
+      if (date.getUTCDay() === 0 || date.getUTCDay() === 6) continue;
+      days.push({ date: date.toISOString().slice(0, 10), readyTimes: times(8, 16), latestTimes: times(12, 20), defaultReadyTime: "12:00", defaultLatestTime: "18:00" });
+    }
+    return days;
+  }
+
+  async schedulePickup(_req: PickupRequest): Promise<ScheduledPickup> {
+    return { confirmationCode: `TEST${String(randomInt(1e6)).padStart(6, "0")}`, location: "TEST" };
+  }
+
+  async cancelPickup(_pickup: ScheduledPickup & { date: string }): Promise<void> {}
 
   /** A made-up but stable price: $10 plus $2 a pound, $3 more to a home. */
   async quoteRate(req: RateQuoteRequest): Promise<RateQuote> {

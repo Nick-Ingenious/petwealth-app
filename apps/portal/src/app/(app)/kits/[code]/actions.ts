@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { markSampleCollected, switchMyMailerToPrintedLabel } from "@petwealth/api";
+import { cancelMyPickup, getMyPickupDays, markSampleCollected, scheduleMyPickup, switchMyMailerToPrintedLabel } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 export async function sampleCollectedAction(code: string): Promise<ActionResult> {
@@ -17,6 +17,30 @@ export async function sampleCollectedAction(code: string): Promise<ActionResult>
 export async function printableLabelAction(code: string, mailerId: string): Promise<ActionResult> {
   const r = await runAction(async (ctx) => {
     await switchMyMailerToPrintedLabel(ctx, mailerId);
+    return undefined;
+  });
+  if (r.ok) revalidatePath(`/kits/${code}`);
+  return r;
+}
+
+/** "Schedule a free FedEx pickup": the days and times FedEx can come to the customer's address. */
+export async function pickupDaysAction(mailerId: string) {
+  return runAction((ctx) => getMyPickupDays(ctx, mailerId));
+}
+
+/** Books the pickup (switching a QR code to a printed label first). */
+export async function schedulePickupAction(code: string, mailerId: string, input: unknown): Promise<ActionResult> {
+  const r = await runAction(async (ctx) => {
+    await scheduleMyPickup(ctx, mailerId, input);
+    return undefined;
+  });
+  if (r.ok) revalidatePath(`/kits/${code}`);
+  return r;
+}
+
+export async function cancelPickupAction(code: string, mailerId: string): Promise<ActionResult> {
+  const r = await runAction(async (ctx) => {
+    await cancelMyPickup(ctx, mailerId);
     return undefined;
   });
   if (r.ok) revalidatePath(`/kits/${code}`);

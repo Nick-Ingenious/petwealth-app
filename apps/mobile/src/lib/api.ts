@@ -5,6 +5,7 @@ export { DEV_BYPASS } from "@/lib/auth";
 import type {
   checkKitCode,
   getMyKit,
+  getMyPickupDays,
   getMyLabReport,
   getMyPet,
   getPortalHome,
@@ -37,7 +38,8 @@ export type Profile = Pick<Res<typeof getProfile>, "email" | "firstName" | "last
 };
 export type Pet = Res<typeof getMyPet>;
 export type PetListItem = Res<typeof listMyPets>[number];
-export type Kit = Res<typeof getMyKit> & { hasReport: boolean; printableLabels: boolean };
+export type Kit = Res<typeof getMyKit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
+export type PickupDays = Res<typeof getMyPickupDays>;
 export type KitCheck = Res<typeof checkKitCode>;
 export type LabReport = NonNullable<Res<typeof getMyLabReport>>;
 export type BreedAvatar = Res<typeof previewBreedAvatar>;

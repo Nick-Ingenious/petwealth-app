@@ -14,6 +14,7 @@ import {
   kitTransitionSchema,
   milestoneFieldFor,
   notificationForStatus,
+  parseKitCode,
   receiveKitSchema,
   type KitStatus,
 } from "@petwealth/domain";
@@ -200,15 +201,32 @@ export async function closeOutKit(ctx: StaffContext, input: z.input<typeof kitCl
     }
     let replacement: KitRow | null = null;
     if (replacementKitCode) {
-      const [found] = await tx.select().from(s.kits).where(eq(s.kits.code, replacementKitCode));
-      if (!found) throw new AppError(404, "kit_not_found", `No kit found with ID ${replacementKitCode}. Check the code and try again.`);
-      if (found.status === "closed" || found.status === "cancelled") {
-        throw conflict(`${replacementKitCode} is ${KIT_STATUS_META[found.status].label.toLowerCase()}, so it can't be the replacement.`);
+      let [found] = await tx.select().from(s.kits).where(eq(s.kits.code, replacementKitCode));
+      if (!found) {
+        // A kit staff sent from stock we haven't seen yet (older printed kits
+        // only reach the database when registered). Add it as shipped to this
+        // customer, so it's theirs when they register it.
+        const parsed = parseKitCode(replacementKitCode)!; // the schema already checked the format
+        [found] = await tx
+          .insert(s.kits)
+          .values({ code: parsed.code, customerId: kit.customerId, species: parsed.species, panel: parsed.panel, status: "shipped", shippedAt: new Date() })
+          .returning();
+        await recordEvent(tx, {
+          entityType: "kit",
+          entityId: found!.id,
+          type: "kit.created",
+          ...actorFields(ctx),
+          payload: { source: "replacement", replacesKitCode: kit.code, via: ctx.via },
+        });
       }
-      if (kit.customerId && found.customerId && found.customerId !== kit.customerId) {
+      const candidate = found!;
+      if (candidate.status === "closed" || candidate.status === "cancelled") {
+        throw conflict(`${replacementKitCode} is ${KIT_STATUS_META[candidate.status].label.toLowerCase()}, so it can't be the replacement.`);
+      }
+      if (kit.customerId && candidate.customerId && candidate.customerId !== kit.customerId) {
         throw conflict(`${replacementKitCode} belongs to a different customer.`);
       }
-      replacement = found;
+      replacement = candidate;
     }
     const closed = await changeKitStatus(tx, kit, "closed", actorFields(ctx), {
       via: ctx.via,

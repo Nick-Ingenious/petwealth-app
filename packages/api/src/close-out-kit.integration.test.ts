@@ -167,6 +167,46 @@ describe.skipIf(!run)("close out kit (db)", () => {
     });
   });
 
+  it("adds a replacement kit from stock that isn't in the system yet, ready for the customer to register", async () => {
+    const { customer, cat, ctx } = await makeCustomer();
+    const lost = await registered(customer.id, cat.id);
+    const spare = await freshKitCode("cat", "fecal");
+
+    const closed = await closeOutKit(staff, {
+      kitCode: lost.code,
+      reason: "lost_in_transit",
+      replacementKitCode: spare.toLowerCase(),
+    });
+    expect(closed.replacement?.code).toBe(spare);
+
+    const added = await kitByCode(spare);
+    expect(added).toMatchObject({
+      customerId: customer.id,
+      species: "cat",
+      panel: "fecal",
+      status: "shipped",
+    });
+    expect(added.shippedAt).toBeInstanceOf(Date);
+    const created = await getDb()
+      .select()
+      .from(s.events)
+      .where(and(eq(s.events.entityId, added.id), eq(s.events.type, "kit.created")));
+    expect(created[0]?.payload).toMatchObject({
+      source: "replacement",
+      replacesKitCode: lost.code,
+    });
+
+    // The customer registers it like any kit they were sent.
+    await registerKitsAsStaff(
+      staff,
+      customer.id,
+      { kits: [{ kitCode: spare, petId: cat.id }] },
+      { carrier: new TestCarrier() },
+    );
+    expect((await kitByCode(spare)).status).toBe("assigned");
+    expect((await getMyKit(ctx, spare)).code).toBe(spare);
+  });
+
   it("refuses completed and already-closed kits, bad replacements, missing permission, and the plain status change", async () => {
     const { customer, cat } = await makeCustomer();
     const a = await registered(customer.id, cat.id);

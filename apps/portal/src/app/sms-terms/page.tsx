@@ -5,8 +5,8 @@ export const metadata = { title: "Kit text alerts terms" };
 
 /**
  * Terms for the app's kit text alerts, linked from the opt-in checkbox. Public (no sign-in), so
- * Twilio's toll-free reviewers and carriers can read it. Covers only the app's kit updates;
- * marketing texts from petwealth.com are a separate sign-up with their own terms.
+ * Twilio's toll-free reviewers and carriers can read it. Covers only the app's kit updates, and
+ * mentions no other kind of text: Twilio rejects a registration that describes more than one.
  * Keep it in step with SmsConsentText and the templates in packages/api/src/sms/kit-texts.ts.
  */
 export default function SmsTermsPage() {
@@ -18,18 +18,18 @@ export default function SmsTermsPage() {
       <Header />
       <main className="py-6">
         <h1 className="text-3xl font-semibold text-ink">Kit text alerts</h1>
-        <p className="mt-2 text-sm text-zinc-500">Last updated December 4, 2026</p>
+        <p className="mt-2 text-sm text-zinc-500">Last updated December 9, 2026</p>
 
         <h2 className={h2}>What we text</h2>
         <p className={p}>
           If you turn on text alerts in your Petwealth account, we text you about your own kit only: a reminder to mail your
-          sample, and when it&apos;s on the way to our lab, arrives at the lab, and when your results are ready. These are kit
-          updates, never marketing or promotional messages.
+          sample, and when it&apos;s on the way to our lab, arrives at the lab, and when your results are ready. These are
+          account notifications about your kit only.
         </p>
 
         <h2 className={h2}>How you sign up</h2>
         <p className={p}>
-          When you set up your account in the Petwealth app or at app-v2.petwealth.com, you can tick the optional text alerts box
+          When you set up your account in the Petwealth app or at app.petwealth.com, you can tick the optional text alerts box
           under your mobile number. The box starts unticked. Text alerts are not required to buy a kit or use your account, and
           you can turn them on or off any time under My Information.
         </p>
@@ -61,8 +61,8 @@ export default function SmsTermsPage() {
 
         <h2 className={h2}>Good to know</h2>
         <p className={p}>
-          Carriers are not liable for delayed or undelivered messages. These terms cover only kit text alerts from your Petwealth
-          account. Any marketing texts you sign up for on petwealth.com are a separate sign-up with their own terms.
+          Carriers are not liable for delayed or undelivered messages. These terms cover kit text alerts from your Petwealth
+          account.
         </p>
       </main>
     </Screen>

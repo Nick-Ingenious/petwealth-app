@@ -4,7 +4,7 @@ import { can, listUnitCosts, shippingCostStatus } from "@petwealth/api";
 import { COSTED_ITEMS, UNIT_COST_COMPONENT_LABEL, formatCents } from "@petwealth/domain";
 import { Card, PageHeader } from "@petwealth/ui";
 import { requireStaff } from "@/lib/auth";
-import { AddCostForm, DeleteCostButton } from "./cost-form";
+import { AddCostForm, CostActions } from "./cost-form";
 import { ITEM_LABEL } from "./shared";
 
 export const metadata = { title: "Unit costs" };
@@ -31,7 +31,7 @@ export default async function CostsPage() {
             <Link href={"/reports#profit" as never} className="font-medium text-brand-700 hover:underline">
               Profit report
             </Link>
-            . A new cost applies to orders from its date, so past months keep the cost they had.
+            . A new cost applies to orders from its date, so past months keep the cost they had. Edit fixes a cost on file, including the months it already covers.
           </>
         }
       />
@@ -81,17 +81,17 @@ export default async function CostsPage() {
                         <span className="font-semibold text-ink tabular-nums">{current ? formatCents(current.cents) : "Not set"}</span>
                       </div>
                       {current ? (
-                        <div className="mt-0.5 flex items-center justify-between gap-3 text-xs text-ink-subtle">
+                        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-subtle">
                           <span>since {day(current.effectiveFrom)}</span>
-                          {canEdit ? <DeleteCostButton id={current.id} label={`${formatCents(current.cents)} from ${day(current.effectiveFrom)}`} /> : null}
+                          {canEdit ? <CostActions id={current.id} cents={current.cents} effectiveFrom={current.effectiveFrom} label={`${formatCents(current.cents)} from ${day(current.effectiveFrom)}`} /> : null}
                         </div>
                       ) : null}
                       {earlier.map((e) => (
-                        <div key={e.id} className="mt-1 flex items-center justify-between gap-3 text-xs text-ink-subtle">
+                        <div key={e.id} className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs text-ink-subtle">
                           <span className="tabular-nums">
                             {formatCents(e.cents)} from {day(e.effectiveFrom)}
                           </span>
-                          {canEdit ? <DeleteCostButton id={e.id} label={`${formatCents(e.cents)} from ${day(e.effectiveFrom)}`} /> : null}
+                          {canEdit ? <CostActions id={e.id} cents={e.cents} effectiveFrom={e.effectiveFrom} label={`${formatCents(e.cents)} from ${day(e.effectiveFrom)}`} /> : null}
                         </div>
                       ))}
                     </li>

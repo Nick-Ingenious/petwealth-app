@@ -88,11 +88,18 @@ function RootNavigator() {
         <Stack.Screen name="sign-up" />
         <Stack.Screen name="forgot-password" />
       </Stack.Protected>
+      {/*
+        The app always opens at "/" (index), so index stays open to every signed-in customer and
+        sends anyone still setting up their account on to onboarding. Guarding index off left no
+        screen to land on: Expo Router redirected in a loop and the app crashed on launch.
+      */}
+      <Stack.Protected guard={signedIn}>
+        <Stack.Screen name="index" />
+      </Stack.Protected>
       <Stack.Protected guard={signedIn && needsOnboarding}>
         <Stack.Screen name="onboarding" />
       </Stack.Protected>
       <Stack.Protected guard={signedIn && !needsOnboarding}>
-        <Stack.Screen name="index" />
         <Stack.Screen name="account" options={{ presentation: "modal" }} />
         <Stack.Screen name="register" />
         <Stack.Screen name="kits/confirm" options={{ animation: "fade" }} />
