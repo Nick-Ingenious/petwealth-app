@@ -2,7 +2,7 @@ import { Stack } from "expo-router";
 import { V2Gate } from "@/components/v2/ui";
 
 /**
- * v2 customer app preview (Home, Results, Kits), for staff and invited testers only: the portal's
+ * v2 customer app preview (Home, Results, Kits, Membership, Shop), for staff and invited testers only: the portal's
  * APP_V2 flag decides, and anyone else is sent back to today's app. Home and Results swap in place.
  */
 export default function V2Layout() {
@@ -13,6 +13,8 @@ export default function V2Layout() {
         <Stack.Screen name="results/index" options={{ animation: "none", statusBarStyle: "dark" }} />
         <Stack.Screen name="results/[code]" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="kits/[code]" options={{ statusBarStyle: "dark" }} />
+        <Stack.Screen name="membership" options={{ statusBarStyle: "dark" }} />
+        <Stack.Screen name="shop" options={{ statusBarStyle: "dark" }} />
       </Stack>
     </V2Gate>
   );

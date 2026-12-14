@@ -4,10 +4,10 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeftRight, ArrowRight, Package, Plus } from "lucide-react-native";
-import { V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus } from "lucide-react-native";
+import { MEMBERSHIP_PLAN_INFO, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
-import { errorMessage, keys, useApi, type V2Home } from "@/lib/api";
+import { errorMessage, keys, useApi, type V2Home, type V2Membership } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { PetPicker } from "@/components/v2/pet-picker";
 import {
@@ -38,7 +38,8 @@ export default function V2HomeScreen() {
   const { height } = useWindowDimensions();
   const params = useLocalSearchParams<{ pet?: string }>();
   const home = useQuery({ queryKey: keys.v2Home, queryFn: () => api.get<V2Home>("v2/home") });
-  const pull = usePullRefresh(home.refetch);
+  const mine = useQuery({ queryKey: keys.v2Memberships, queryFn: () => api.get<{ memberships: V2Membership[] }>("v2/memberships") });
+  const pull = usePullRefresh(() => Promise.all([home.refetch(), mine.refetch()]));
 
   if (home.isPending) return <PageLoading />;
   if (home.isError) return <LoadError message={errorMessage(home.error)} onRetry={() => home.refetch()} />;
@@ -68,6 +69,7 @@ export default function V2HomeScreen() {
   // The result with findings if there is one, so a newer clear test on another panel doesn't hide it.
   const latest = v2PetStatus(results, pet.id).result;
   const waiting = kitsAtHome.find((k) => k.petId === pet.id) ?? null;
+  const membership = mine.data?.memberships.find((m) => m.petId === pet.id && m.state === "active") ?? null;
   const show = (id: string) => router.setParams({ pet: id });
   const heroHeight = Math.max(340, Math.round(height * 0.42));
 
@@ -118,6 +120,12 @@ export default function V2HomeScreen() {
               <T size={15.5} color="rgba(255,255,255,0.85)" style={{ marginTop: 8 }}>
                 {pet.details}
               </T>
+            ) : null}
+            {membership ? (
+              <View style={{ marginTop: 12, alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 12, paddingVertical: 4 }}>
+                <BadgeCheck size={16} color={v2.ink} />
+                <T weight="bold" size={13}>{`${MEMBERSHIP_PLAN_INFO[membership.plan].name} member`}</T>
+              </View>
             ) : null}
           </View>
         </View>
@@ -172,8 +180,19 @@ export default function V2HomeScreen() {
             onPress={() => go(`/kits/${encodeURIComponent(waiting.code)}`)}
           />
         ) : null}
+        {membership ? (
+          <Card>
+            <Eyebrow>{`${MEMBERSHIP_PLAN_INFO[membership.plan].name} membership`}</Eyebrow>
+            <T weight="bold" size={17} style={{ marginTop: 8, lineHeight: 23 }}>
+              {membership.month6Sent ? `${pet.name}'s month 6 ${membership.month6Panel} kit is on its way` : `Next: ${aKit(membership.month6Panel)} in ${monthYear(membership.month6At)}`}
+            </T>
+            <T size={14} color={v2.body} style={{ marginTop: 4 }}>{`Renews ${longDate(membership.renewsAt)}`}</T>
+          </Card>
+        ) : mine.isSuccess ? (
+          <RowCard Icon={BadgeCheck} title="Make it a membership" body={`Test ${pet.name} twice a year and save up to ${dollars(MEMBERSHIP_PLAN_INFO.complete.saveCents)}.`} onPress={() => go(`/membership?pet=${pet.id}`)} />
+        ) : null}
         <RegisterCard />
-        <ShopCard />
+        <ShopCard pet={pet.id} />
         <PawpCard style={{ marginTop: 8 }} />
       </View>
     </Page>

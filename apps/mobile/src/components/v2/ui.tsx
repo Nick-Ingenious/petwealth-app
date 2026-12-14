@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
+import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -39,7 +40,6 @@ export const softShadow: ViewStyle = {
 };
 
 export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
-export const SHOP_URL = "https://petwealth.com/collections/all";
 
 /** Every v2 route lives under /v2. */
 export const href = (path = "") => `/v2${path}` as Href;
@@ -296,13 +296,13 @@ export function RegisterCard() {
   return <RowCard Icon={ScanLine} title="Got a kit? Register it" body="Scan the QR code on the tube to link it to your pet." onPress={() => router.push("/register")} />;
 }
 
-/** "Test something new": the way to buy another test, on the store, until purchasing moves in-app. */
-export function ShopCard({ style }: { style?: StyleProp<ViewStyle> }) {
+/** "Test something new": the in-app shop for one-off tests. */
+export function ShopCard({ style, pet }: { style?: StyleProp<ViewStyle>; pet?: string }) {
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel="Test something new"
-      onPress={() => void Linking.openURL(SHOP_URL)}
+      onPress={() => go(`/shop${pet ? `?pet=${pet}` : ""}`)}
       style={[{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 28, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.2)", padding: 20 }, style]}
     >
       <View style={{ flex: 1 }}>
@@ -316,6 +316,14 @@ export function ShopCard({ style }: { style?: StyleProp<ViewStyle> }) {
       <ArrowRight size={20} color={v2.body} />
     </Pressable>
   );
+}
+
+/**
+ * Opens checkout on petwealth.com in an in-app browser (the portal's /checkout page posts the
+ * cart). Resolves when the customer closes it, so the caller can refresh.
+ */
+export async function openCheckout(url: string) {
+  await WebBrowser.openBrowserAsync(url, { dismissButtonStyle: "close", presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
 }
 
 const PAWP_ART = require("../../../assets/report/pawp-phone.png");

@@ -2,6 +2,7 @@ import { useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth";
 
 export { DEV_BYPASS } from "@/lib/auth";
+import type { Panel, Species, TestType } from "@petwealth/domain";
 import type {
   checkKitCode,
   getAppV2Home,
@@ -13,6 +14,7 @@ import type {
   getPortalHome,
   getProfile,
   listMyPets,
+  myMemberships,
   previewBreedAvatar,
   removeMyPetPhoto,
   setMyPetPhoto,
@@ -52,6 +54,24 @@ export type V2Home = Res<typeof getAppV2Home>;
 export type V2Pet = V2Home["pets"][number];
 export type V2Result = V2Home["results"][number];
 export type V2Kit = Res<typeof getAppV2Kit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
+/** v2 memberships and shop. Checkout links open the portal's /checkout handoff in a browser. */
+export type V2Membership = Res<typeof myMemberships>[number];
+export interface V2PlanCheckout {
+  priceCents: number;
+  /** Complete: "complete". Essentials: one per first kit. */
+  checkoutUrls: Partial<Record<"complete" | Panel, string>>;
+}
+export interface V2MembershipOffer {
+  pet: { id: string; name: string; species: Species };
+  current: V2Membership | null;
+  complete: V2PlanCheckout | null;
+  essentials: V2PlanCheckout | null;
+}
+export interface V2ShopItem {
+  testType: TestType;
+  priceCents: number;
+  checkoutUrl: string;
+}
 
 /** An error the API sent back, with a message that's safe to show as-is. */
 export class ApiError extends Error {
@@ -139,4 +159,7 @@ export const keys = {
   report: (code: string) => ["kits", code, "report"] as const,
   v2Home: ["v2", "home"] as const,
   v2Kit: (code: string) => ["v2", "kits", code] as const,
+  v2Memberships: ["v2", "memberships"] as const,
+  v2Membership: (petId: string) => ["v2", "memberships", petId] as const,
+  v2Shop: (species: string) => ["v2", "shop", species] as const,
 };

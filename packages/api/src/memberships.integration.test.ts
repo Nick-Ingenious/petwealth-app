@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, getDb, schema as s } from "@petwealth/db";
 import type { ShopifyTopic } from "@petwealth/integrations/shopify";
 import type { CustomerContext } from "./context";
-import { clearStoreCatalogCache, createDueMonth6Kits, membershipOffer, myMemberships, shopOffer, type StoreOptions } from "./services/memberships";
+import { checkoutFormFor, checkoutPath, clearStoreCatalogCache, createDueMonth6Kits, membershipOffer, myMemberships, shopOffer, type StoreOptions } from "./services/memberships";
 import { processShopifyWebhook, type ShopifyIntakeOptions } from "./services/shopify";
 
 const run = process.env.RUN_DB_TESTS === "1";
@@ -218,6 +218,26 @@ describe.skipIf(!run)("memberships (db)", () => {
     const shop = await shopOffer("cat", store);
     expect(shop.map((i) => `${i.testType}:${i.priceCents}`)).toEqual(["complete:29900", "fecal:13900", "oral:12900", "respiratory:12900"]);
     expect(shop[0]!.form.fields).not.toHaveProperty("selling_plan");
+  });
+
+  it("rebuilds a checkout link from the app only for real variants with their own plan", async () => {
+    const { customer, pet } = await member();
+    const store = fakeStore();
+    const offer = await membershipOffer(ctxFor(customer.id, customer.email), pet.id, store);
+    const form = offer.essentials!.forms.oral!;
+    const q = Object.fromEntries(new URL(`https://x${checkoutPath(form)}`).searchParams);
+    expect(q).toEqual({ variant: form.fields.id, plan: form.fields.selling_plan, pet: pet.id });
+    expect(await checkoutFormFor(store, q)).toEqual(form);
+
+    const kit = (await shopOffer("dog", store))[1]!.form;
+    expect(await checkoutFormFor(store, { variant: kit.fields.id })).toEqual(kit);
+
+    // Wrong plan, missing or bad pet, a plan on a kit, or an unknown variant: nothing.
+    expect(await checkoutFormFor(store, { ...q, plan: String(hash("Complete yearly")) })).toBeNull();
+    expect(await checkoutFormFor(store, { ...q, pet: null })).toBeNull();
+    expect(await checkoutFormFor(store, { ...q, pet: "not-a-uuid" })).toBeNull();
+    expect(await checkoutFormFor(store, { variant: kit.fields.id, plan: q.plan })).toBeNull();
+    expect(await checkoutFormFor(store, { variant: "123" })).toBeNull();
   });
 
   it("orders the month 6 kit once per membership year", async () => {

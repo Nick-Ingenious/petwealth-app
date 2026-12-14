@@ -259,6 +259,34 @@ export async function shopOffer(species: Species, o: StoreOptions): Promise<Shop
   });
 }
 
+/**
+ * Checkout from the mobile app, which can't post a form: it opens `/checkout?variant=&plan=&pet=`
+ * on the portal, and that page posts the form. Only variants the store sells as a membership or a
+ * kit get through, with the membership's own yearly plan and a pet id, so the link can't be bent
+ * into a different cart.
+ */
+export function checkoutPath(form: CartForm): string {
+  const q = new URLSearchParams({ variant: form.fields.id ?? "" });
+  if (form.fields.selling_plan) q.set("plan", form.fields.selling_plan);
+  if (form.fields["properties[_pet_id]"]) q.set("pet", form.fields["properties[_pet_id]"]);
+  return `/checkout?${q}`;
+}
+
+export async function checkoutFormFor(o: StoreOptions, q: { variant?: string | null; plan?: string | null; pet?: string | null }): Promise<CartForm | null> {
+  if (!q.variant || !/^\d+$/.test(q.variant)) return null;
+  const { catalog } = await getStoreCatalog(o);
+  const v = [...catalog.values()].find((x) => x.variantId === q.variant);
+  if (!v || !v.available) return null;
+  const membership = parseMembershipSku(v.sku);
+  if (!membership) {
+    // A single kit or the Complete Health Kit: no plan, no pet.
+    return ALL_KIT_SKUS.includes(v.sku.toUpperCase()) && !q.plan ? cartForm(o.storefrontUrl, v.variantId, null, {}) : null;
+  }
+  const sp = findSellingPlan(v, MEMBERSHIP_PLAN_INFO[membership.plan].sellingPlanGroup);
+  if (!sp || q.plan !== sp.id || !q.pet || !UUID.test(q.pet)) return null;
+  return cartForm(o.storefrontUrl, v.variantId, sp.id, { _pet_id: q.pet });
+}
+
 // ── Order intake ───────────────────────────────────────────────────────
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
