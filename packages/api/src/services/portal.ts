@@ -252,6 +252,9 @@ export async function deleteMyPet(ctx: CustomerContext, petId: string) {
     if (await tx.$count(s.kits, eq(s.kits.petId, pet.id))) {
       throw conflict(`${pet.name} has test kits, so the profile is kept with their results.`);
     }
+    if (await tx.$count(s.memberships, eq(s.memberships.petId, pet.id))) {
+      throw conflict(`${pet.name} has a membership, so the profile is kept.`);
+    }
     await tx.delete(s.pets).where(eq(s.pets.id, pet.id));
     await recordEvent(tx, { entityType: "pet", entityId: pet.id, type: "pet.deleted", ...customerActor(ctx), payload: { name: pet.name } });
   });

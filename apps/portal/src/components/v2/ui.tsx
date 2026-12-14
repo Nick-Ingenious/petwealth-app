@@ -14,7 +14,8 @@ import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domai
 export const BASE = "/v2";
 export const href = (path = "") => `${BASE}${path}` as never;
 export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
-export const SHOP_URL = "https://petwealth.com/collections/all";
+/** The in-app shop: single kits and the Complete Health Kit, checked out on the store. */
+export const shopHref = (pet?: string) => href(`/shop${pet ? `?pet=${pet}` : ""}`);
 
 export type Tab = "home" | "results" | "account";
 
@@ -73,9 +74,9 @@ function Rail({ tab, pet }: { tab?: Tab; pet?: string }) {
         <Link href="/register" className={`block rounded-full px-4 py-2 ${quiet}`}>
           Register a kit
         </Link>
-        <a href={SHOP_URL} target="_blank" rel="noopener noreferrer" className={`block rounded-full px-4 py-2 ${quiet}`}>
+        <Link href={shopHref(pet)} className={`block rounded-full px-4 py-2 ${quiet}`}>
           Shop tests
-        </a>
+        </Link>
         <Link href="/pets" className={`block rounded-full px-4 py-2 ${quiet}`}>
           Manage pets
         </Link>
@@ -225,15 +226,35 @@ export function PawpCard({ className = "" }: { className?: string }) {
   );
 }
 
-/** "Test something new": the way to buy another test, on the store, until purchasing moves in-app. */
-export function ShopCard({ className = "" }: { className?: string }) {
+/** "Test something new": the in-app shop for one-off tests. */
+export function ShopCard({ className = "", pet }: { className?: string; pet?: string }) {
   return (
-    <a href={SHOP_URL} target="_blank" rel="noopener noreferrer" className={`flex items-center gap-4 rounded-[28px] border border-dashed border-[#19242B]/20 p-5 ${className}`}>
+    <Link href={shopHref(pet)} className={`flex items-center gap-4 rounded-[28px] border border-dashed border-[#19242B]/20 p-5 ${className}`}>
       <span className="flex-1">
         <span className="block text-[16px] font-bold">Test something new</span>
         <span className="block text-[14px] text-[#4A5565]">Fecal, oral or respiratory, on its own. No membership needed.</span>
       </span>
       <ArrowRight className="size-5 text-[#4A5565]" />
-    </a>
+    </Link>
+  );
+}
+
+/**
+ * Checkout button: posts to the store's /cart/add (variant, plan, hidden pet id), which lands on
+ * Shopify checkout. A plain form, so it works without JavaScript.
+ */
+export function CartButton({ form, children, className = "" }: { form: { action: string; fields: Record<string, string> }; children: ReactNode; className?: string }) {
+  return (
+    <form action={form.action} method="post">
+      {Object.entries(form.fields).map(([name, value]) => (
+        <input key={name} type="hidden" name={name} value={value} />
+      ))}
+      <button
+        type="submit"
+        className={`flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-[#0E4655] px-6 text-[16px] font-semibold text-white hover:bg-[#0B3A47] ${className}`}
+      >
+        {children}
+      </button>
+    </form>
   );
 }

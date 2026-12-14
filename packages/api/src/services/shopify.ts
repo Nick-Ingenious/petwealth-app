@@ -22,8 +22,10 @@
 import {
   SALES_CHANNEL_INFO,
   isUnresolvedGoogleVisit,
+  membershipFirstKit,
   panelsForTestType,
   parseKitProductTitle,
+  parseMembershipSku,
   salesChannelFor,
   type KitStatus,
 } from "@petwealth/domain";
@@ -36,6 +38,7 @@ import {
   pageOrdersCreatedBetween,
   normalizeShopifyFulfillment,
   normalizeShopifyOrder,
+  normalizeSubscriptionContract,
   type NormalizedFulfillment,
   type NormalizedOrder,
   type ShopifyTopic,
@@ -44,6 +47,7 @@ import { SHOPIFY_ACTOR, recordEvent } from "../audit";
 import { requirePermission, type StaffContext } from "../context";
 import { invalid } from "../errors";
 import { changeKitStatus } from "./kits";
+import { applySubscriptionContract, endMembershipsForOrder, recordMembershipLines, type ContractResult, type MembershipChange } from "./memberships";
 
 export interface ShopifyIntakeOptions {
   /** Shopify test orders (bogus gateway) are ignored unless this is true. */
@@ -57,12 +61,13 @@ export interface ShopifyIntakeOptions {
 }
 
 export type IntakeResult =
-  | { status: "created"; orderId: string; orderNumber: number; kitCount: number; unmapped: string[] }
+  | { status: "created"; orderId: string; orderNumber: number; kitCount: number; unmapped: string[]; memberships?: MembershipChange[] }
   | { status: "cancelled"; orderId: string; cancelledKits: string[]; alreadyShipped: string[] }
   | { status: "refunded"; orderId: string; cancelledKits: string[]; alreadyShipped: string[] }
   | { status: "duplicate"; orderId?: string }
   | { status: "fulfilment_synced"; orderId: string; shipmentId: string; created: boolean; kitsShipped: number; kitsDelivered: number }
-  | { status: "ignored"; reason: string };
+  | { status: "ignored"; reason: string }
+  | Extract<ContractResult, { status: "membership_updated" }>;
 
 // ── Products ───────────────────────────────────────────────────────────
 
@@ -81,6 +86,16 @@ async function resolveProduct(tx: DbOrTx, li: LineItem) {
   if (li.sku) {
     const bySku = await tx.query.products.findFirst({ where: sql`lower(${s.products.sku}) = ${li.sku.toLowerCase()}` });
     if (bySku) return bySku;
+  }
+  // A membership ships its first kit: the Complete Health Kit, or the Essentials pick.
+  const member = parseMembershipSku(li.sku);
+  if (member) {
+    const kind = and(eq(s.products.species, member.species), eq(s.products.testType, membershipFirstKit(member)));
+    return (
+      (await tx.query.products.findFirst({ where: and(kind, eq(s.products.active, true)), orderBy: asc(s.products.createdAt) })) ??
+      (await tx.query.products.findFirst({ where: kind, orderBy: asc(s.products.createdAt) })) ??
+      null
+    );
   }
   const parsed = parseKitProductTitle(li.title);
   if (!parsed) return null;
@@ -265,7 +280,8 @@ export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
         payload: { reason: "Unrecognised products, so no kits were created for these items", items: unmapped },
       });
     }
-    return { status: "created", orderId: row!.id, orderNumber: row!.number!, kitCount, unmapped };
+    const memberships = await recordMembershipLines(tx, order, { orderId: row!.id, customerId: customer.id });
+    return { status: "created", orderId: row!.id, orderNumber: row!.number!, kitCount, unmapped, ...(memberships.length ? { memberships } : {}) };
   });
 }
 
@@ -304,6 +320,7 @@ export async function cancelShopifyOrder(order: NormalizedOrder): Promise<Intake
       .update(s.orders)
       .set({ status: "cancelled", cancelledAt: order.cancelledAt ?? new Date(), cancelReason: order.cancelReason })
       .where(eq(s.orders.id, existing.id));
+    await endMembershipsForOrder(tx, order.shopifyOrderId, `Order cancelled in Shopify${order.cancelReason ? ` (${order.cancelReason})` : ""}`);
     await recordEvent(tx, {
       entityType: "order",
       entityId: existing.id,
@@ -343,6 +360,7 @@ export async function refundShopifyOrder(order: NormalizedOrder): Promise<Intake
       }
     }
     await tx.update(s.orders).set({ status: "refunded" }).where(eq(s.orders.id, existing.id));
+    await endMembershipsForOrder(tx, order.shopifyOrderId, "Order refunded in Shopify");
     await recordEvent(tx, {
       entityType: "order",
       entityId: existing.id,
@@ -961,7 +979,9 @@ export async function processShopifyWebhook(d: ShopifyDelivery, opts: ShopifyInt
 
   try {
     const result =
-      d.topic === "fulfillments/create" || d.topic === "fulfillments/update"
+      d.topic.startsWith("subscription_contracts/")
+        ? await applySubscriptionContract(normalizeSubscriptionContract(d.payload))
+        : d.topic === "fulfillments/create" || d.topic === "fulfillments/update"
         ? await syncShopifyFulfillment(normalizeShopifyFulfillment(d.payload))
         : d.topic === "orders/cancelled"
           ? await cancelShopifyOrder(normalizeShopifyOrder(d.payload))
