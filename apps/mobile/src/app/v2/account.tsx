@@ -66,7 +66,7 @@ function Row({ Icon, title, sub, onPress, first, danger, busy }: { Icon: LucideI
 /** Notifications: the phone's push permission at a glance; the Notifications screen has the settings. */
 function NotificationsRow() {
   const { status } = usePushStatus();
-  const sub = status === "on" ? "On for kit updates, results and reminders" : status ? "Off on this phone" : "Kit updates, results and reminders";
+  const sub = status && status !== "on" ? "Off on this phone" : "Log check-ins, kit reminders, results";
   return <Row first Icon={status && status !== "on" ? BellOff : Bell} title="Notifications" sub={sub} onPress={() => go("/notifications")} />;
 }
 

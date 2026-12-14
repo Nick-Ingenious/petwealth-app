@@ -115,7 +115,7 @@ export default async function V2Account() {
         <section className="min-w-0">
           <SectionTitle>Settings</SectionTitle>
           <List>
-            <Row to="/v2/notifications" Icon={Bell} title="Notifications" sub="Kit updates, results and reminders" />
+            <Row to="/v2/notifications" Icon={Bell} title="Notifications" sub="Log check-ins, kit reminders, results" />
             <Row to="/my-information" Icon={UserRound} title="My information" sub="Name, email, phone and address" />
             <Row to={`mailto:${SUPPORT_EMAIL}`} external Icon={CircleHelp} title="Help" sub={SUPPORT_EMAIL} />
             <SignOutRow clerk={CLERK_ENABLED} className={`${ROW} text-[#BE123C]`} iconClassName="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#BE123C]/[0.08] text-[#BE123C]" />
