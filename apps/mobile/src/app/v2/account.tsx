@@ -1,6 +1,5 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, View } from "react-native";
-import * as Notifications from "expo-notifications";
 import Constants from "expo-constants";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -9,7 +8,7 @@ import { MEMBERSHIP_PLAN_INFO, dollars } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Account } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { registerDevice, unregisterPush, usePushStatus } from "@/lib/push";
+import { unregisterPush, usePushStatus } from "@/lib/push";
 import { Avatar, Display, Eyebrow, Page, PageLoading, SectionTitle, go, softShadow, v2 } from "@/components/v2/ui";
 
 const SUPPORT_EMAIL = "support@petwealth.com";
@@ -64,27 +63,16 @@ function Row({ Icon, title, sub, onPress, first, danger, busy }: { Icon: LucideI
   );
 }
 
-/**
- * Notifications: the phone's push permission only (there are no per-topic settings yet). Asks the
- * first time; after a no, the switch lives in the phone's Settings.
- */
+/** Notifications: the phone's push permission at a glance; the Notifications screen has the settings. */
 function NotificationsRow() {
-  const api = useApi();
-  const { status, refresh } = usePushStatus();
-  if (!status) return null;
-  const on = status === "on";
-  const onPress = async () => {
-    if (status !== "ask") return void Linking.openSettings();
-    const p = await Notifications.requestPermissionsAsync();
-    await refresh();
-    if (p.granted) await registerDevice((path, body) => api.post(path, body));
-  };
-  return <Row first Icon={on ? Bell : BellOff} title="Notifications" sub={on ? "On for kit updates and results" : status === "ask" ? "Off. Tap to turn on" : "Off. Turn on in Settings"} onPress={onPress} />;
+  const { status } = usePushStatus();
+  const sub = status === "on" ? "On for kit updates, results and reminders" : status ? "Off on this phone" : "Kit updates, results and reminders";
+  return <Row first Icon={status && status !== "on" ? BellOff : Bell} title="Notifications" sub={sub} onPress={() => go("/notifications")} />;
 }
 
 /**
  * v2 Account: who is signed in, their pets (member badge), membership, kits and shop, and the
- * settings that already exist. Pets open today's pet screens until the v2 pet forms exist. Orders
+ * settings. Pets open today's pet screens until the v2 pet forms exist. Orders
  * and referrals have no back end yet, so they're left out.
  */
 export default function V2AccountScreen() {
@@ -181,9 +169,9 @@ export default function V2AccountScreen() {
               key={p.id}
               first={i === 0}
               Icon={Sparkles}
-              title="Membership"
+              title="Manage membership"
               sub={`${p.name} · ${MEMBERSHIP_PLAN_INFO[p.membership.plan].name} · ${dollars(MEMBERSHIP_PLAN_INFO[p.membership.plan].priceCents)}/year`}
-              onPress={() => go(`/membership?pet=${p.id}`)}
+              onPress={() => go(`/membership/manage?pet=${p.id}`)}
             />
           ) : (
             <Row key={p.id} first={i === 0} Icon={Sparkles} title={`Add ${p.name} to a membership`} sub="Test twice a year and save" onPress={() => go(`/membership?pet=${p.id}`)} />
@@ -196,7 +184,7 @@ export default function V2AccountScreen() {
       <SectionTitle style={{ marginTop: 28 }}>Settings</SectionTitle>
       <List>
         <NotificationsRow />
-        <Row first={false} Icon={UserRound} title="My information" sub="Name, email, phone and address" onPress={() => open("/my-information")} />
+        <Row Icon={UserRound} title="My information" sub="Name, email, phone and address" onPress={() => open("/my-information")} />
         <Row Icon={CircleHelp} title="Help" sub={SUPPORT_EMAIL} onPress={() => void Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
         <Row Icon={LogOut} title="Sign out" danger busy={signingOut} onPress={onSignOut} />
       </List>

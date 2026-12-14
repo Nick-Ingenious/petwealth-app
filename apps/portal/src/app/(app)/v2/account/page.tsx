@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ChevronRight, CircleHelp, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, CircleHelp, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { getAppV2Account } from "@petwealth/api";
 import { MEMBERSHIP_PLAN_INFO, dollars } from "@petwealth/domain";
 import { SignOutRow } from "@/components/v2/sign-out-row";
@@ -45,9 +45,9 @@ function Row({ to, Icon, title, sub, external }: { to: string; Icon: LucideIcon;
 
 /**
  * v2 Account: who is signed in, their pets (member badge), membership, kits and shop, and the
- * settings that already exist (My information, help, sign out, delete account). Pets open the live
- * pet pages until the v2 pet forms exist. Orders, referrals and notification settings have no back
- * end yet, so they're left out.
+ * settings (notifications, My information, help, sign out, delete account). Pets open the live
+ * pet pages until the v2 pet forms exist. Orders and referrals have no back end yet, so
+ * they're left out.
  */
 export default async function V2Account() {
   const ctx = await requireAppV2("/v2/account");
@@ -98,9 +98,9 @@ export default async function V2Account() {
               p.membership ? (
                 <Row
                   key={p.id}
-                  to={`/v2/membership?pet=${p.id}`}
+                  to={`/v2/membership/manage?pet=${p.id}`}
                   Icon={Sparkles}
-                  title="Membership"
+                  title="Manage membership"
                   sub={`${p.name} · ${MEMBERSHIP_PLAN_INFO[p.membership.plan].name} · ${dollars(MEMBERSHIP_PLAN_INFO[p.membership.plan].priceCents)}/year`}
                 />
               ) : (
@@ -115,6 +115,7 @@ export default async function V2Account() {
         <section className="min-w-0">
           <SectionTitle>Settings</SectionTitle>
           <List>
+            <Row to="/v2/notifications" Icon={Bell} title="Notifications" sub="Kit updates, results and reminders" />
             <Row to="/my-information" Icon={UserRound} title="My information" sub="Name, email, phone and address" />
             <Row to={`mailto:${SUPPORT_EMAIL}`} external Icon={CircleHelp} title="Help" sub={SUPPORT_EMAIL} />
             <SignOutRow clerk={CLERK_ENABLED} className={`${ROW} text-[#BE123C]`} iconClassName="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#BE123C]/[0.08] text-[#BE123C]" />
