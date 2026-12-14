@@ -31,12 +31,13 @@ import {
   month6Panel,
   parseMembershipSku,
   type MembershipPlan,
+  type PanelFindings,
   type MembershipState,
   type Panel,
   type Species,
   type TestType,
 } from "@petwealth/domain";
-import { and, eq, getDb, gt, isNotNull, isNull, ne, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import { and, eq, getDb, gt, inArray, isNotNull, isNull, ne, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import {
   ShopifyPayloadError,
   createFreeOrderFromDraft,
@@ -186,7 +187,28 @@ export interface MyMembership {
 const month6Claimed = (m: typeof s.memberships.$inferSelect) =>
   m.month6KitPeriodStart?.getTime() === m.currentPeriodStart.getTime();
 
-function toMine(m: typeof s.memberships.$inferSelect, now = new Date()): MyMembership {
+/** Each pet's released results, per panel with its detected count, for Complete's month 6 default. */
+async function petFindings(petIds: string[], db: DbOrTx = getDb()): Promise<Map<string, PanelFindings[]>> {
+  const out = new Map<string, PanelFindings[]>();
+  if (!petIds.length) return out;
+  const rows = await db
+    .select({ petId: s.kits.petId, panel: s.kits.panel, targets: s.labResults.targets, releasedAt: s.labResults.releasedAt })
+    .from(s.labResults)
+    .innerJoin(s.kits, eq(s.kits.id, s.labResults.kitId))
+    .where(and(inArray(s.kits.petId, petIds), eq(s.labResults.status, "released"), isNotNull(s.labResults.releasedAt)));
+  for (const r of rows) {
+    if (!r.petId || !r.releasedAt) continue;
+    const detected = r.targets.filter((t) => t.call === "detected").length;
+    out.set(r.petId, [...(out.get(r.petId) ?? []), { panel: r.panel, detected, releasedAt: r.releasedAt }]);
+  }
+  return out;
+}
+
+/** The month 6 test, with the pet's results (only those before this year's month 6 count). */
+const month6PanelOf = (m: typeof s.memberships.$inferSelect, results: readonly PanelFindings[] = []) =>
+  month6Panel({ ...m, findings: { results, month6At: addMonths(m.currentPeriodStart, 6) } });
+
+function toMine(m: typeof s.memberships.$inferSelect, now = new Date(), results: readonly PanelFindings[] = []): MyMembership {
   const state = membershipState(m, now);
   return {
     id: m.id,
@@ -197,7 +219,7 @@ function toMine(m: typeof s.memberships.$inferSelect, now = new Date()): MyMembe
     startedAt: m.startedAt.toISOString(),
     renewsAt: m.renewsAt.toISOString(),
     month6At: addMonths(m.currentPeriodStart, 6).toISOString(),
-    month6Panel: month6Panel(m),
+    month6Panel: month6PanelOf(m, results),
     month6Sent: Boolean(m.month6KitShopifyOrderId) && month6Claimed(m),
     currentPeriodStart: m.currentPeriodStart.toISOString(),
     month6Picked: Boolean(m.month6PanelChoice),
@@ -215,7 +237,9 @@ export async function myMemberships(ctx: CustomerContext): Promise<MyMembership[
     .orderBy(sql`${s.memberships.status} = 'active' desc`, sql`${s.memberships.currentPeriodStart} desc`);
   const seen = new Set<string>();
   const now = new Date();
-  return rows.map((r) => r.m).filter((m) => (seen.has(m.petId!) ? false : (seen.add(m.petId!), true))).map((m) => toMine(m, now));
+  const newest = rows.map((r) => r.m).filter((m) => (seen.has(m.petId!) ? false : (seen.add(m.petId!), true)));
+  const findings = await petFindings(newest.map((m) => m.petId!));
+  return newest.map((m) => toMine(m, now, findings.get(m.petId!)));
 }
 
 /** Where a membership kit is: being packed, sent, or done (every kit's results are in). */
@@ -294,15 +318,16 @@ export async function myMembershipDetail(
       sql`${s.memberships.currentPeriodStart} desc`,
     )
     .limit(1);
-  const [firstKit, month6Kit] = row
+  const [firstKit, month6Kit, findings] = row
     ? await Promise.all([
         kitProgress(row.lastShopifyOrderId),
         month6Claimed(row) ? kitProgress(row.month6KitShopifyOrderId) : null,
+        petFindings([pet.id]),
       ])
-    : [null, null];
+    : [null, null, null];
   return {
     pet: { id: pet.id, name: pet.name, species: pet.species },
-    membership: row ? toMine(row) : null,
+    membership: row ? toMine(row, new Date(), findings?.get(pet.id)) : null,
     firstKit,
     month6Kit,
     accountUrl: storeAccountUrl(o),
@@ -338,7 +363,8 @@ export async function setMonth6Panel(
     if (!m || membershipState(m.m) !== "active") throw notFound("Membership");
     if (month6Claimed(m.m))
       throw conflict("This year's month 6 kit is already on its way, so it can't be changed now.");
-    if (m.m.month6PanelChoice === panel) return toMine(m.m);
+    const results = (await petFindings([input.petId as string], tx)).get(input.petId as string);
+    if (m.m.month6PanelChoice === panel) return toMine(m.m, new Date(), results);
     const [updated] = await tx
       .update(s.memberships)
       .set({ month6PanelChoice: panel, updatedAt: new Date() })
@@ -351,9 +377,9 @@ export async function setMonth6Panel(
       actorType: "customer",
       actorId: ctx.customerId,
       actorLabel: ctx.email,
-      payload: { membershipId: m.m.id, panel, previous: month6Panel(m.m) },
+      payload: { membershipId: m.m.id, panel, previous: month6PanelOf(m.m, results) },
     });
-    return toMine(updated!);
+    return toMine(updated!, new Date(), results);
   });
 }
 
@@ -658,6 +684,7 @@ export async function createDueMonth6Kits(o: StoreOptions & { now?: Date; limit?
 
   const run: Month6Run = { due: due.length, created: [], failed: [] };
   if (!due.length) return run;
+  const findings = await petFindings(due.map((d) => d.pet.id));
   if (!hasAdmin(o)) throw new ShopifyPayloadError("Month 6 kits need the Shopify Admin API (SHOPIFY_CLIENT_ID and SHOPIFY_CLIENT_SECRET).");
   const api = await adminApi(o);
   const { catalog } = await getStoreCatalog(o);
@@ -679,7 +706,7 @@ export async function createDueMonth6Kits(o: StoreOptions & { now?: Date; limit?
 
     try {
       // The customer's pick as it stood at the claim: from here on it can't change.
-      const panel = month6Panel({ ...m, month6PanelChoice: claimed.month6PanelChoice });
+      const panel = month6PanelOf({ ...m, month6PanelChoice: claimed.month6PanelChoice }, findings.get(pet.id));
       const variant = catalog.get(kitSku(m.species, panel));
       if (!variant) throw new Error(`No store variant for ${kitSku(m.species, panel)}`);
       if (!address) throw new Error("No shipping address on the membership's order");

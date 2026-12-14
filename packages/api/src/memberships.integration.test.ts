@@ -7,8 +7,10 @@ import { readFileSync } from "node:fs";
 import { randomInt, randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, getDb, schema as s } from "@petwealth/db";
+import type { Panel, TargetResult } from "@petwealth/domain";
 import type { ShopifyTopic } from "@petwealth/integrations/shopify";
 import type { CustomerContext } from "./context";
+import { freshKitCode } from "./test-kit-codes";
 import {
   checkoutFormFor,
   checkoutPath,
@@ -65,6 +67,22 @@ function membershipOrder(email: string, sku: string, petId: string | null, place
 }
 
 const ctxFor = (customerId: string, email: string): CustomerContext => ({ kind: "customer", customerId, email, needsOnboarding: false });
+
+/** A completed kit for the pet with a released result: `detected` of 10 targets found. */
+async function releasedResult(customerId: string, petId: string, panel: Panel, detected: number, releasedAt: Date) {
+  const db = getDb();
+  const [kit] = await db
+    .insert(s.kits)
+    .values({ code: await freshKitCode("dog", panel), customerId, petId, species: "dog", panel, status: "completed", statusChangedAt: releasedAt })
+    .returning();
+  const targets: TargetResult[] = Array.from({ length: 10 }, (_, i) => {
+    const call = i < detected ? "detected" : "not_detected";
+    return { labCode: `T${i}`, name: `T${i}`, cq: call === "detected" ? 28 : null, ampStatus: call === "detected" ? "Amp" : "No Amp", call, wells: [] };
+  });
+  await db
+    .insert(s.labResults)
+    .values({ kitId: kit!.id, status: "released", healthStatus: detected ? "needs_attention" : "clean", raw: {}, targets, reportedAt: releasedAt, releasedAt });
+}
 
 function hash(v: string) {
   let h = 7;
@@ -354,6 +372,36 @@ describe.skipIf(!run)("memberships (db)", () => {
       where: eq(s.memberships.petId, pet.id),
     });
     expect(row!.month6PanelChoice).toBe("oral");
+  });
+
+  it("follows up a Complete member's oral findings at month 6, unless they pick another test", async () => {
+    const { customer, pet } = await member();
+    const ctx = ctxFor(customer.id, customer.email);
+    await deliver(membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", pet.id, "2026-01-15T15:00:00Z"));
+    // The Complete Health Kit's results: oral found 2, fecal and respiratory all clear.
+    await releasedResult(customer.id, pet.id, "oral", 2, new Date("2026-02-01T15:00:00Z"));
+    await releasedResult(customer.id, pet.id, "fecal", 0, new Date("2026-02-01T15:00:00Z"));
+    await releasedResult(customer.id, pet.id, "respiratory", 0, new Date("2026-02-01T15:00:00Z"));
+
+    expect((await myMemberships(ctx))[0]).toMatchObject({ month6Panel: "oral", month6Picked: false });
+    expect((await myMembershipDetail(ctx, pet.id, { storefrontUrl: "https://shop.example" })).membership).toMatchObject({ month6Panel: "oral" });
+
+    const { o, drafts } = fakeShopify();
+    await createDueMonth6Kits({ ...o, now: new Date("2026-07-16T00:00:00Z") });
+    const mine = forPet(drafts, pet.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.lineItems[0].variantId).toBe(`gid://shopify/ProductVariant/${hash("PW-ORAL-CAN-IND")}`);
+
+    // The month 6 kit's own result, after month 6, doesn't change what was sent.
+    await releasedResult(customer.id, pet.id, "respiratory", 4, new Date("2026-08-01T15:00:00Z"));
+    expect((await myMemberships(ctx))[0]).toMatchObject({ month6Panel: "oral", month6Sent: true });
+
+    // A customer's pick still wins over the findings.
+    const other = await member();
+    const otherCtx = ctxFor(other.customer.id, other.customer.email);
+    await deliver(membershipOrder(other.customer.email, "PW-MEMBER-COMPLETE-DOG", other.pet.id, "2026-01-15T15:00:00Z"));
+    await releasedResult(other.customer.id, other.pet.id, "oral", 3, new Date("2026-02-01T15:00:00Z"));
+    expect(await setMonth6Panel(otherCtx, { petId: other.pet.id, panel: "respiratory" })).toMatchObject({ month6Panel: "respiratory" });
   });
 
   it("can't change the pick while the month 6 kit is being made", async () => {
