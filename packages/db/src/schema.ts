@@ -39,6 +39,7 @@ import {
   type AcquisitionChannel,
   PANELS,
   PET_LOG_KINDS,
+  LOG_REMINDER_FREQUENCIES,
   ROLE_KEYS,
   SALES_CHANNELS,
   SPECIES,
@@ -89,6 +90,7 @@ export const salesChannelEnum = pgEnum("sales_channel", SALES_CHANNELS);
 export const membershipPlanEnum = pgEnum("membership_plan", MEMBERSHIP_PLANS);
 export const membershipStatusEnum = pgEnum("membership_status", MEMBERSHIP_STATUSES);
 export const petLogKindEnum = pgEnum("pet_log_kind", PET_LOG_KINDS);
+export const logReminderFrequencyEnum = pgEnum("log_reminder_frequency", LOG_REMINDER_FREQUENCIES);
 
 const id = () => uuid().primaryKey().default(sql`gen_random_uuid()`);
 const timestamps = {
@@ -775,6 +777,21 @@ export const pushTokens = pgTable(
   },
   (t) => [index("push_tokens_customer_idx").on(t.customerId)],
 );
+
+/**
+ * What the customer lets the app send as push notifications (v2 Notifications screen). One row per
+ * customer, written the first time they change something; no row means the defaults (see
+ * DEFAULT_NOTIFICATION_SETTINGS), which match what we sent before the screen existed.
+ */
+export const notificationSettings = pgTable("notification_settings", {
+  customerId: uuid()
+    .primaryKey()
+    .references(() => customers.id, { onDelete: "cascade" }),
+  logReminders: logReminderFrequencyEnum().notNull().default("daily"),
+  kitReminders: boolean().notNull().default(true),
+  kitUpdates: boolean().notNull().default(true),
+  ...timestamps,
+});
 
 /** Append-only audit log. Never update or delete rows. */
 export const events = pgTable(

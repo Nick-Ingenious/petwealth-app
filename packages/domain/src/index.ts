@@ -16,3 +16,4 @@ export * from "./app-v2";
 export * from "./membership";
 export * from "./shop-copy";
 export * from "./plan";
+export * from "./notification-settings";

@@ -21,6 +21,7 @@ import {
   isPetSymptom,
   isPlanDay,
   logReminderCopy,
+  logReminderDue,
   monthYear,
   newestPerPanel,
   planDay,
@@ -39,6 +40,7 @@ import { invalid, notFound } from "../errors";
 import { latestAiReports } from "./ai-reports";
 import { canSeeAppV2, getAppV2Home, type AppV2KitAtHome, type AppV2Pet, type AppV2Result } from "./app-v2";
 import { myMemberships, type MyMembership } from "./memberships";
+import { notificationSettingsFor } from "./notification-settings";
 import { queuePush } from "./push";
 
 // ── Shapes ─────────────────────────────────────────────────────────────
@@ -403,7 +405,7 @@ export async function logReminderFor(customerId: string, now = new Date()): Prom
 
 /**
  * Queue tonight's log reminders (evening cron). One per customer per day, only for customers who
- * see the v2 app and have it on a device. Returns how many were queued.
+ * see the v2 app, have it on a device and haven't turned it off (or chose weekly, on Sundays). Returns how many were queued.
  */
 export async function queueLogReminders(opts: { now?: Date; env?: Record<string, string | undefined> } = {}) {
   const now = opts.now ?? new Date();
@@ -414,6 +416,8 @@ export async function queueLogReminders(opts: { now?: Date; env?: Record<string,
     const customer = await db.query.customers.findFirst({ where: eq(s.customers.id, customerId), columns: { id: true, email: true, deletedAt: true } });
     if (!customer || customer.deletedAt) continue;
     if (!(await canSeeAppV2({ kind: "customer", customerId, email: customer.email, needsOnboarding: false }, opts.env))) continue;
+    // Off, or weekly and not the day for it (v2 Notifications screen).
+    if (!logReminderDue((await notificationSettingsFor(customerId, db)).logReminders, planDay(now))) continue;
     const [already] = await db
       .select({ id: s.notifications.id })
       .from(s.notifications)
