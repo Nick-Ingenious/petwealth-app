@@ -3,7 +3,9 @@ import { Check } from "lucide-react";
 import { getProfile } from "@petwealth/api";
 import { Header, Screen } from "@/components/brand";
 import { requireCustomer, safeNext } from "@/lib/auth";
+import { CLERK_ENABLED } from "@/lib/env";
 import { OnboardingForm } from "./onboarding-form";
+import { SignedInAs } from "./signed-in-as";
 
 export const metadata = { title: "Set up your account" };
 
@@ -36,6 +38,7 @@ export default async function OnboardingPage({ searchParams }: PageProps<"/onboa
           customerType: profile.customerType ?? "",
         }}
       />
+      {CLERK_ENABLED ? <SignedInAs email={ctx.email} /> : null}
       <section className="mt-12 px-4">
         <Image src="/onboarding/kit-activation.webp" alt="" width={719} height={558} sizes="(max-width: 448px) 80vw, 360px" className="mx-auto h-auto w-4/5" />
         <h2 className="mt-6 text-xl font-semibold tracking-tight">The Petwealth Advantage:</h2>
