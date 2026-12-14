@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ChevronLeft, FileText, Home, User } from "lucide-react";
 import type { AppV2Pet } from "@petwealth/api";
-import { V2_CT, V2_STATUS, v2BarSegments, v2CtPosition, type V2ResultSummary } from "@petwealth/domain";
+import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 
 /**
  * v2 customer app: shared web pieces (behind the APP_V2 flag). Tokens: stone #F8F2EA canvas,
@@ -178,39 +178,6 @@ export function StatusDot({ color }: { color: string }) {
 }
 
 export const resultColor = (r: V2ResultSummary) => (r.status === "processing" ? V2_STATUS.pending : r.detected ? V2_STATUS.detected : V2_STATUS.clear);
-
-/**
- * How much was found, on the lab's Ct scale (15, a high load, to 40, nothing found), with our
- * detection cutoff marked. No named load bands: those need the lab's sign-off first.
- */
-export function AmountFound({ ct }: { ct: number | null }) {
-  const at = v2CtPosition(ct);
-  const cutoff = v2CtPosition(V2_CT.cutoff);
-  return (
-    <div className="mt-4 rounded-[20px] p-4 ring-1 ring-[#19242B]/[0.08]">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">Amount found</p>
-        <p className="text-[13px] text-[#4A5565]">
-          Lab Ct value: <span className="font-bold text-[#19242B]">{(ct ?? V2_CT.max).toFixed(1)}</span>
-        </p>
-      </div>
-      <div className="relative mt-5">
-        <div className="h-2.5 rounded-full bg-gradient-to-r from-[#4F9F66] via-[#E9C25B] to-[#DF5F4E]" />
-        <span className="absolute top-[-4px] h-[18px] w-0.5 bg-[#19242B]/40" style={{ left: `${cutoff * 100}%` }} aria-hidden />
-        <span
-          className="absolute top-1/2 block size-6 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white bg-[#19242B] shadow-[0_2px_6px_rgba(25,36,43,0.25)]"
-          style={{ left: `${at * 100}%` }}
-          aria-hidden
-        />
-      </div>
-      <div className="mt-3 flex justify-between text-[12.5px] text-[#4A5565]">
-        <span>None found</span>
-        <span>More found</span>
-      </div>
-      <p className="mt-2 text-[12.5px] leading-[18px] text-[#4A5565]">Lower Ct means more was found. The line marks our detection cutoff ({V2_CT.cutoff}).</p>
-    </div>
-  );
-}
 
 /** A pet's own photo filling its (relative) parent; otherwise the deep teal to ink wash. */
 export function HeroBackdrop({ pet }: { pet: AppV2Pet }) {

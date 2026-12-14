@@ -11,7 +11,7 @@ import { V2_PANEL_NAME, v2Date, v2NextSteps, v2WhatItMeans } from "@petwealth/do
 import { LoadError, T } from "@/components/ui";
 import { absoluteUrl, errorMessage, keys, useApi, type LabReport } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
-import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, PAWP_URL, Page, PageLoading, PawpCard, SectionTitle, darkGradient, softShadow, v2 } from "@/components/v2/ui";
+import { Back, Card, Display, Eyebrow, FindingsBar, PAWP_URL, Page, PageLoading, PawpCard, SectionTitle, darkGradient, softShadow, v2 } from "@/components/v2/ui";
 
 type Pathogen = LabReport["detected"][number];
 
@@ -107,7 +107,6 @@ function Result({ report, refreshing, onRefresh }: { report: LabReport; refreshi
                       {f.whatIsIt}
                     </T>
                   ) : null}
-                  <AmountFound ct={f.cq} />
                   {f.zoonotic ? (
                     <View style={{ marginTop: 12, flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 18, backgroundColor: "#FDF6E3", padding: 14 }}>
                       <T size={14} color="#8A4B0F" style={{ flex: 1, lineHeight: 21 }}>

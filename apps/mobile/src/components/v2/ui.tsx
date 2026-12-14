@@ -6,7 +6,7 @@ import { Redirect, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, ChevronLeft, FileText, Home, ScanLine, User, type LucideIcon } from "lucide-react-native";
-import { V2_CT, V2_STATUS, v2BarSegments, v2CtPosition, type V2ResultSummary } from "@petwealth/domain";
+import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 import { AuthedImage, Display as BaseDisplay, T } from "@/components/ui";
 import { keys, useApi, type Home as HomeData, type V2Pet } from "@/lib/api";
 
@@ -360,63 +360,6 @@ export function StatusDot({ color, size = 10 }: { color: string; size?: number }
 }
 
 export const resultColor = (r: V2ResultSummary) => (r.status === "processing" ? V2_STATUS.pending : r.detected ? V2_STATUS.detected : V2_STATUS.clear);
-
-/**
- * How much was found, on the lab's Ct scale (15, a high load, to 40, nothing found), with our
- * detection cutoff marked. No named load bands: those need the lab's sign-off first.
- */
-export function AmountFound({ ct }: { ct: number | null }) {
-  const at = v2CtPosition(ct);
-  const cutoff = v2CtPosition(V2_CT.cutoff);
-  return (
-    <View style={{ marginTop: 16, borderRadius: 20, padding: 16, borderWidth: 1, borderColor: "rgba(25,36,43,0.08)" }}>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-        <T weight="bold" size={12} color={v2.body} style={{ letterSpacing: 1.4, textTransform: "uppercase" }}>
-          Amount found
-        </T>
-        <T size={13} color={v2.body}>
-          Lab Ct value:{" "}
-          <T weight="bold" size={13}>
-            {(ct ?? V2_CT.max).toFixed(1)}
-          </T>
-        </T>
-      </View>
-      <View style={{ marginTop: 20, height: 24, justifyContent: "center" }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <LinearGradient colors={["#4F9F66", "#E9C25B", "#DF5F4E"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={{ height: 10, borderRadius: 999 }} />
-        <View style={{ position: "absolute", left: `${cutoff * 100}%`, top: 3, width: 2, height: 18, backgroundColor: "rgba(25,36,43,0.4)" }} />
-        <View
-          style={{
-            position: "absolute",
-            left: `${at * 100}%`,
-            marginLeft: -12,
-            width: 24,
-            height: 24,
-            borderRadius: 12,
-            borderWidth: 3,
-            borderColor: "#FFFFFF",
-            backgroundColor: v2.ink,
-            shadowColor: v2.ink,
-            shadowOpacity: 0.25,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: 2 },
-            elevation: 3,
-          }}
-        />
-      </View>
-      <View style={{ marginTop: 12, flexDirection: "row", justifyContent: "space-between" }}>
-        <T size={12.5} color={v2.body}>
-          None found
-        </T>
-        <T size={12.5} color={v2.body}>
-          More found
-        </T>
-      </View>
-      <T size={12.5} color={v2.body} style={{ marginTop: 8, lineHeight: 18 }}>
-        Lower Ct means more was found. The line marks our detection cutoff ({V2_CT.cutoff}).
-      </T>
-    </View>
-  );
-}
 
 // ── Pets ────────────────────────────────────────────────────────────────
 

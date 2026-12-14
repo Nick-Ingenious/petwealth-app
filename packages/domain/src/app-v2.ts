@@ -2,7 +2,6 @@
  * Presentation rules for the v2 customer app (Home, Results, Kits), shared by the web portal and
  * the mobile app so both say and draw the same thing. Pure: no data access.
  */
-import { DETECTION_CQ_CUTOFF } from "./lab-results";
 import type { Panel } from "./catalog";
 
 /** Status colors (traffic-light palette: interface states only). */
@@ -71,20 +70,7 @@ export function v2BarSegments(r: V2ResultSummary): { color: string; flex: number
   ];
 }
 
-/**
- * The lab's Ct scale, as the report explains it: lower means more genetic material was found.
- * 15 is a high load, 34 our detection cutoff, 40 nothing found. No named load bands until the lab
- * signs some off.
- */
-export const V2_CT = { min: 15, cutoff: DETECTION_CQ_CUTOFF, max: 40 } as const;
-
-/** Where a Ct sits along the bar, 0 (left, none found) to 1 (right, the most found). */
-export function v2CtPosition(ct: number | null): number {
-  const v = ct ?? V2_CT.max;
-  return Math.min(1, Math.max(0, (V2_CT.max - v) / (V2_CT.max - V2_CT.min)));
-}
-
-/** Next steps when something was detected, by panel. Calm, never a diagnosis. */
+/** Next steps when something was detected, by panel. Calm, and the vet makes the call. */
 const NEXT_STEPS: Record<Panel, { title: string; body: string }[]> = {
   oral: [
     { title: "Share these results with your vet", body: "Ask about a dental exam. Your vet can confirm what's happening below the gumline." },
@@ -107,14 +93,14 @@ const CLEAR_STEPS = [{ title: "Nothing to act on", body: "Keep up the routine. T
 
 export const v2NextSteps = (panel: Panel, detected: number) => (detected ? NEXT_STEPS[panel] : CLEAR_STEPS);
 
-/** "What it means", in plain words. Always ends by saying it isn't a diagnosis. */
+/** "What it means", in plain words. Always ends by pointing to the vet. */
 export function v2WhatItMeans(panel: Panel, detected: number, petName: string): string {
   const lead = detected
     ? panel === "oral"
       ? `We found bacteria linked to gum disease in ${petName}'s sample. Finding them early, before there are signs, gives you and your vet more options.`
       : `We found ${detected} pathogen${detected === 1 ? "" : "s"} in ${petName}'s sample. Finding them early gives you and your vet more options.`
     : `None of the pathogens on this panel were found in ${petName}'s sample. A clear result is a good baseline to compare against next time.`;
-  return `${lead} These results don't diagnose a condition: they show what's present so you and your vet can decide what to do.`;
+  return `${lead} These results show what was detected, not a condition. Your vet can tell you what it means for your pet.`;
 }
 
 /** Past this many pets, the pet chips become one picker with search. */

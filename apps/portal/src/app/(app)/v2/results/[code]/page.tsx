@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Check, Download, Stethoscope, TriangleAlert } from "lucide-react";
 import { getMyLabReport, type CustomerPathogenResult } from "@petwealth/api";
 import { V2_PANEL_NAME, v2Date, v2NextSteps, v2WhatItMeans } from "@petwealth/domain";
-import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, PAWP_URL, PawpCard, SectionTitle, Shell } from "@/components/v2/ui";
+import { Back, Card, Display, Eyebrow, FindingsBar, PAWP_URL, PawpCard, SectionTitle, Shell } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
 export const metadata = { title: "Result" };
@@ -55,7 +55,6 @@ export default async function V2Result({ params }: { params: Promise<{ code: str
                   </div>
                   {plainName(f) ? <p className="mt-0.5 pl-[18px] text-[13.5px] text-[#4A5565]">{plainName(f)}</p> : null}
                   {f.whatIsIt ? <p className="mt-2 text-[14.5px] leading-[22px] text-[#4A5565]">{f.whatIsIt}</p> : null}
-                  <AmountFound ct={f.cq} />
                   {f.zoonotic ? (
                     <div className="mt-3 flex items-start gap-3 rounded-[18px] bg-[#FDF6E3] p-3.5">
                       <p className="flex-1 text-[14px] leading-[21px] text-[#8A4B0F]">
