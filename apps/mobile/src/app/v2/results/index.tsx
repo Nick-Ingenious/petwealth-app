@@ -1,4 +1,4 @@
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { Image } from "expo-image";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -18,7 +18,7 @@ import { Display as BaseDisplay, LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Pet, type V2Result } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { PetPicker } from "@/components/v2/pet-picker";
-import { Avatar, Card, Display, Eyebrow, FindingsBar, Page, PageLoading, PawpCard, SHOP_URL, ShopCard, StatusDot, go, resultColor, softShadow, v2 } from "@/components/v2/ui";
+import { Avatar, Card, Display, Eyebrow, FindingsBar, Page, PageLoading, PawpCard, ShopCard, StatusDot, go, resultColor, softShadow, v2 } from "@/components/v2/ui";
 
 const EMPTY_ART = require("../../../../assets/home/empty-state-illustration.png");
 
@@ -102,7 +102,7 @@ export default function V2ResultsScreen() {
           <View style={{ marginTop: 24, flexDirection: "row", gap: 12, alignSelf: "stretch" }}>
             <Pressable
               accessibilityRole="link"
-              onPress={() => void Linking.openURL(SHOP_URL)}
+              onPress={() => go(current ? `/shop?pet=${current.id}` : "/shop")}
               style={{ flex: 1, minHeight: 52, alignItems: "center", justifyContent: "center", borderRadius: 999, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", paddingHorizontal: 12 }}
             >
               <T weight="semibold" size={15}>
@@ -124,7 +124,7 @@ export default function V2ResultsScreen() {
       )}
 
       <PawpCard style={{ marginTop: 32 }} />
-      {results.length ? <ShopCard style={{ marginTop: 24 }} /> : null}
+      {results.length ? <ShopCard style={{ marginTop: 24 }} pet={current?.id} /> : null}
     </Page>
   );
 }

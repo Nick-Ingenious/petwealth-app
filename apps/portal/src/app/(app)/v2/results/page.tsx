@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { getAppV2Home, petStatusFrom, type AppV2Result } from "@petwealth/api";
 import { V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, V2_STATUS, v2Counts, v2Date, v2Headline } from "@petwealth/domain";
 import { PetPicker, type PickerPet } from "@/components/v2/pet-picker";
-import { Avatar, Display, Eyebrow, FindingsBar, PawpCard, SHOP_URL, ShopCard, Shell, StatusDot, href, resultColor } from "@/components/v2/ui";
+import { Avatar, Display, Eyebrow, FindingsBar, PawpCard, ShopCard, shopHref, Shell, StatusDot, href, resultColor } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
 export const metadata = { title: "Results" };
@@ -63,9 +63,9 @@ export default async function V2Results({ searchParams }: { searchParams: Promis
           <h2 className="mt-4 max-w-[18ch] text-balance text-[26px] font-bold leading-[1.2] tracking-[-0.01em]">Start with your pet&apos;s first health check</h2>
           <p className="mt-2 max-w-[34ch] text-[15px] leading-[22px] text-[#4A5565]">Understand what&apos;s happening beneath the surface, before symptoms appear.</p>
           <div className="mt-6 grid w-full max-w-[440px] grid-cols-2 gap-3">
-            <a href={SHOP_URL} target="_blank" rel="noopener noreferrer" className="flex min-h-[52px] items-center justify-center rounded-full bg-white px-3 text-[15px] font-semibold ring-1 ring-[#19242B]/15">
+            <Link href={shopHref(current?.id)} className="flex min-h-[52px] items-center justify-center rounded-full bg-white px-3 text-[15px] font-semibold ring-1 ring-[#19242B]/15">
               Order a test kit
-            </a>
+            </Link>
             <Link href="/register" className="flex min-h-[52px] items-center justify-center gap-1.5 rounded-full bg-[#19242B] px-3 text-[15px] font-semibold text-white">
               Register a kit <ArrowRight className="size-4" />
             </Link>
@@ -74,7 +74,7 @@ export default async function V2Results({ searchParams }: { searchParams: Promis
       )}
 
       <PawpCard className="mt-8" />
-      {home.results.length ? <ShopCard className="mt-6" /> : null}
+      {home.results.length ? <ShopCard className="mt-6" pet={current?.id} /> : null}
     </Shell>
   );
 }

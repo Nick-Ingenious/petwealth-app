@@ -2,6 +2,12 @@ import { after } from "next/server";
 import {
   AppError,
   canSeeAppV2,
+  checkoutPath,
+  membershipOffer,
+  myMemberships,
+  shopOffer,
+  storeOptionsFromEnv,
+  type CartForm,
   cancelMyPickup,
   getAppV2Home,
   getAppV2Kit,
@@ -34,6 +40,7 @@ import {
 } from "@petwealth/api";
 import { CLERK_ENABLED } from "@/lib/env";
 import { createMobileApi, obj, route } from "@/lib/mobile-api";
+import { SPECIES, type Species } from "@petwealth/domain";
 
 /** What the app shows on My Information and account setup; internal ids (Clerk, Shopify, old app) stay on the server. */
 function customerProfile(p: Awaited<ReturnType<typeof getProfile>>) {
@@ -75,6 +82,26 @@ const handler = createMobileApi([
     const kit = await getAppV2Kit(ctx, params.code!);
     const hasReport = kit.status === "completed" && (await getMyLabReport(ctx, kit.code)) !== null;
     return { ...kit, hasReport, printableLabels: printableLabelsEnabled(), pickups: fedexPickupsEnabled() };
+  }),
+
+  // v2 memberships and the one-off shop. Checkout links open the portal's /checkout handoff,
+  // which posts the cart form to the store (the app can't post a form itself).
+  route("GET", "v2/memberships", async (ctx) => {
+    await requireAppV2Api(ctx);
+    return { memberships: await myMemberships(ctx) };
+  }),
+  route("GET", "v2/membership/:petId", async (ctx, { params, origin }) => {
+    await requireAppV2Api(ctx);
+    const offer = await membershipOffer(ctx, params.petId!, storeOptionsFromEnv());
+    const urls = (forms: Partial<Record<string, CartForm>>) => Object.fromEntries(Object.entries(forms).map(([k, f]) => [k, `${origin}${checkoutPath(f!)}`]));
+    const plan = (p: typeof offer.complete) => (p ? { priceCents: p.priceCents, checkoutUrls: urls(p.forms) } : null);
+    return { pet: offer.pet, current: offer.current, complete: plan(offer.complete), essentials: plan(offer.essentials) };
+  }),
+  route("GET", "v2/shop", async (ctx, { search, origin }) => {
+    await requireAppV2Api(ctx);
+    const species = search.get("species");
+    const items = await shopOffer(SPECIES.includes(species as Species) ? (species as Species) : "dog", storeOptionsFromEnv());
+    return { items: items.map((i) => ({ testType: i.testType, priceCents: i.priceCents, checkoutUrl: `${origin}${checkoutPath(i.form)}` })) };
   }),
 
   // Account setup ("Step 1 of 2") for new customers.

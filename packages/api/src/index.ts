@@ -37,3 +37,4 @@ export * from "./services/unit-costs";
 export * from "./services/revenue";
 export * from "./services/wholesale";
 export * from "./services/app-v2";
+export * from "./services/memberships";

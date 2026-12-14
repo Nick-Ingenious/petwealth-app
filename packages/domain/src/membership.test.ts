@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import {
+  ALL_KIT_SKUS,
+  ALL_MEMBERSHIP_SKUS,
+  MEMBERSHIP_PLAN_INFO,
+  COMPLETE_KIT_SAVE_CENTS,
+  addMonths,
+  dollars,
+  kitSku,
+  membershipFirstKit,
+  membershipSku,
+  membershipState,
+  month6Panel,
+  parseMembershipSku,
+} from "./membership";
+
+describe("membership SKUs", () => {
+  it("builds the store's eight SKUs", () => {
+    expect(ALL_MEMBERSHIP_SKUS.sort()).toEqual(
+      [
+        "PW-MEMBER-COMPLETE-DOG",
+        "PW-MEMBER-COMPLETE-CAT",
+        "PW-MEMBER-ESSENTIALS-DOG-FECAL",
+        "PW-MEMBER-ESSENTIALS-DOG-ORAL",
+        "PW-MEMBER-ESSENTIALS-DOG-RESPIRATORY",
+        "PW-MEMBER-ESSENTIALS-CAT-FECAL",
+        "PW-MEMBER-ESSENTIALS-CAT-ORAL",
+        "PW-MEMBER-ESSENTIALS-CAT-RESPIRATORY",
+      ].sort(),
+    );
+  });
+
+  it("parses every SKU back, case-insensitively", () => {
+    for (const sku of ALL_MEMBERSHIP_SKUS) {
+      const p = parseMembershipSku(sku.toLowerCase())!;
+      expect(membershipSku(p.plan, p.species, p.firstPanel)).toBe(sku);
+    }
+    expect(parseMembershipSku("PW-MEMBER-ESSENTIALS-CAT-ORAL")).toEqual({ plan: "essentials", species: "cat", firstPanel: "oral" });
+  });
+
+  it("rejects anything else", () => {
+    for (const sku of [null, "", "PW-FECAL-CAN-IND", "PW-MEMBER-COMPLETE-DOG-FECAL", "PW-MEMBER-ESSENTIALS-DOG", "PW-MEMBER-COMPLETE-HORSE"]) {
+      expect(parseMembershipSku(sku)).toBeNull();
+    }
+  });
+
+  it("needs a first kit for Essentials", () => {
+    expect(() => membershipSku("essentials", "dog")).toThrow();
+  });
+});
+
+describe("kits", () => {
+  it("knows what ships first and at month 6", () => {
+    expect(membershipFirstKit({ plan: "complete", firstPanel: null })).toBe("complete");
+    expect(membershipFirstKit({ plan: "essentials", firstPanel: "oral" })).toBe("oral");
+    expect(month6Panel({ plan: "complete", firstPanel: null })).toBe("fecal");
+    expect(month6Panel({ plan: "essentials", firstPanel: "respiratory" })).toBe("respiratory");
+  });
+
+  it("matches the store's kit SKUs", () => {
+    expect(kitSku("dog", "fecal")).toBe("PW-FECAL-CAN-IND");
+    expect(kitSku("cat", "respiratory")).toBe("PW-RESP-FEL-IND");
+    expect(kitSku("cat", "complete")).toBe("PW-COMBO-FEL-3PK");
+    expect(new Set(ALL_KIT_SKUS).size).toBe(8);
+  });
+});
+
+describe("prices", () => {
+  it("says save $79 and save $39", () => {
+    expect(dollars(MEMBERSHIP_PLAN_INFO.complete.saveCents)).toBe("$79");
+    expect(dollars(MEMBERSHIP_PLAN_INFO.essentials.saveCents)).toBe("$39");
+    expect(dollars(MEMBERSHIP_PLAN_INFO.complete.priceCents)).toBe("$349");
+    expect(dollars(MEMBERSHIP_PLAN_INFO.essentials.priceCents)).toBe("$219");
+    expect(dollars(COMPLETE_KIT_SAVE_CENTS)).toBe("$98");
+  });
+});
+
+describe("dates", () => {
+  it("adds calendar months and clamps to the month's end", () => {
+    expect(addMonths(new Date("2026-12-14T15:00:00Z"), 6).toISOString()).toBe("2027-06-14T15:00:00.000Z");
+    expect(addMonths(new Date("2026-08-31T00:00:00Z"), 6).toISOString()).toBe("2027-02-28T00:00:00.000Z");
+    expect(addMonths(new Date("2026-12-14T00:00:00Z"), 12).toISOString()).toBe("2027-12-14T00:00:00.000Z");
+  });
+
+  it("ends a membership 14 days after a missed renewal", () => {
+    const renewsAt = new Date("2027-12-14T00:00:00Z");
+    expect(membershipState({ status: "active", renewsAt }, new Date("2027-12-20T00:00:00Z"))).toBe("active");
+    expect(membershipState({ status: "active", renewsAt }, new Date("2027-12-29T00:00:00Z"))).toBe("ended");
+    expect(membershipState({ status: "cancelled", renewsAt }, new Date("2027-01-01T00:00:00Z"))).toBe("cancelled");
+  });
+});

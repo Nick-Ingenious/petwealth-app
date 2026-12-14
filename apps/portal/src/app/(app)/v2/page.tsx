@@ -1,9 +1,10 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, Package, Plus, ScanLine } from "lucide-react";
-import { getAppV2Home, petStatusFrom } from "@petwealth/api";
-import { V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline } from "@petwealth/domain";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus, ScanLine } from "lucide-react";
+import { getAppV2Home, myMemberships, petStatusFrom, type MyMembership } from "@petwealth/api";
+import { MEMBERSHIP_PLAN_INFO, V2_LAB_FOOTNOTE, dollars, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline } from "@petwealth/domain";
 import { PetPicker } from "@/components/v2/pet-picker";
+import { PANEL_WORD, aKit, monthYear } from "@/components/v2/shop-copy";
 import { Avatar, Card, Display, Eyebrow, FindingsBar, HeroBackdrop, PawpCard, ShopCard, Shell, StatusDot, href, resultColor } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
@@ -13,7 +14,7 @@ const row = "flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_2
 
 export default async function V2Home({ searchParams }: { searchParams: Promise<{ pet?: string }> }) {
   const ctx = await requireAppV2("/v2");
-  const [home, sp] = await Promise.all([getAppV2Home(ctx), searchParams]);
+  const [home, mine, sp] = await Promise.all([getAppV2Home(ctx), myMemberships(ctx), searchParams]);
   const pets = home.pets;
   // With no pet chosen, open on the pet with the newest result or a kit waiting.
   const busiest = home.results[0]?.petId ?? home.kitsAtHome[0]?.petId;
@@ -44,6 +45,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
   // The result with findings if there is one, so a newer clear test on another panel doesn't hide it.
   const latest = petStatusFrom(home.results, pet.id).result;
   const waiting = home.kitsAtHome.find((k) => k.petId === pet.id) ?? null;
+  const membership = mine.find((m) => m.petId === pet.id && m.state === "active") ?? null;
 
   return (
     <Shell tab="home" bleed pet={pet.id}>
@@ -77,6 +79,11 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             <p className="text-[28px] font-semibold italic leading-[32px] tracking-[-0.01em] text-white/90 lg:text-[36px] lg:leading-[40px]">Long Live</p>
             <h1 className="break-words font-display text-[clamp(48px,17vw,72px)] leading-[0.95] tracking-[-0.04em] lg:text-[112px]">{pet.name}</h1>
             {pet.details ? <p className="mt-2 text-[15.5px] text-white/85">{pet.details}</p> : null}
+            {membership ? (
+              <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-[#CAB3FF] px-3 py-1 text-[13px] font-bold text-[#19242B]">
+                <BadgeCheck className="size-4" /> {MEMBERSHIP_PLAN_INFO[membership.plan].name} member
+              </p>
+            ) : null}
           </div>
         </div>
       </section>
@@ -131,8 +138,9 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
                 <ArrowRight className="size-5 text-[#4A5565]" />
               </Link>
             ) : null}
+            <MembershipCard pet={pet} membership={membership} />
             <RegisterCard />
-            <ShopCard />
+            <ShopCard pet={pet.id} />
           </div>
         </div>
 
@@ -155,6 +163,36 @@ function RegisterCard() {
       <span className="flex-1">
         <span className="block text-[16px] font-bold">Got a kit? Register it</span>
         <span className="block text-[14px] text-[#4A5565]">Scan the QR code on the tube to link it to your pet.</span>
+      </span>
+      <ArrowRight className="size-5 text-[#4A5565]" />
+    </Link>
+  );
+}
+
+const shortDate = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }).format(new Date(iso));
+
+/** A member's year at a glance, or the way in for a pet without a membership. */
+function MembershipCard({ pet, membership }: { pet: { id: string; name: string }; membership: MyMembership | null }) {
+  if (membership) {
+    const kit = PANEL_WORD[membership.month6Panel];
+    return (
+      <Card>
+        <Eyebrow>{MEMBERSHIP_PLAN_INFO[membership.plan].name} membership</Eyebrow>
+        <p className="mt-2 text-[17px] font-bold leading-snug">
+          {membership.month6Sent ? `${pet.name}'s month 6 ${kit} kit is on its way` : `Next: ${aKit(membership.month6Panel)} in ${monthYear(membership.month6At)}`}
+        </p>
+        <p className="mt-1 text-[14px] text-[#4A5565]">Renews {shortDate(membership.renewsAt)}</p>
+      </Card>
+    );
+  }
+  return (
+    <Link href={href(`/membership?pet=${pet.id}`)} className={row}>
+      <IconDot>
+        <BadgeCheck className="size-5" />
+      </IconDot>
+      <span className="flex-1">
+        <span className="block text-[16px] font-bold">Make it a membership</span>
+        <span className="block text-[14px] text-[#4A5565]">Test {pet.name} twice a year and save up to {dollars(MEMBERSHIP_PLAN_INFO.complete.saveCents)}.</span>
       </span>
       <ArrowRight className="size-5 text-[#4A5565]" />
     </Link>
