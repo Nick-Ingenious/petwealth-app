@@ -1,0 +1,289 @@
+/**
+ * Memberships against a real database. Run with:
+ *   RUN_DB_TESTS=1 pnpm --filter @petwealth/api test
+ * Shopify is a fake fetch; ids are random, so it can run repeatedly without reseeding.
+ */
+import { readFileSync } from "node:fs";
+import { randomInt, randomUUID } from "node:crypto";
+import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { and, eq, getDb, schema as s } from "@petwealth/db";
+import type { ShopifyTopic } from "@petwealth/integrations/shopify";
+import type { CustomerContext } from "./context";
+import { checkoutFormFor, checkoutPath, clearStoreCatalogCache, createDueMonth6Kits, membershipOffer, myMemberships, shopOffer, type StoreOptions } from "./services/memberships";
+import { processShopifyWebhook, type ShopifyIntakeOptions } from "./services/shopify";
+
+const run = process.env.RUN_DB_TESTS === "1";
+const opts: ShopifyIntakeOptions = { acceptTestOrders: false, smsConsentMode: "marketing_consent" };
+const fixture = JSON.parse(readFileSync(new URL("../../integrations/src/shopify/__fixtures__/orders-paid.json", import.meta.url), "utf8")) as Record<string, any>;
+
+const deliver = (payload: Record<string, any>, topic: ShopifyTopic = "orders/paid") =>
+  processShopifyWebhook({ webhookId: randomUUID(), topic, shopDomain: "petwealth-test.myshopify.com", payload }, opts);
+
+/** A customer with one dog, as the portal would have them. */
+async function member() {
+  const db = getDb();
+  const email = `member.${randomInt(1e9)}@example.com`;
+  const [customer] = await db.insert(s.customers).values({ email, firstName: "Sam", lastName: "Lee" }).returning();
+  const [pet] = await db.insert(s.pets).values({ customerId: customer!.id, name: "Kaia", species: "dog" }).returning();
+  return { customer: customer!, pet: pet! };
+}
+
+/** A paid membership order: one line, the given SKU, `_pet_id` set (unless null). */
+function membershipOrder(email: string, sku: string, petId: string | null, placedAt = "2026-06-01T15:00:00Z") {
+  const o = structuredClone(fixture);
+  o.id = 9_100_000_000_000 + randomInt(1e9);
+  o.name = `#M${o.id}`;
+  o.customer.id = 8_100_000_000_000 + randomInt(1e9);
+  o.email = o.customer.email = email;
+  o.created_at = o.processed_at = placedAt;
+  o.line_items = [
+    {
+      id: 7_000_000_000 + randomInt(1e9),
+      variant_id: null,
+      product_id: null,
+      sku,
+      title: sku.includes("COMPLETE") ? "Complete Membership" : "Essentials Membership",
+      variant_title: "Dog",
+      quantity: 1,
+      price: sku.includes("COMPLETE") ? "349.00" : "219.00",
+      requires_shipping: true,
+      properties: petId ? [{ name: "_pet_id", value: petId }] : [],
+    },
+  ];
+  return o;
+}
+
+const ctxFor = (customerId: string, email: string): CustomerContext => ({ kind: "customer", customerId, email, needsOnboarding: false });
+
+function hash(v: string) {
+  let h = 7;
+  for (const c of v) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return Math.abs(h);
+}
+
+/** Storefront product JSON for every handle the catalog reads, with ids derived from SKUs. */
+function fakeStore(): StoreOptions {
+  const variant = (sku: string, price: number, plan?: string) => ({
+    id: hash(sku),
+    sku,
+    price,
+    available: true,
+    ...(plan ? { selling_plan_allocations: [{ selling_plan_id: hash(plan) }] } : {}),
+  });
+  const products: Record<string, unknown> = {
+    "complete-membership": {
+      id: 1,
+      variants: ["DOG", "CAT"].map((sp) => variant(`PW-MEMBER-COMPLETE-${sp}`, 34900, "Complete yearly")),
+      selling_plan_groups: [{ name: "Complete yearly", selling_plans: [{ id: hash("Complete yearly"), name: "Deliver every year" }] }],
+    },
+    "essentials-membership": {
+      id: 2,
+      variants: ["DOG", "CAT"].flatMap((sp) => ["FECAL", "ORAL", "RESPIRATORY"].map((p) => variant(`PW-MEMBER-ESSENTIALS-${sp}-${p}`, 21900, "Essentials yearly"))),
+      selling_plan_groups: [{ name: "Essentials yearly", selling_plans: [{ id: hash("Essentials yearly"), name: "Deliver every year" }] }],
+    },
+  };
+  for (const [sp, code] of [
+    ["dog", "CAN"],
+    ["cat", "FEL"],
+  ] as const) {
+    for (const [t, sku, price] of [
+      ["fecal", "FECAL", 13900],
+      ["oral", "ORAL", 12900],
+      ["respiratory", "RESP", 12900],
+      ["complete", "COMBO", 29900],
+    ] as const) {
+      products[`${sp}-${t}-health-kit`] = { id: 3, variants: [variant(`PW-${sku}-${code}-${t === "complete" ? "3PK" : "IND"}`, price)] };
+    }
+  }
+  const fetchImpl = (async (url: string) => {
+    const handle = /\/products\/(.+)\.js$/.exec(url)?.[1];
+    return handle && products[handle] ? new Response(JSON.stringify(products[handle])) : new Response("not found", { status: 404 });
+  }) as typeof fetch;
+  return { storefrontUrl: "https://shop.example", fetchImpl };
+}
+
+const forPet = (drafts: Record<string, any>[], petId: string) => drafts.filter((d) => d.lineItems[0].customAttributes.some((a: { value: string }) => a.value === petId));
+
+describe.skipIf(!run)("memberships (db)", () => {
+  beforeEach(() => clearStoreCatalogCache());
+  afterAll(async () => {
+    await getDb().$client.end();
+  });
+
+  it("starts a membership for the pet and ships the first kit", async () => {
+    const { customer, pet } = await member();
+    const out = await deliver(membershipOrder(customer.email, "PW-MEMBER-ESSENTIALS-DOG-ORAL", pet.id));
+    if (out.result?.status !== "created") throw new Error(`expected created, got ${JSON.stringify(out.result)}`);
+    expect(out.result.unmapped).toEqual([]);
+    expect(out.result.memberships).toEqual([{ membershipId: expect.any(String), change: "started" }]);
+
+    const order = await getDb().query.orders.findFirst({ where: eq(s.orders.id, out.result.orderId), with: { kits: true } });
+    expect(order!.kits.map((k) => `${k.species}:${k.panel}`)).toEqual(["dog:oral"]);
+
+    const [m] = await myMemberships(ctxFor(customer.id, customer.email));
+    expect(m).toMatchObject({
+      petId: pet.id,
+      plan: "essentials",
+      firstPanel: "oral",
+      startedAt: "2026-06-01T15:00:00.000Z",
+      renewsAt: "2027-06-01T15:00:00.000Z",
+      month6At: "2026-12-01T15:00:00.000Z",
+      month6Panel: "oral",
+      month6Sent: false,
+    });
+  });
+
+  it("ships the Complete Health Kit for Complete", async () => {
+    const { customer, pet } = await member();
+    const out = await deliver(membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", pet.id));
+    if (out.result?.status !== "created") throw new Error("expected created");
+    const kits = await getDb().select().from(s.kits).where(eq(s.kits.orderId, out.result.orderId));
+    expect(kits.map((k) => k.panel).sort()).toEqual(["fecal", "oral", "respiratory"]);
+  });
+
+  it("renews the same membership a year later, even without `_pet_id`", async () => {
+    const { customer, pet } = await member();
+    await deliver(membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", pet.id, "2025-06-01T15:00:00Z"));
+    const renewal = await deliver(membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", null, "2026-06-01T15:00:00Z"));
+    if (renewal.result?.status !== "created") throw new Error("expected created");
+    expect(renewal.result.memberships?.[0]?.change).toBe("renewed");
+    const rows = await getDb().select().from(s.memberships).where(eq(s.memberships.petId, pet.id));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ startedAt: new Date("2025-06-01T15:00:00Z"), renewsAt: new Date("2027-06-01T15:00:00Z") });
+  });
+
+  it("flags an order whose pet can't be found", async () => {
+    const { customer } = await member();
+    const out = await deliver(membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", randomUUID()));
+    if (out.result?.status !== "created") throw new Error("expected created");
+    expect(out.result.memberships).toEqual([{ membershipId: null, change: "needs_attention", reason: "The membership's pet wasn't found" }]);
+    const flagged = await getDb()
+      .select()
+      .from(s.events)
+      .where(and(eq(s.events.entityId, out.result.orderId), eq(s.events.type, "order.needs_attention")));
+    expect(flagged).toHaveLength(1);
+  });
+
+  it("keeps the membership with the pet's owner when checkout used another email", async () => {
+    const { customer, pet } = await member();
+    await deliver(membershipOrder(`other.${randomInt(1e9)}@example.com`, "PW-MEMBER-COMPLETE-DOG", pet.id));
+    const [m] = await getDb().select().from(s.memberships).where(eq(s.memberships.petId, pet.id));
+    expect(m!.customerId).toBe(customer.id);
+  });
+
+  it("cancels when the order is cancelled, and links a subscription contract", async () => {
+    const { customer, pet } = await member();
+    const order = membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", pet.id);
+    await deliver(order);
+    const linked = await deliver({ id: 5_000 + randomInt(1e9), status: "ACTIVE", origin_order_id: order.id }, "subscription_contracts/create");
+    expect(linked.result).toMatchObject({ status: "membership_updated", change: "contract_linked" });
+
+    await deliver({ ...order, cancelled_at: "2026-06-02T00:00:00Z", cancel_reason: "customer" }, "orders/cancelled");
+    const [m] = await getDb().select().from(s.memberships).where(eq(s.memberships.petId, pet.id));
+    expect(m).toMatchObject({ status: "cancelled", cancelReason: "Order cancelled in Shopify (customer)" });
+    expect((await myMemberships(ctxFor(customer.id, customer.email)))[0]!.state).toBe("cancelled");
+  });
+
+  it("cancels when Shopify cancels the subscription contract", async () => {
+    const { customer, pet } = await member();
+    const order = membershipOrder(customer.email, "PW-MEMBER-ESSENTIALS-DOG-FECAL", pet.id);
+    await deliver(order);
+    const contractId = 6_000 + randomInt(1e9);
+    await deliver({ id: contractId, status: "ACTIVE", origin_order_id: order.id }, "subscription_contracts/create");
+    const out = await deliver({ id: contractId, status: "CANCELLED", origin_order_id: order.id }, "subscription_contracts/cancel");
+    expect(out.result).toMatchObject({ change: "cancelled" });
+  });
+
+  it("builds checkout forms with the variant, the yearly plan and `_pet_id`", async () => {
+    const { customer, pet } = await member();
+    const store = fakeStore();
+    const offer = await membershipOffer(ctxFor(customer.id, customer.email), pet.id, store);
+    expect(offer.complete!.forms.complete).toEqual({
+      action: "https://shop.example/cart/add",
+      fields: {
+        id: String(hash("PW-MEMBER-COMPLETE-DOG")),
+        quantity: "1",
+        selling_plan: String(hash("Complete yearly")),
+        "properties[_pet_id]": pet.id,
+        return_to: "/checkout",
+      },
+    });
+    expect(Object.keys(offer.essentials!.forms).sort()).toEqual(["fecal", "oral", "respiratory"]);
+    expect(offer.essentials!.forms.oral!.fields.id).toBe(String(hash("PW-MEMBER-ESSENTIALS-DOG-ORAL")));
+
+    // Someone else's pet is not found.
+    const other = await member();
+    await expect(membershipOffer(ctxFor(other.customer.id, other.customer.email), pet.id, store)).rejects.toThrow(/not found/);
+
+    const shop = await shopOffer("cat", store);
+    expect(shop.map((i) => `${i.testType}:${i.priceCents}`)).toEqual(["complete:29900", "fecal:13900", "oral:12900", "respiratory:12900"]);
+    expect(shop[0]!.form.fields).not.toHaveProperty("selling_plan");
+  });
+
+  it("rebuilds a checkout link from the app only for real variants with their own plan", async () => {
+    const { customer, pet } = await member();
+    const store = fakeStore();
+    const offer = await membershipOffer(ctxFor(customer.id, customer.email), pet.id, store);
+    const form = offer.essentials!.forms.oral!;
+    const q = Object.fromEntries(new URL(`https://x${checkoutPath(form)}`).searchParams);
+    expect(q).toEqual({ variant: form.fields.id, plan: form.fields.selling_plan, pet: pet.id });
+    expect(await checkoutFormFor(store, q)).toEqual(form);
+
+    const kit = (await shopOffer("dog", store))[1]!.form;
+    expect(await checkoutFormFor(store, { variant: kit.fields.id })).toEqual(kit);
+
+    // Wrong plan, missing or bad pet, a plan on a kit, or an unknown variant: nothing.
+    expect(await checkoutFormFor(store, { ...q, plan: String(hash("Complete yearly")) })).toBeNull();
+    expect(await checkoutFormFor(store, { ...q, pet: null })).toBeNull();
+    expect(await checkoutFormFor(store, { ...q, pet: "not-a-uuid" })).toBeNull();
+    expect(await checkoutFormFor(store, { variant: kit.fields.id, plan: q.plan })).toBeNull();
+    expect(await checkoutFormFor(store, { variant: "123" })).toBeNull();
+  });
+
+  it("orders the month 6 kit once per membership year", async () => {
+    const { customer, pet } = await member();
+    await deliver(membershipOrder(customer.email, "PW-MEMBER-ESSENTIALS-DOG-RESPIRATORY", pet.id, "2026-01-10T15:00:00Z"));
+    const store = fakeStore();
+    const drafts: Record<string, any>[] = [];
+    const tags = new Set<string>();
+    const shopify = (async (url: string, init?: RequestInit) => {
+      if (url.includes("/oauth/access_token")) return new Response(JSON.stringify({ access_token: "tok" }));
+      if (url.includes("/products/")) return store.fetchImpl!(url, init);
+      const body = JSON.parse(String(init!.body));
+      if (body.query.includes("FindDraft")) {
+        const tag = /tag:'(.+)'/.exec(body.variables.query)![1]!;
+        const nodes = tags.has(tag) ? [{ id: "gid://shopify/DraftOrder/1", status: "COMPLETED", order: { id: "gid://shopify/Order/2", name: "#2" } }] : [];
+        return new Response(JSON.stringify({ data: { draftOrders: { nodes } } }));
+      }
+      if (body.query.includes("CreateDraft")) {
+        drafts.push(body.variables.input);
+        for (const t of body.variables.input.tags) tags.add(t);
+        return new Response(JSON.stringify({ data: { draftOrderCreate: { draftOrder: { id: "gid://shopify/DraftOrder/1" }, userErrors: [] } } }));
+      }
+      if (body.query.includes("CompleteDraft")) {
+        const draftOrder = { id: "gid://shopify/DraftOrder/1", status: "COMPLETED", order: { id: "gid://shopify/Order/2", name: "#2" } };
+        return new Response(JSON.stringify({ data: { draftOrderComplete: { draftOrder, userErrors: [] } } }));
+      }
+      // The Admin catalog query: say read_products is missing, so the storefront is used.
+      return new Response(JSON.stringify({ errors: [{ message: "Access denied", extensions: { code: "ACCESS_DENIED" } }] }));
+    }) as typeof fetch;
+    const o = { ...store, shopDomain: "x.myshopify.com", clientId: "id", clientSecret: "secret", fetchImpl: shopify, limit: 500 };
+
+    // Five months in: not yet.
+    await createDueMonth6Kits({ ...o, now: new Date("2026-06-09T00:00:00Z") });
+    expect(forPet(drafts, pet.id)).toHaveLength(0);
+
+    const first = await createDueMonth6Kits({ ...o, now: new Date("2026-07-11T00:00:00Z") });
+    const mine = forPet(drafts, pet.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]!.lineItems[0].variantId).toBe(`gid://shopify/ProductVariant/${hash("PW-RESP-CAN-IND")}`);
+    expect(mine[0]!.lineItems[0].appliedDiscount).toMatchObject({ value: 100, valueType: "PERCENTAGE" });
+    expect(first.created.some((c) => c.shopifyOrderName === "#2")).toBe(true);
+
+    // Running again changes nothing.
+    await createDueMonth6Kits({ ...o, now: new Date("2026-07-12T00:00:00Z") });
+    expect(forPet(drafts, pet.id)).toHaveLength(1);
+    const [m] = await myMemberships(ctxFor(customer.id, customer.email));
+    expect(m!.month6Sent).toBe(true);
+  });
+});

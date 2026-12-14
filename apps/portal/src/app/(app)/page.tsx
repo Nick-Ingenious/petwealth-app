@@ -1,6 +1,7 @@
 import { getPortalHome } from "@petwealth/api";
 import { kitDisplayName, type KitStatus } from "@petwealth/domain";
 import { requireCustomer } from "@/lib/auth";
+import { appV2For } from "@/lib/app-v2";
 import { CLERK_ENABLED } from "@/lib/env";
 import { Dashboard, type TestRow } from "./dashboard";
 
@@ -25,7 +26,7 @@ function greetingFor(firstName: string | null, now = new Date()): string {
 
 export default async function HomePage() {
   const ctx = await requireCustomer({ next: "/" });
-  const home = await getPortalHome(ctx);
+  const [home, appV2] = await Promise.all([getPortalHome(ctx), appV2For(ctx)]);
 
   const rows: TestRow[] = [...home.activeKits, ...home.completedKits, ...home.closedKits]
     .map((k) => ({
@@ -44,5 +45,5 @@ export default async function HomePage() {
     .sort((a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime())
     .map(({ registeredAt, ...r }) => ({ ...r, date: dateFmt.format(new Date(registeredAt)) }));
 
-  return <Dashboard greeting={greetingFor(home.profile.firstName)} firstName={home.profile.firstName} rows={rows} clerk={CLERK_ENABLED} />;
+  return <Dashboard greeting={greetingFor(home.profile.firstName)} firstName={home.profile.firstName} rows={rows} clerk={CLERK_ENABLED} appV2={appV2} />;
 }

@@ -86,6 +86,10 @@ export const shopifyOrderPayloadSchema = z.object({
       quantity: z.number().int().positive(),
       price: money,
       requires_shipping: z.boolean().nullish(),
+      /** Line item properties from the cart, e.g. `_pet_id` (hidden: starts with "_"). */
+      properties: z
+        .array(z.object({ name: z.string(), value: z.union([z.string(), z.number(), z.boolean()]).nullish() }))
+        .nullish(),
     }),
   ),
 });
@@ -135,6 +139,8 @@ export interface NormalizedOrder {
     quantity: number;
     unitPriceCents: number;
     requiresShipping: boolean;
+    /** Line item properties by name ("_pet_id"). */
+    properties: Record<string, string>;
   }[];
 }
 
@@ -214,6 +220,7 @@ export function normalizeShopifyOrder(payload: unknown): NormalizedOrder {
       quantity: li.quantity,
       unitPriceCents: li.price,
       requiresShipping: li.requires_shipping ?? true,
+      properties: Object.fromEntries((li.properties ?? []).filter((p) => p.value != null && p.value !== "").map((p) => [p.name, String(p.value)])),
     })),
   };
 }

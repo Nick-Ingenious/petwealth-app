@@ -2,8 +2,11 @@ import { useCallback, useMemo } from "react";
 import { useAuth } from "@/lib/auth";
 
 export { DEV_BYPASS } from "@/lib/auth";
+import type { Panel, Species, TestType } from "@petwealth/domain";
 import type {
   checkKitCode,
+  getAppV2Home,
+  getAppV2Kit,
   getMyKit,
   getMyPickupDays,
   getMyLabReport,
@@ -11,6 +14,7 @@ import type {
   getPortalHome,
   getProfile,
   listMyPets,
+  myMemberships,
   previewBreedAvatar,
   removeMyPetPhoto,
   setMyPetPhoto,
@@ -29,7 +33,8 @@ export type Jsonify<T> = T extends Date
       : T;
 type Res<F extends (...args: never[]) => unknown> = Jsonify<Awaited<ReturnType<F>>>;
 
-export type Home = Res<typeof getPortalHome>;
+/** GET home also says which features this customer can see (the v2 app preview, for now). */
+export type Home = Res<typeof getPortalHome> & { features?: { appV2: boolean } };
 export type HomeKit = Home["activeKits"][number];
 /** GET/PUT profile: the customer-facing fields only (see customerProfile in the portal's mobile route). */
 export type Profile = Pick<Res<typeof getProfile>, "email" | "firstName" | "lastName" | "phone" | "smsOptIn" | "customerType"> & {
@@ -44,6 +49,29 @@ export type KitCheck = Res<typeof checkKitCode>;
 export type LabReport = NonNullable<Res<typeof getMyLabReport>>;
 export type BreedAvatar = Res<typeof previewBreedAvatar>;
 export type PhotoResult = Res<typeof setMyPetPhoto> | Res<typeof removeMyPetPhoto>;
+/** v2 app preview (behind the APP_V2 flag on the portal). */
+export type V2Home = Res<typeof getAppV2Home>;
+export type V2Pet = V2Home["pets"][number];
+export type V2Result = V2Home["results"][number];
+export type V2Kit = Res<typeof getAppV2Kit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
+/** v2 memberships and shop. Checkout links open the portal's /checkout handoff in a browser. */
+export type V2Membership = Res<typeof myMemberships>[number];
+export interface V2PlanCheckout {
+  priceCents: number;
+  /** Complete: "complete". Essentials: one per first kit. */
+  checkoutUrls: Partial<Record<"complete" | Panel, string>>;
+}
+export interface V2MembershipOffer {
+  pet: { id: string; name: string; species: Species };
+  current: V2Membership | null;
+  complete: V2PlanCheckout | null;
+  essentials: V2PlanCheckout | null;
+}
+export interface V2ShopItem {
+  testType: TestType;
+  priceCents: number;
+  checkoutUrl: string;
+}
 
 /** An error the API sent back, with a message that's safe to show as-is. */
 export class ApiError extends Error {
@@ -129,4 +157,9 @@ export const keys = {
   pet: (id: string) => ["pets", id] as const,
   kit: (code: string) => ["kits", code] as const,
   report: (code: string) => ["kits", code, "report"] as const,
+  v2Home: ["v2", "home"] as const,
+  v2Kit: (code: string) => ["v2", "kits", code] as const,
+  v2Memberships: ["v2", "memberships"] as const,
+  v2Membership: (petId: string) => ["v2", "memberships", petId] as const,
+  v2Shop: (species: string) => ["v2", "shop", species] as const,
 };

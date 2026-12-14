@@ -53,6 +53,7 @@ export const ORDERS_CREATED_QUERY = /* GraphQL */ `
             title
             quantity
             requiresShipping
+            customAttributes { key value }
             originalUnitPriceSet { shopMoney { amount } }
           }
         }
@@ -65,7 +66,15 @@ type Money = { shopMoney: { amount: string } } | null | undefined;
 type Gql = Record<string, unknown> & {
   id: string;
   name: string;
-  lineItems: { nodes: (Record<string, unknown> & { id: string; variant?: { id: string } | null; product?: { id: string } | null; originalUnitPriceSet?: Money })[] };
+  lineItems: {
+    nodes: (Record<string, unknown> & {
+      id: string;
+      variant?: { id: string } | null;
+      product?: { id: string } | null;
+      originalUnitPriceSet?: Money;
+      customAttributes?: { key: string; value: string | null }[] | null;
+    })[];
+  };
   customer?: (Record<string, unknown> & { id: string; smsMarketingConsent?: { marketingState?: string | null } | null }) | null;
   shippingAddress?: Record<string, unknown> | null;
   billingAddress?: Record<string, unknown> | null;
@@ -146,6 +155,7 @@ export function graphqlOrderToWebhookPayload(o: Gql): Record<string, unknown> {
       quantity: li.quantity,
       price: amount(li.originalUnitPriceSet),
       requires_shipping: li.requiresShipping ?? true,
+      properties: (li.customAttributes ?? []).map((a) => ({ name: a.key, value: a.value })),
     })),
   };
 }

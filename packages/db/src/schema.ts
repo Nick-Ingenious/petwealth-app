@@ -34,6 +34,8 @@ import {
   type AdAccountOption,
   KIT_CLOSE_REASONS,
   KIT_STATUSES,
+  MEMBERSHIP_PLANS,
+  MEMBERSHIP_STATUSES,
   type AcquisitionChannel,
   PANELS,
   ROLE_KEYS,
@@ -83,6 +85,8 @@ export const actorTypeEnum = pgEnum("actor_type", ["staff", "customer", "system"
 export const webhookStatusEnum = pgEnum("webhook_status", ["received", "processed", "ignored", "failed"]);
 export const adPlatformEnum = pgEnum("ad_platform", AD_PLATFORMS);
 export const salesChannelEnum = pgEnum("sales_channel", SALES_CHANNELS);
+export const membershipPlanEnum = pgEnum("membership_plan", MEMBERSHIP_PLANS);
+export const membershipStatusEnum = pgEnum("membership_status", MEMBERSHIP_STATUSES);
 
 const id = () => uuid().primaryKey().default(sql`gen_random_uuid()`);
 const timestamps = {
@@ -202,6 +206,50 @@ export const pets = pgTable(
 );
 
 // ── Catalog & orders ───────────────────────────────────────────────────
+/**
+ * A pet's yearly membership, sold as a Shopify subscription (Shopify Subscriptions app). The order
+ * webhook creates it from a membership SKU plus the `_pet_id` line property, and each renewal
+ * order moves the period on a year. The month 6 kit is a $0 draft order the app creates once per
+ * period: `month6KitPeriodStart` records which period it was made for, which keeps it idempotent.
+ */
+export const memberships = pgTable(
+  "memberships",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "restrict" }),
+    /** Null only after the customer deleted their account (pets go, the record stays). */
+    petId: uuid().references(() => pets.id, { onDelete: "set null" }),
+    plan: membershipPlanEnum().notNull(),
+    species: speciesEnum().notNull(),
+    /** Essentials: the kit the member started with (and repeats at month 6). Null for Complete. */
+    firstPanel: panelEnum(),
+    status: membershipStatusEnum().notNull().default("active"),
+    startedAt: timestamp({ withTimezone: true }).notNull(),
+    currentPeriodStart: timestamp({ withTimezone: true }).notNull(),
+    renewsAt: timestamp({ withTimezone: true }).notNull(),
+    cancelledAt: timestamp({ withTimezone: true }),
+    cancelReason: text(),
+    /** The order that started the membership, and the newest (renewal) order. */
+    shopifyOrderId: text().notNull().unique(),
+    lastShopifyOrderId: text().notNull(),
+    /** Shopify subscription contract, when Shopify tells us (see services/memberships.ts). */
+    shopifySubscriptionContractId: text().unique(),
+    month6KitPeriodStart: timestamp({ withTimezone: true }),
+    month6KitDraftOrderId: text(),
+    month6KitShopifyOrderId: text(),
+    month6KitCreatedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index("memberships_customer_idx").on(t.customerId),
+    index("memberships_pet_idx").on(t.petId),
+    // One current membership per pet; a renewal moves the same row on.
+    uniqueIndex("memberships_active_pet_idx").on(t.petId).where(sql`${t.status} = 'active'`),
+  ],
+);
+
 export const products = pgTable("products", {
   id: id(),
   sku: text().notNull().unique(),
@@ -838,6 +886,11 @@ export const customersRelations = relations(customers, ({ many }) => ({
 export const petsRelations = relations(pets, ({ one, many }) => ({
   customer: one(customers, { fields: [pets.customerId], references: [customers.id] }),
   kits: many(kits),
+  memberships: many(memberships),
+}));
+export const membershipsRelations = relations(memberships, ({ one }) => ({
+  customer: one(customers, { fields: [memberships.customerId], references: [customers.id] }),
+  pet: one(pets, { fields: [memberships.petId], references: [pets.id] }),
 }));
 export const ordersRelations = relations(orders, ({ one, many }) => ({
   customer: one(customers, { fields: [orders.customerId], references: [customers.id] }),
