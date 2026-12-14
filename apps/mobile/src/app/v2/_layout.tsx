@@ -15,7 +15,8 @@ export default function V2Layout() {
         <Stack.Screen name="account" options={{ animation: "none", statusBarStyle: "dark" }} />
         <Stack.Screen name="results/[code]" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="kits/[code]" options={{ statusBarStyle: "dark" }} />
-        <Stack.Screen name="membership" options={{ statusBarStyle: "dark" }} />
+        <Stack.Screen name="membership/index" options={{ statusBarStyle: "dark" }} />
+        <Stack.Screen name="membership/manage" options={{ statusBarStyle: "dark" }} />
         <Stack.Screen name="shop" options={{ statusBarStyle: "dark" }} />
       </Stack>
     </V2Gate>

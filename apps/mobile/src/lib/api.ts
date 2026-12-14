@@ -17,6 +17,7 @@ import type {
   getPortalHome,
   getProfile,
   listMyPets,
+  myMembershipDetail,
   myMemberships,
   previewBreedAvatar,
   removeMyPetPhoto,
@@ -61,6 +62,8 @@ export type V2Account = Res<typeof getAppV2Account>;
 export type V2Kit = Res<typeof getAppV2Kit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
 /** v2 memberships and shop. Checkout links open the portal's /checkout handoff in a browser. */
 export type V2Membership = Res<typeof myMemberships>[number];
+/** Manage membership: one pet's membership, its kits and the store account link. */
+export type V2MembershipDetail = Res<typeof myMembershipDetail>;
 /** v2 Plan: timeline, action plan and the log card for one pet. */
 /** The log card on Plan and Home: today's brush and recent entries. */
 export type V2Plan = Res<typeof getAppV2Plan>;
@@ -175,5 +178,6 @@ export const keys = {
   // Under the plan key, so a change on either screen refreshes both.
   v2PetLog: (petId: string) => ["v2", "plan", "log", petId] as const,
   v2Membership: (petId: string) => ["v2", "memberships", petId] as const,
+  v2MembershipManage: (petId: string) => ["v2", "memberships", "manage", petId] as const,
   v2Shop: (species: string) => ["v2", "shop", species] as const,
 };
