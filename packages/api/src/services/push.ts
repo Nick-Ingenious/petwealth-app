@@ -3,6 +3,7 @@
  *
  *   app signs in ──► savePushToken (push_tokens)
  *   kit status change / reminder ──► notifications row (channel "push")
+ *   evening, nothing logged today ──► queueLogReminders (services/plan.ts)
  *     └─► deliverQueuedPushes (notifications cron) ──► Expo push ──► "sent"
  *
  * Same moments as the texts (on the way, at the lab, results ready, mail your
@@ -13,8 +14,9 @@ import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } f
 import { PushError, isExpoPushToken, type PushSender } from "@petwealth/integrations/push";
 import { type CustomerContext } from "../context";
 import { invalid } from "../errors";
+import { logReminderFor } from "./plan";
 
-export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder"] as const;
+export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder", "log_reminder"] as const;
 export type PushTemplate = (typeof PUSH_TEMPLATES)[number];
 
 /** Wait this long after the newest kit joined, so kits that change together share one push. */
@@ -76,7 +78,7 @@ function petsPossessive(names: (string | null)[]): string | null {
 }
 
 /** Short, calm, no links (tapping opens the kit in the app). */
-export function pushCopy(template: PushTemplate, petNames: (string | null)[], opts: { printedLabel?: boolean } = {}): { title: string; body: string } {
+export function pushCopy(template: Exclude<PushTemplate, "log_reminder">, petNames: (string | null)[], opts: { printedLabel?: boolean } = {}): { title: string; body: string } {
   const several = petNames.length > 1;
   const pets = petsPossessive(petNames);
   const samples = `${pets ?? "Your"} sample${several ? "s" : ""}`;
@@ -109,6 +111,10 @@ async function render(rows: Row[]): Promise<{ title: string; body: string; path:
   const db = getDb();
   const template = rows[0]!.template;
   if (!isTemplate(template)) return { skip: `No push template for "${template}"` };
+  if (template === "log_reminder") {
+    // Not about a kit: worked out at send time, so logging since queueing cancels it.
+    return (await logReminderFor(rows[0]!.customerId)) ?? { skip: "Logged already today" };
+  }
   const kitIds = [...new Set(rows.map((r) => r.kitId).filter((id): id is string => !!id))];
   if (!kitIds.length) return { skip: "No kit linked to this push" };
 

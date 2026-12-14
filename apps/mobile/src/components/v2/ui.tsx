@@ -6,7 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, ChevronLeft, FileText, Home, ScanLine, User, type LucideIcon } from "lucide-react-native";
+import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, ScanLine, User, type LucideIcon } from "lucide-react-native";
 import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 import { AuthedImage, Display as BaseDisplay, T } from "@/components/ui";
 import { keys, useApi, type Home as HomeData, type V2Pet } from "@/lib/api";
@@ -65,12 +65,13 @@ export function V2Gate({ children }: { children: ReactNode }) {
 
 // ── Frame ───────────────────────────────────────────────────────────────
 
-export type Tab = "home" | "results" | "account";
+export type Tab = "home" | "results" | "plan" | "account";
 
-/** Plan and Ask come in later slices; Account opens the live account menu for now. */
+/** Ask comes in a later slice; Account opens the live account menu for now. */
 const TABS: { id: Tab; label: string; to: Href; Icon: LucideIcon }[] = [
   { id: "home", label: "Home", to: href(), Icon: Home },
   { id: "results", label: "Results", to: href("/results"), Icon: FileText },
+  { id: "plan", label: "Plan", to: href("/plan"), Icon: ListChecks },
   { id: "account", label: "Account", to: "/account", Icon: User },
 ];
 
@@ -130,7 +131,8 @@ export function PreviewFlag() {
 
 /**
  * A v2 page: scrolling content on the stone canvas, the preview flag, and the tab bar when `tab` is
- * set. `bleed` drops the side padding and the top inset for dark or photo headers.
+ * set. `bleed` drops the side padding and the top inset for dark or photo headers; `dark` puts
+ * the whole page on the slate to deep teal surface (Plan).
  */
 export function Page({
   children,
@@ -138,22 +140,25 @@ export function Page({
   bleed,
   refreshing,
   onRefresh,
+  dark,
 }: {
   children: ReactNode;
   tab?: Tab;
   bleed?: boolean;
+  dark?: boolean;
   refreshing?: boolean;
   onRefresh?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const bottom = tab ? TAB_CLEARANCE + insets.bottom : insets.bottom + 40;
   return (
-    <View style={{ flex: 1, backgroundColor: v2.canvas }}>
+    <View style={{ flex: 1, backgroundColor: dark ? darkGradient[0] : v2.canvas }}>
+      {dark ? <LinearGradient colors={darkGradient} style={StyleSheet.absoluteFill} /> : null}
       <ScrollView
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={bleed ? { paddingBottom: bottom } : { paddingTop: insets.top + 36, paddingHorizontal: 20, paddingBottom: bottom }}
-        refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={bleed ? "#FFFFFF" : v2.ink} /> : undefined}
+        refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={bleed || dark ? "#FFFFFF" : v2.ink} /> : undefined}
       >
         {children}
       </ScrollView>

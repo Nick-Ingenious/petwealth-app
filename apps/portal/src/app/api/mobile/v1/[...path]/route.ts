@@ -1,6 +1,12 @@
 import { after } from "next/server";
 import {
   AppError,
+  addPetLog,
+  deletePetLog,
+  getAppV2Plan,
+  getPetLog,
+  setBrushed,
+  setPlanItemChecked,
   canSeeAppV2,
   checkoutPath,
   membershipOffer,
@@ -102,6 +108,35 @@ const handler = createMobileApi([
     const species = search.get("species");
     const items = await shopOffer(SPECIES.includes(species as Species) ? (species as Species) : "dog", storeOptionsFromEnv());
     return { items: items.map((i) => ({ testType: i.testType, priceCents: i.priceCents, checkoutUrl: `${origin}${checkoutPath(i.form)}` })) };
+  }),
+
+  // v2 Plan: timeline, action plan checklist and the pet's log (also Home's log card), per pet.
+  route("GET", "v2/plan", async (ctx, { search }) => {
+    await requireAppV2Api(ctx);
+    return getAppV2Plan(ctx, search.get("pet"));
+  }),
+  route("GET", "v2/plan/:petId/log", async (ctx, { params }) => {
+    await requireAppV2Api(ctx);
+    return getPetLog(ctx, params.petId);
+  }),
+  route("POST", "v2/plan/:petId/items", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    const b = obj(body);
+    return setPlanItemChecked(ctx, { petId: params.petId, itemKey: b.itemKey, checked: b.checked });
+  }),
+  route("POST", "v2/plan/:petId/brush", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    const b = obj(body);
+    return setBrushed(ctx, { petId: params.petId, day: b.day, brushed: b.brushed });
+  }),
+  route("POST", "v2/plan/:petId/logs", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    const b = obj(body);
+    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day });
+  }),
+  route("DELETE", "v2/plan/logs/:id", async (ctx, { params }) => {
+    await requireAppV2Api(ctx);
+    return deletePetLog(ctx, params.id);
   }),
 
   // Account setup ("Step 1 of 2") for new customers.

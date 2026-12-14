@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ChevronLeft, FileText, Home, User } from "lucide-react";
+import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, User } from "lucide-react";
 import type { AppV2Pet } from "@petwealth/api";
 import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 
@@ -17,27 +17,28 @@ export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
 /** The in-app shop: single kits and the Complete Health Kit, checked out on the store. */
 export const shopHref = (pet?: string) => href(`/shop${pet ? `?pet=${pet}` : ""}`);
 
-export type Tab = "home" | "results" | "account";
+export type Tab = "home" | "results" | "plan" | "account";
 
-/** Plan and Ask come in later slices; Account opens the live My Information page for now. */
+/** Ask comes in a later slice; Account opens the live My Information page for now. */
 const TABS: { id: Tab; label: string; to: string; Icon: typeof Home }[] = [
   { id: "home", label: "Home", to: BASE, Icon: Home },
   { id: "results", label: "Results", to: `${BASE}/results`, Icon: FileText },
+  { id: "plan", label: "Plan", to: `${BASE}/plan`, Icon: ListChecks },
   { id: "account", label: "Account", to: "/my-information", Icon: User },
 ];
 
-/** Home is per pet: its tab keeps the pet you're looking at. */
-const tabTo = (id: Tab, to: string, pet?: string) => (pet && id === "home" ? `${to}?pet=${pet}` : to);
+/** Home and Plan are per pet: their tabs keep the pet you're looking at. */
+const tabTo = (id: Tab, to: string, pet?: string) => (pet && (id === "home" || id === "plan") ? `${to}?pet=${pet}` : to);
 
 /**
  * App frame. Phones: one column with a floating tab bar. Desktop (lg): a left rail with the same
  * destinations, and the page in a wider column.
  */
-export function Shell({ tab, children, bleed, pet }: { tab?: Tab; children: ReactNode; bleed?: boolean; pet?: string }) {
+export function Shell({ tab, children, bleed, pet, dark }: { tab?: Tab; children: ReactNode; bleed?: boolean; pet?: string; dark?: boolean }) {
   return (
-    <div className="relative min-h-dvh bg-[#F8F2EA] text-[#19242B]">
+    <div className={`relative min-h-dvh ${dark ? "bg-[linear-gradient(180deg,#19242B_0%,#143E4A_100%)] text-white" : "bg-[#F8F2EA] text-[#19242B]"}`}>
       <div className="lg:mx-auto lg:grid lg:max-w-[1180px] lg:grid-cols-[232px_1fr] lg:gap-10 lg:px-8">
-        <Rail tab={tab} pet={pet} />
+        <Rail tab={tab} pet={pet} dark={dark} />
         <main
           className={`mx-auto w-full ${bleed ? "max-w-[480px] lg:max-w-[860px] lg:pt-10" : "max-w-[480px] px-5 pt-11 lg:max-w-[860px] lg:px-0 lg:pt-10"} pb-32 lg:pb-16`}
         >
@@ -50,12 +51,17 @@ export function Shell({ tab, children, bleed, pet }: { tab?: Tab; children: Reac
   );
 }
 
-function Rail({ tab, pet }: { tab?: Tab; pet?: string }) {
-  const quiet = "text-[#4A5565] hover:text-[#19242B]";
+function Rail({ tab, pet, dark }: { tab?: Tab; pet?: string; dark?: boolean }) {
+  const quiet = dark ? "text-white/70 hover:text-white" : "text-[#4A5565] hover:text-[#19242B]";
+  const current = dark ? "bg-white/10 text-white" : "bg-[#0E4655]/10 text-[#0E4655]";
   return (
     <aside className="sticky top-0 hidden h-dvh flex-col pt-10 lg:flex">
       <Link href={href()}>
-        <Image src="/brand/logo-dark.svg" alt="Petwealth" width={140} height={22} className="h-[22px] w-auto" />
+        {dark ? (
+          <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={140} height={22} className="h-[22px] w-auto" />
+        ) : (
+          <Image src="/brand/logo-dark.svg" alt="Petwealth" width={140} height={22} className="h-[22px] w-auto" />
+        )}
       </Link>
       <nav className="mt-10 space-y-1">
         {TABS.map(({ id, label, to, Icon }) => (
@@ -63,14 +69,14 @@ function Rail({ tab, pet }: { tab?: Tab; pet?: string }) {
             key={id}
             href={tabTo(id, to, pet) as never}
             aria-current={tab === id ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] font-semibold ${tab === id ? "bg-[#0E4655]/10 text-[#0E4655]" : quiet}`}
+            className={`flex items-center gap-3 rounded-full px-4 py-2.5 text-[15px] font-semibold ${tab === id ? current : quiet}`}
           >
             <Icon className="size-5" strokeWidth={1.8} />
             {label}
           </Link>
         ))}
       </nav>
-      <div className="mt-8 space-y-1 border-t border-[#19242B]/10 pt-6 text-[14px]">
+      <div className={`mt-8 space-y-1 border-t pt-6 text-[14px] ${dark ? "border-white/10" : "border-[#19242B]/10"}`}>
         <Link href="/register" className={`block rounded-full px-4 py-2 ${quiet}`}>
           Register a kit
         </Link>

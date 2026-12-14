@@ -7,8 +7,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus } from "lucide-react-native";
 import { MEMBERSHIP_PLAN_INFO, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
-import { errorMessage, keys, useApi, type V2Home, type V2Membership } from "@/lib/api";
+import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2PetLog } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
+import { LogCard } from "@/components/v2/log-card";
 import { PetPicker } from "@/components/v2/pet-picker";
 import {
   Avatar,
@@ -180,6 +181,7 @@ export default function V2HomeScreen() {
             onPress={() => go(`/kits/${encodeURIComponent(waiting.code)}`)}
           />
         ) : null}
+        <HomeLog petId={pet.id} petName={pet.name} />
         {membership ? (
           <Card>
             <Eyebrow>{`${MEMBERSHIP_PLAN_INFO[membership.plan].name} membership`}</Eyebrow>
@@ -197,4 +199,11 @@ export default function V2HomeScreen() {
       </View>
     </Page>
   );
+}
+
+/** "Log for Kaia", the same card as on Plan. It waits quietly for its own read; Home never blocks on it. */
+function HomeLog({ petId, petName }: { petId: string; petName: string }) {
+  const api = useApi();
+  const log = useQuery({ queryKey: keys.v2PetLog(petId), queryFn: () => api.get<V2PetLog>(`v2/plan/${petId}/log`) });
+  return log.data ? <LogCard log={log.data} petName={petName} /> : null;
 }
