@@ -3,8 +3,8 @@ import { cache } from "react";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth, currentUser } from "@clerk/nextjs/server";
-import { resolveCustomerContext, type CustomerContext } from "@petwealth/api";
-import { DEV_BYPASS_CUSTOMER_EMAIL } from "./env";
+import { relinkPreviewLogin, resolveCustomerContext, type CustomerContext } from "@petwealth/api";
+import { DEV_BYPASS_CUSTOMER_EMAIL, PREVIEW_LOGIN_RELINK } from "./env";
 import { RETURN_URL_HEADER, signInPath } from "./return-url";
 
 /** The signed-in customer for this request (memoised), or null. */
@@ -17,7 +17,11 @@ export const getCustomer = cache(async (): Promise<CustomerContext | null> => {
   const primary = user?.primaryEmailAddress;
   // Only verified emails can claim an existing (e.g. Shopify) customer record.
   if (!primary || primary.verification?.status !== "verified") return null;
-  return resolveCustomerContext({ clerkUserId: userId, email: primary.emailAddress });
+  const identity = { clerkUserId: userId, email: primary.emailAddress };
+  const customer = await resolveCustomerContext(identity);
+  // Preview deploys only: a production customer's row still carries their production Clerk id.
+  if (!customer && PREVIEW_LOGIN_RELINK) return relinkPreviewLogin(identity);
+  return customer;
 });
 
 /** Pages a customer may be sent back to after onboarding (open-redirect safe). */
@@ -34,7 +38,7 @@ export function safeNext(raw: unknown): string {
 /**
  * Gate for every signed-in page. Signed-out visitors go to sign-in and come
  * back to this page. New customers go through onboarding first and then come
- * back to `next` — so a QR deep link (/register?kit=…) survives sign-up.
+ * back to `next`, so a QR deep link (/register?kit=…) survives sign-up.
  */
 export async function requireCustomer(
   opts: { allowOnboarding?: boolean; next?: string } = {},
