@@ -219,6 +219,30 @@ describe("FedExCarrier QR returns (FedEx Returns API)", () => {
     expect(JSON.stringify(body)).not.toContain("Example Ave");
   });
 
+  it("gets a fresh token and retries once when FedEx rejects the token", async () => {
+    let rmaCalls = 0;
+    let tokens = 0;
+    const fn = vi.fn(async (url: string | URL, init: RequestInit = {}) => {
+      const path = new URL(String(url)).pathname;
+      if (path === "/oauth/token") return Response.json({ access_token: `tok${++tokens}`, expires_in: 3600 });
+      rmaCalls++;
+      const auth = (init.headers as Record<string, string>).authorization;
+      return auth === "Bearer tok1" ? Response.json({}, { status: 401 }) : Response.json(created);
+    }) as unknown as typeof fetch;
+    const out = await new FedExCarrier({ ...fedexCfg, returns, fetch: fn }).createReturnShipment(req);
+    expect(out.trackingNumber).toBe("795798473806");
+    expect(tokens).toBe(2);
+    expect(rmaCalls).toBe(2);
+  });
+
+  it("gives up after one retry when the fresh token is rejected too", async () => {
+    const { fn, calls } = fakeFetch({ "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } }, "/returns/v1/rma": { status: 401, body: {} } });
+    const e = await new FedExCarrier({ ...fedexCfg, returns, fetch: fn }).createReturnShipment(req).catch((x) => x);
+    expect(e).toBeInstanceOf(CarrierError);
+    expect(e.message).toContain("HTTP 401");
+    expect(calls.filter((c) => c.url.endsWith("/returns/v1/rma"))).toHaveLength(2);
+  });
+
   it("treats business errors on HTTP 200 as failures", async () => {
     const { fn } = fakeFetch({
       "/oauth/token": { body: { access_token: "tok", expires_in: 3600 } },

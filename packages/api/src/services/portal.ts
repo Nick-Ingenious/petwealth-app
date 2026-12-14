@@ -53,6 +53,46 @@ export async function resolveCustomerContext(identity: { clerkUserId: string | n
   return { kind: "customer", customerId: customer.id, email: customer.email, needsOnboarding: !customer.onboardedAt };
 }
 
+/**
+ * Vercel preview deploys only. A preview's database is a Neon branch of
+ * production, so production customers' rows carry production Clerk ids, while
+ * previews sign in through the Clerk development instance. Without this, a
+ * production customer can never sign in on a preview.
+ *
+ * Moves the customer row for this verified email onto the preview's Clerk
+ * user, then resolves it as usual. Does nothing (returns null, no reads or
+ * writes) unless `env.VERCEL_ENV` is "preview", so production keeps
+ * `resolveCustomerContext`'s rule: one login per customer until Support resets it.
+ */
+export async function relinkPreviewLogin(
+  identity: { clerkUserId: string; email: string },
+  env: Record<string, string | undefined> = process.env,
+): Promise<CustomerContext | null> {
+  if (env.VERCEL_ENV !== "preview") return null;
+  const email = identity.email.trim().toLowerCase();
+  const db = getDb();
+  const customer = await db.query.customers.findFirst({ where: sql`lower(${s.customers.email}) = ${email}` });
+  if (!customer || customer.status === "disabled") return null;
+  // Another row already holds this Clerk user: leave both alone.
+  const holder = await db.query.customers.findFirst({ where: eq(s.customers.clerkUserId, identity.clerkUserId) });
+  if (holder && holder.id !== customer.id) return null;
+  if (customer.clerkUserId !== identity.clerkUserId) {
+    await db.transaction(async (tx) => {
+      await tx.update(s.customers).set({ clerkUserId: identity.clerkUserId }).where(eq(s.customers.id, customer.id));
+      await recordEvent(tx, {
+        entityType: "customer",
+        entityId: customer.id,
+        type: "customer.login_relinked_preview",
+        actorType: "customer",
+        actorId: customer.id,
+        actorLabel: email,
+        payload: { previousClerkUserId: customer.clerkUserId },
+      });
+    });
+  }
+  return resolveCustomerContext(identity);
+}
+
 // ── Profile & pets ─────────────────────────────────────────────────────
 
 export async function getProfile(ctx: CustomerContext) {
