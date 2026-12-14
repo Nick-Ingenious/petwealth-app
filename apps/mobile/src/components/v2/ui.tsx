@@ -67,12 +67,12 @@ export function V2Gate({ children }: { children: ReactNode }) {
 
 export type Tab = "home" | "results" | "plan" | "account";
 
-/** Ask comes in a later slice; Account opens the live account menu for now. */
+/** Ask comes in a later slice. */
 const TABS: { id: Tab; label: string; to: Href; Icon: LucideIcon }[] = [
   { id: "home", label: "Home", to: href(), Icon: Home },
   { id: "results", label: "Results", to: href("/results"), Icon: FileText },
   { id: "plan", label: "Plan", to: href("/plan"), Icon: ListChecks },
-  { id: "account", label: "Account", to: "/account", Icon: User },
+  { id: "account", label: "Account", to: href("/account"), Icon: User },
 ];
 
 /** Space a scrolling tab screen leaves at the bottom so the floating tab bar never covers content. */
@@ -95,7 +95,7 @@ export function TabBar({ tab }: { tab: Tab }) {
               accessibilityRole="tab"
               accessibilityState={{ selected: on }}
               accessibilityLabel={label}
-              onPress={() => (on ? undefined : id === "account" ? router.push(to) : router.replace(to))}
+              onPress={() => (on ? undefined : router.replace(to))}
               style={{ flex: 1, alignItems: "center", gap: 2, borderRadius: 999, paddingVertical: 8, backgroundColor: on ? "rgba(14,70,85,0.10)" : "transparent" }}
             >
               <Icon size={22} strokeWidth={1.7} color={on ? v2.teal : v2.body} />

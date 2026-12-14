@@ -5,6 +5,7 @@ export { DEV_BYPASS } from "@/lib/auth";
 import type { Panel, Species, TestType } from "@petwealth/domain";
 import type {
   checkKitCode,
+  getAppV2Account,
   getAppV2Home,
   getAppV2Kit,
   getAppV2Plan,
@@ -55,6 +56,8 @@ export type PhotoResult = Res<typeof setMyPetPhoto> | Res<typeof removeMyPetPhot
 export type V2Home = Res<typeof getAppV2Home>;
 export type V2Pet = V2Home["pets"][number];
 export type V2Result = V2Home["results"][number];
+/** v2 Account: the owner, and each pet with its current membership. */
+export type V2Account = Res<typeof getAppV2Account>;
 export type V2Kit = Res<typeof getAppV2Kit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
 /** v2 memberships and shop. Checkout links open the portal's /checkout handoff in a browser. */
 export type V2Membership = Res<typeof myMemberships>[number];
@@ -166,6 +169,8 @@ export const keys = {
   v2Home: ["v2", "home"] as const,
   v2Kit: (code: string) => ["v2", "kits", code] as const,
   v2Memberships: ["v2", "memberships"] as const,
+  // Under the memberships key, so a new membership refreshes the badges too.
+  v2Account: ["v2", "memberships", "account"] as const,
   v2Plan: (petId?: string) => ["v2", "plan", petId ?? ""] as const,
   // Under the plan key, so a change on either screen refreshes both.
   v2PetLog: (petId: string) => ["v2", "plan", "log", petId] as const,

@@ -15,6 +15,7 @@ import {
   storeOptionsFromEnv,
   type CartForm,
   cancelMyPickup,
+  getAppV2Account,
   getAppV2Home,
   getAppV2Kit,
   checkKitCode,
@@ -88,6 +89,12 @@ const handler = createMobileApi([
     const kit = await getAppV2Kit(ctx, params.code!);
     const hasReport = kit.status === "completed" && (await getMyLabReport(ctx, kit.code)) !== null;
     return { ...kit, hasReport, printableLabels: printableLabelsEnabled(), pickups: fedexPickupsEnabled() };
+  }),
+
+  // v2 Account: the owner, and each pet with its current membership.
+  route("GET", "v2/account", async (ctx) => {
+    await requireAppV2Api(ctx);
+    return getAppV2Account(ctx);
   }),
 
   // v2 memberships and the one-off shop. Checkout links open the portal's /checkout handoff,

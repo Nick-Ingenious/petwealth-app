@@ -4,7 +4,7 @@
  * Same rule as the rest of the portal services: every read is scoped to `ctx.customerId`.
  * The web pages and the mobile app both read through here, so they always show the same thing.
  */
-import { KIT_STATUS_META, kitDisplayName, parseKitCode, v2PetStatus, type KitStatus, type Panel, type Species, type V2PetStatus } from "@petwealth/domain";
+import { KIT_STATUS_META, kitDisplayName, membershipState, parseKitCode, v2PetStatus, type KitStatus, type MembershipPlan, type Panel, type Species, type V2PetStatus } from "@petwealth/domain";
 import { and, desc, eq, getDb, inArray, schema as s, sql } from "@petwealth/db";
 import type { CustomerContext } from "../context";
 import { notFound } from "../errors";
@@ -219,5 +219,55 @@ export async function getAppV2Kit(ctx: CustomerContext, rawCode: string) {
       receivedAt: at("received_at_lab"),
       completedAt: at("completed"),
     },
+  };
+}
+
+// ── Account ────────────────────────────────────────────────────────────
+
+export interface AppV2AccountPet extends AppV2Pet {
+  /** The pet's current membership, or null when it has none (or it ended). */
+  membership: { plan: MembershipPlan; renewsAt: string } | null;
+}
+
+/**
+ * The v2 Account screen: who is signed in, and each pet with its current membership (the member
+ * badge and the Membership rows). Orders and referrals have no customer service yet, so they're
+ * not here.
+ */
+export async function getAppV2Account(ctx: CustomerContext, now = new Date()) {
+  const db = getDb();
+  const [customer, pets, memberships] = await Promise.all([
+    db.query.customers.findFirst({ where: eq(s.customers.id, ctx.customerId), columns: { firstName: true, lastName: true, email: true } }),
+    db.query.pets.findMany({ where: eq(s.pets.customerId, ctx.customerId), orderBy: [s.pets.createdAt] }),
+    db
+      .select({ petId: s.memberships.petId, plan: s.memberships.plan, status: s.memberships.status, renewsAt: s.memberships.renewsAt })
+      .from(s.memberships)
+      .innerJoin(s.pets, eq(s.pets.id, s.memberships.petId))
+      .where(and(eq(s.pets.customerId, ctx.customerId), eq(s.memberships.status, "active")))
+      .orderBy(desc(s.memberships.currentPeriodStart)),
+  ]);
+  if (!customer) throw notFound("Account");
+
+  const current = new Map<string, AppV2AccountPet["membership"]>();
+  for (const m of memberships) {
+    if (!m.petId || current.has(m.petId) || membershipState(m, now) !== "active") continue;
+    current.set(m.petId, { plan: m.plan, renewsAt: m.renewsAt.toISOString() });
+  }
+
+  return {
+    owner: { firstName: customer.firstName, lastName: customer.lastName, email: customer.email },
+    pets: pets.map(
+      (p): AppV2AccountPet => ({
+        id: p.id,
+        name: p.name,
+        species: p.species,
+        breed: p.breed,
+        sex: p.sex,
+        details: petDetails(p, now),
+        photoUrl: p.photoUrl,
+        ownPhoto: isCustomPhotoUrl(p.photoUrl),
+        membership: current.get(p.id) ?? null,
+      }),
+    ),
   };
 }
