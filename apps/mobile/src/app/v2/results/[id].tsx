@@ -7,7 +7,7 @@ import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, Trian
 import { pathogenInfo } from "@petwealth/domain";
 import { T } from "@/components/ui";
 import { PANEL_NAME, PAWP_URL, RESULTS, SAMPLE_VET_EMAIL, objectPronoun, pdfName, STATUS, WHAT_IT_MEANS, detectedCount, headline, petById, planById, nextSteps, notDetected, resultById, logsBeforeResult } from "@/components/v2/data";
-import { AmountFound, Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, HealthLogList, List, MockGate, MockNote, NextPill, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
+import { Back, Button, Card, DarkCard, Display, Eyebrow, FindingsBar, HealthLogList, List, MockGate, MockNote, NextPill, Page, PawpCard, Row, SectionTitle, TextLink, darkGradient, v2, money } from "@/components/v2/ui";
 import { statusBar } from "@/lib/status-bar";
 import { fonts } from "@/lib/theme";
 
@@ -91,7 +91,6 @@ export default function V2Result() {
                       <T size={14.5} color={v2.body} style={{ marginTop: 8, lineHeight: 22 }}>
                         {WHAT_IT_MEANS[f.labCode]?.replace("Mochi", pet.name) ?? info?.whatIsIt ?? ""}
                       </T>
-                      {f.ct !== undefined ? <AmountFound ct={f.ct} /> : null}
                       {info?.zoonotic ? (
                         <View style={{ marginTop: 12, flexDirection: "row", alignItems: "flex-start", gap: 12, borderRadius: 18, backgroundColor: "#FDF6E3", padding: 14 }}>
                           <T size={14} color="#8A4B0F" style={{ flex: 1, lineHeight: 21 }}>
@@ -247,7 +246,7 @@ export default function V2Result() {
 
           <PawpCard style={{ marginTop: 32 }} />
 
-          <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren't wired. Talk with a vet now opens the live Pawp link. Findings, Ct values and load bands are sample data; the real screens use the bands already set in the app.</MockNote>
+          <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren't wired. Talk with a vet now opens the live Pawp link. Findings are sample data. Results show only Detected or Not detected for each target.</MockNote>
         </View>
       </Page>
 

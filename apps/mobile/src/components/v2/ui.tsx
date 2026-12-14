@@ -32,11 +32,8 @@ import {
   KIT_PATH,
   PAWP_URL,
   STATUS,
-  bandWidths,
   type CollectStep,
   barSegments,
-  ctPosition,
-  loadBand,
   type Panel,
   type Pet,
   type Result,
@@ -660,106 +657,6 @@ export function FindingsBar({ result, style }: { result: Result; style?: StylePr
           }}
         />
       ))}
-    </View>
-  );
-}
-
-/** How much was found, on the lab's Ct scale: a banded bar from High to None with a marker. */
-export function AmountFound({ ct, style }: { ct: number; style?: StyleProp<ViewStyle> }) {
-  const band = loadBand(ct);
-  const widths = bandWidths();
-  const fg = band.id === "high" ? "#FFFFFF" : v2.ink;
-  const left = `${ctPosition(ct) * 100}%` as const;
-  return (
-    <View
-      style={[
-        { marginTop: 16, borderRadius: 20, borderWidth: 1, borderColor: v2.ringLine, padding: 16 },
-        style,
-      ]}
-    >
-      <View
-        style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" }}
-      >
-        <T weight="bold" size={12} color={v2.body} style={{ letterSpacing: 1.4 }}>
-          AMOUNT FOUND
-        </T>
-        <T size={13} color={v2.body}>
-          {"Lab Ct value: "}
-          <T weight="bold" size={13}>
-            {ct.toFixed(1)}
-          </T>
-        </T>
-      </View>
-      <View style={{ marginTop: 48 }}>
-        <View style={{ flexDirection: "row", gap: 4 }}>
-          {widths.map(({ band: b, width }) => (
-            <LinearGradient
-              key={b.id}
-              colors={[b.from, b.to]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ flexGrow: width, flexBasis: 0, height: 10, borderRadius: 5 }}
-            />
-          ))}
-        </View>
-        <View pointerEvents="none" style={{ position: "absolute", left, top: 5 }}>
-          <View
-            style={{
-              position: "absolute",
-              left: -12,
-              top: -12,
-              width: 24,
-              height: 24,
-              borderRadius: 12,
-              borderWidth: 3,
-              borderColor: "#FFFFFF",
-              backgroundColor: band.color,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              left: -60,
-              bottom: 18,
-              width: 120,
-              alignItems: "center",
-            }}
-          >
-            <View
-              style={{
-                borderRadius: 12,
-                backgroundColor: band.color,
-                paddingHorizontal: 12,
-                paddingVertical: 6,
-              }}
-            >
-              <T weight="semibold" size={13} color={fg}>{`${band.label} load`}</T>
-            </View>
-            <View
-              style={{
-                width: 10,
-                height: 10,
-                marginTop: -5,
-                backgroundColor: band.color,
-                transform: [{ rotate: "45deg" }],
-              }}
-            />
-          </View>
-        </View>
-      </View>
-      <View style={{ marginTop: 12, flexDirection: "row", gap: 4 }}>
-        {widths.map(({ band: b, width }) => (
-          <T
-            key={b.id}
-            size={12.5}
-            weight={b.id === band.id ? "semibold" : undefined}
-            color={b.id === band.id ? v2.ink : v2.body}
-            style={{ flexGrow: width, flexBasis: 0, textAlign: "center" }}
-          >
-            {b.label}
-          </T>
-        ))}
-      </View>
     </View>
   );
 }

@@ -55,8 +55,6 @@ export interface Finding {
   labCode: string;
   name: string;
   detected: boolean;
-  /** Lab Ct value for a detection (lower means more was found). */
-  ct?: number;
 }
 
 export interface Result {
@@ -83,8 +81,8 @@ export const RESULTS: Result[] = [
     status: "ready",
     tested: 4,
     findings: [
-      { labCode: "Porphyromonas gingivalis_VDP", name: "Porphyromonas gingivalis", detected: true, ct: 27.2 },
-      { labCode: "Tannerella forsythia_VDP", name: "Tannerella forsythia", detected: true, ct: 31.5 },
+      { labCode: "Porphyromonas gingivalis_VDP", name: "Porphyromonas gingivalis", detected: true },
+      { labCode: "Tannerella forsythia_VDP", name: "Tannerella forsythia", detected: true },
       { labCode: "Prevotella intermedia_VDP", name: "Prevotella intermedia", detected: false },
       { labCode: "Treponema denticola_VDP", name: "Treponema denticola", detected: false },
     ],
@@ -101,7 +99,7 @@ export const RESULTS: Result[] = [
     status: "ready",
     tested: 27,
     // Fecal panels itemise only what was detected.
-    findings: [{ labCode: "Giardia spp._FGI", name: "Giardia", detected: true, ct: 23.6 }],
+    findings: [{ labCode: "Giardia spp._FGI", name: "Giardia", detected: true }],
   },
 ];
 
@@ -281,44 +279,6 @@ export const KIT_PATH = [
   { id: "ship", title: "Ship to the lab" },
   { id: "results", title: "Get results" },
 ] as const;
-
-// ── Amount found (Ct) ───────────────────────────────────────────────────
-
-/**
- * Lab Ct scale: lower means more genetic material was found. 15 is a high load, 34 is our
- * detection cutoff, 40 is nothing found. The band edges here are mockup values only: the live
- * app already has its own load bands, and the real screens use those.
- */
-export const CT_MIN = 15;
-export const CT_MAX = 40;
-
-export const LOAD_BANDS = [
-  { id: "high", label: "High", upTo: 25, color: "#DF5F4E", from: "#E8894A", to: "#DF5F4E" },
-  { id: "moderate", label: "Moderate", upTo: 30, color: "#E9A24B", from: "#F2D06B", to: "#E9A24B" },
-  { id: "low", label: "Low", upTo: 34, color: "#A3C964", from: "#8CC46A", to: "#BFD970" },
-  { id: "none", label: "None", upTo: CT_MAX, color: "#4F9F66", from: "#3E8E5E", to: "#5BAE6E" },
-] as const;
-
-export type LoadBand = (typeof LOAD_BANDS)[number];
-
-export function loadBand(ct: number): LoadBand {
-  return LOAD_BANDS.find((b) => ct < b.upTo) ?? LOAD_BANDS[LOAD_BANDS.length - 1]!;
-}
-
-/** Where a Ct sits along the bar, 0 (left, none) to 1 (right, high load). */
-export function ctPosition(ct: number) {
-  return Math.min(1, Math.max(0, (CT_MAX - ct) / (CT_MAX - CT_MIN)));
-}
-
-/** Each band's share of the bar, left to right: None, Low, Moderate, High. */
-export function bandWidths() {
-  let prev = CT_MIN;
-  return LOAD_BANDS.map((b) => {
-    const w = (b.upTo - prev) / (CT_MAX - CT_MIN);
-    prev = b.upTo;
-    return { band: b, width: w };
-  }).reverse();
-}
 
 /** "her" stays "her"; "his" becomes "him", for "cleaning up after him". */
 export const objectPronoun = (pron: "her" | "his") => (pron === "her" ? "her" : "him");
@@ -758,11 +718,11 @@ export const BREEDER_PETS: Pet[] = BREEDER_ROSTER.map(([name, sex, group, age, w
 
 /** One fecal result per breeder dog: 3 with findings, 5 at the lab, the rest clear. */
 const BREEDER_FINDINGS: Record<string, Finding[]> = {
-  "br-clover": [{ labCode: "Cystoisospora spp._CGI", name: "Cystoisospora (coccidia)", detected: true, ct: 26.1 }],
-  "br-finn": [{ labCode: "Giardia spp._CGI", name: "Giardia", detected: true, ct: 24.8 }],
+  "br-clover": [{ labCode: "Cystoisospora spp._CGI", name: "Cystoisospora (coccidia)", detected: true }],
+  "br-finn": [{ labCode: "Giardia spp._CGI", name: "Giardia", detected: true }],
   "br-maple": [
-    { labCode: "Giardia spp._CGI", name: "Giardia", detected: true, ct: 29.3 },
-    { labCode: "Toxocara canis_CGI", name: "Toxocara canis", detected: true, ct: 31.0 },
+    { labCode: "Giardia spp._CGI", name: "Giardia", detected: true },
+    { labCode: "Toxocara canis_CGI", name: "Toxocara canis", detected: true },
   ],
 };
 const BREEDER_PENDING = new Set(["br-dune", "br-hazel", "br-honey", "br-ollie", "br-lady"]);

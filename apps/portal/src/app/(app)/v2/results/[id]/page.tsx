@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { Check, CheckCircle2, Download, FileText, Mail, Send, Stethoscope, TriangleAlert } from "lucide-react";
 import { pathogenInfo } from "@petwealth/domain";
 import { PANEL_NAME, PAWP_URL, SAMPLE_VET_EMAIL, WHAT_IT_MEANS, objectPronoun, pdfName, detectedCount, headline, petById, planById, nextSteps, resultById, notDetected, logsBeforeResult } from "@/components/v2/data";
-import { AmountFound, Back, Card, Display, Eyebrow, FindingsBar, HealthLogList, MockNote, NextPill, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
+import { Back, Card, Display, Eyebrow, FindingsBar, HealthLogList, MockNote, NextPill, PawpCard, SectionTitle, Shell, href, money } from "@/components/v2/ui";
 import { requireMockups } from "@/lib/mockups";
 
 export const metadata = { title: "Result (v2 mockup)" };
@@ -70,7 +70,6 @@ export default async function V2Result({ params, searchParams }: { params: Promi
                       <span className="rounded-full bg-[#F26B1D]/10 px-2.5 py-1 text-[12px] font-bold text-[#B44A0E]">Detected</span>
                     </div>
                     <p className="mt-2 text-[14.5px] leading-[22px] text-[#4A5565]">{WHAT_IT_MEANS[f.labCode]?.replace("Mochi", pet.name) ?? info?.whatIsIt}</p>
-                    {f.ct !== undefined ? <AmountFound ct={f.ct} /> : null}
                     {info?.zoonotic ? (
                       <div className="mt-3 flex items-start gap-3 rounded-[18px] bg-[#FDF6E3] p-3.5">
                         <p className="flex-1 text-[14px] leading-[21px] text-[#8A4B0F]">
@@ -204,7 +203,7 @@ export default async function V2Result({ params, searchParams }: { params: Promi
 
         <PawpCard className="mt-8" />
 
-        <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren&apos;t wired. Talk with a vet now opens the live Pawp link. Findings, Ct values and load bands are sample data; the real screens use the bands already set in the app.</MockNote>
+        <MockNote>Mockup: emailing the PDF, the download and the follow-up schedule aren&apos;t wired. Talk with a vet now opens the live Pawp link. Findings are sample data. Results show only Detected or Not detected for each target.</MockNote>
       </div>
 
       {sp.share ? (
