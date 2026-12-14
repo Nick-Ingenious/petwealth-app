@@ -4,6 +4,7 @@
  *   app signs in ──► savePushToken (push_tokens)
  *   kit status change / reminder ──► notifications row (channel "push")
  *   evening, nothing logged today ──► queueLogReminders (services/plan.ts)
+ *   customer turned it off (notification_settings) ──► skipped at send time
  *     └─► deliverQueuedPushes (notifications cron) ──► Expo push ──► "sent"
  *
  * Same moments as the texts (on the way, at the lab, results ready, mail your
@@ -11,9 +12,11 @@
  * (kits that change together share one push), and dropped after a day.
  */
 import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import { pushAllowed } from "@petwealth/domain";
 import { PushError, isExpoPushToken, type PushSender } from "@petwealth/integrations/push";
 import { type CustomerContext } from "../context";
 import { invalid } from "../errors";
+import { notificationSettingsFor } from "./notification-settings";
 import { logReminderFor } from "./plan";
 
 export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder", "log_reminder"] as const;
@@ -186,6 +189,11 @@ export async function deliverQueuedPushes(opts: { sender: PushSender; ids?: stri
     const customer = await db.query.customers.findFirst({ where: eq(s.customers.id, first.customerId) });
     if (!customer || customer.deletedAt) {
       await skip("Customer account is closed");
+      continue;
+    }
+    // Read at send time, so turning something off also stops what's already queued.
+    if (!pushAllowed(await notificationSettingsFor(customer.id, db), first.template)) {
+      await skip("Turned off in notification settings");
       continue;
     }
     const devices = await db.select().from(s.pushTokens).where(eq(s.pushTokens.customerId, customer.id));

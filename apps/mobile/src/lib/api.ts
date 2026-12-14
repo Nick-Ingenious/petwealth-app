@@ -7,6 +7,7 @@ import type {
   checkKitCode,
   getAppV2Home,
   getAppV2Kit,
+  getAppV2Notifications,
   getAppV2Plan,
   getPetLog,
   getMyKit,
@@ -65,6 +66,7 @@ export type V2MembershipDetail = Res<typeof myMembershipDetail>;
 /** The log card on Plan and Home: today's brush and recent entries. */
 export type V2Plan = Res<typeof getAppV2Plan>;
 export type V2PetLog = Res<typeof getPetLog>;
+export type V2Notifications = Res<typeof getAppV2Notifications>;
 export interface V2PlanCheckout {
   priceCents: number;
   /** Complete: "complete". Essentials: one per first kit. */
@@ -172,6 +174,7 @@ export const keys = {
   v2Plan: (petId?: string) => ["v2", "plan", petId ?? ""] as const,
   // Under the plan key, so a change on either screen refreshes both.
   v2PetLog: (petId: string) => ["v2", "plan", "log", petId] as const,
+  v2Notifications: ["v2", "notifications"] as const,
   v2Membership: (petId: string) => ["v2", "memberships", petId] as const,
   v2MembershipManage: (petId: string) => ["v2", "memberships", "manage", petId] as const,
   v2Shop: (species: string) => ["v2", "shop", species] as const,

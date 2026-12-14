@@ -1,5 +1,7 @@
 import { after } from "next/server";
 import {
+  getAppV2Notifications,
+  updateNotificationSettings,
   AppError,
   addPetLog,
   deletePetLog,
@@ -148,6 +150,16 @@ const handler = createMobileApi([
   route("DELETE", "v2/plan/logs/:id", async (ctx, { params }) => {
     await requireAppV2Api(ctx);
     return deletePetLog(ctx, params.id);
+  }),
+
+  // v2 Notifications: what the app may send this customer (push senders read the same settings).
+  route("GET", "v2/notifications", async (ctx) => {
+    await requireAppV2Api(ctx);
+    return getAppV2Notifications(ctx);
+  }),
+  route("PUT", "v2/notifications", async (ctx, { body }) => {
+    await requireAppV2Api(ctx);
+    return updateNotificationSettings(ctx, body);
   }),
 
   // Account setup ("Step 1 of 2") for new customers.

@@ -17,6 +17,7 @@ export default function V2Layout() {
         <Stack.Screen name="membership/index" options={{ statusBarStyle: "dark" }} />
         <Stack.Screen name="membership/manage" options={{ statusBarStyle: "dark" }} />
         <Stack.Screen name="shop" options={{ statusBarStyle: "dark" }} />
+        <Stack.Screen name="notifications" options={{ statusBarStyle: "dark" }} />
       </Stack>
     </V2Gate>
   );
