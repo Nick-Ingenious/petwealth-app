@@ -38,6 +38,7 @@ import {
   MEMBERSHIP_STATUSES,
   type AcquisitionChannel,
   PANELS,
+  PET_LOG_KINDS,
   ROLE_KEYS,
   SALES_CHANNELS,
   SPECIES,
@@ -87,6 +88,7 @@ export const adPlatformEnum = pgEnum("ad_platform", AD_PLATFORMS);
 export const salesChannelEnum = pgEnum("sales_channel", SALES_CHANNELS);
 export const membershipPlanEnum = pgEnum("membership_plan", MEMBERSHIP_PLANS);
 export const membershipStatusEnum = pgEnum("membership_status", MEMBERSHIP_STATUSES);
+export const petLogKindEnum = pgEnum("pet_log_kind", PET_LOG_KINDS);
 
 const id = () => uuid().primaryKey().default(sql`gen_random_uuid()`);
 const timestamps = {
@@ -247,6 +249,56 @@ export const memberships = pgTable(
     index("memberships_pet_idx").on(t.petId),
     // One current membership per pet; a renewal moves the same row on.
     uniqueIndex("memberships_active_pet_idx").on(t.petId).where(sql`${t.status} = 'active'`),
+  ],
+);
+
+// ── Plan (v2 app) ──────────────────────────────────────────────────────
+/**
+ * Action plan items a customer ticked off for a pet (the v2 Plan screen). Items aren't stored:
+ * they come from the pet's results (see planItems in @petwealth/domain), and `itemKey` names one,
+ * e.g. "PW-ABC123:read". A row means checked; unticking deletes it.
+ */
+export const petPlanChecks = pgTable(
+  "pet_plan_checks",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    petId: uuid()
+      .notNull()
+      .references(() => pets.id, { onDelete: "cascade" }),
+    itemKey: text().notNull(),
+    checkedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex("pet_plan_checks_pet_item_idx").on(t.petId, t.itemKey)],
+);
+
+/**
+ * A pet's daily log: brushing (one per day, drives the streak), symptoms and notes. `day` is the
+ * calendar day in the lab's time zone (see planDay), so the streak and the evening reminder agree.
+ */
+export const petLogs = pgTable(
+  "pet_logs",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    petId: uuid()
+      .notNull()
+      .references(() => pets.id, { onDelete: "cascade" }),
+    kind: petLogKindEnum().notNull(),
+    day: date({ mode: "string" }).notNull(),
+    /** Symptom id from PET_SYMPTOMS (kind "symptom" only). */
+    symptom: text(),
+    note: text(),
+    ...timestamps,
+  },
+  (t) => [
+    index("pet_logs_pet_day_idx").on(t.petId, t.day),
+    // One brush a day per pet: logging twice is the same as once.
+    uniqueIndex("pet_logs_brush_day_idx").on(t.petId, t.day).where(sql`${t.kind} = 'brush'`),
   ],
 );
 
@@ -887,6 +939,14 @@ export const petsRelations = relations(pets, ({ one, many }) => ({
   customer: one(customers, { fields: [pets.customerId], references: [customers.id] }),
   kits: many(kits),
   memberships: many(memberships),
+  planChecks: many(petPlanChecks),
+  logs: many(petLogs),
+}));
+export const petPlanChecksRelations = relations(petPlanChecks, ({ one }) => ({
+  pet: one(pets, { fields: [petPlanChecks.petId], references: [pets.id] }),
+}));
+export const petLogsRelations = relations(petLogs, ({ one }) => ({
+  pet: one(pets, { fields: [petLogs.petId], references: [pets.id] }),
 }));
 export const membershipsRelations = relations(memberships, ({ one }) => ({
   customer: one(customers, { fields: [memberships.customerId], references: [customers.id] }),

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus, ScanLine } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, ListChecks, Package, Plus, ScanLine } from "lucide-react";
 import { getAppV2Home, myMemberships, petStatusFrom, type MyMembership } from "@petwealth/api";
 import { MEMBERSHIP_PLAN_INFO, V2_LAB_FOOTNOTE, dollars, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline } from "@petwealth/domain";
 import { PetPicker } from "@/components/v2/pet-picker";
@@ -138,6 +138,16 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
                 <ArrowRight className="size-5 text-[#4A5565]" />
               </Link>
             ) : null}
+            <Link href={href(`/plan?pet=${pet.id}`)} className={row}>
+              <IconDot>
+                <ListChecks className="size-5" />
+              </IconDot>
+              <span className="flex-1">
+                <span className="block text-[16px] font-bold">{pet.name}&apos;s plan</span>
+                <span className="block text-[14px] text-[#4A5565]">Next steps, brushing streak and a daily log.</span>
+              </span>
+              <ArrowRight className="size-5 text-[#4A5565]" />
+            </Link>
             <MembershipCard pet={pet} membership={membership} />
             <RegisterCard />
             <ShopCard pet={pet.id} />

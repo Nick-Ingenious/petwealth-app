@@ -7,6 +7,7 @@ import type {
   checkKitCode,
   getAppV2Home,
   getAppV2Kit,
+  getAppV2Plan,
   getMyKit,
   getMyPickupDays,
   getMyLabReport,
@@ -56,6 +57,8 @@ export type V2Result = V2Home["results"][number];
 export type V2Kit = Res<typeof getAppV2Kit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
 /** v2 memberships and shop. Checkout links open the portal's /checkout handoff in a browser. */
 export type V2Membership = Res<typeof myMemberships>[number];
+/** v2 Plan: timeline, action plan, brushing streak and the daily log for one pet. */
+export type V2Plan = Res<typeof getAppV2Plan>;
 export interface V2PlanCheckout {
   priceCents: number;
   /** Complete: "complete". Essentials: one per first kit. */
@@ -160,6 +163,7 @@ export const keys = {
   v2Home: ["v2", "home"] as const,
   v2Kit: (code: string) => ["v2", "kits", code] as const,
   v2Memberships: ["v2", "memberships"] as const,
+  v2Plan: (petId?: string) => ["v2", "plan", petId ?? ""] as const,
   v2Membership: (petId: string) => ["v2", "memberships", petId] as const,
   v2Shop: (species: string) => ["v2", "shop", species] as const,
 };

@@ -4,7 +4,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus } from "lucide-react-native";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, ListChecks, Package, Plus } from "lucide-react-native";
 import { MEMBERSHIP_PLAN_INFO, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership } from "@/lib/api";
@@ -180,6 +180,7 @@ export default function V2HomeScreen() {
             onPress={() => go(`/kits/${encodeURIComponent(waiting.code)}`)}
           />
         ) : null}
+        <RowCard Icon={ListChecks} title={`${pet.name}'s plan`} body="Next steps, brushing streak and a daily log." onPress={() => go(`/plan?pet=${pet.id}`)} />
         {membership ? (
           <Card>
             <Eyebrow>{`${MEMBERSHIP_PLAN_INFO[membership.plan].name} membership`}</Eyebrow>
