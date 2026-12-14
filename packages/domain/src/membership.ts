@@ -1,9 +1,10 @@
 /**
  * Petwealth membership: one yearly Shopify subscription per pet, the same price for dogs and cats.
  *
- * - Complete ($349 a year): the Complete Health Kit to start, a follow-up fecal kit at month 6.
+ * - Complete ($349 a year): the Complete Health Kit to start, a follow-up kit at month 6 (fecal
+ *   unless the customer picks another).
  * - Essentials ($219 a year): one kit the customer picks to start (fecal, oral or respiratory), and
- *   the same test again at month 6.
+ *   the same test again at month 6 (unless the customer picks another).
  *
  * Shopify charges yearly and creates the first kit's order. The app creates the month 6 kit as a
  * $0 order. Everything is matched by SKU, never by option names, ids or titles.
@@ -98,9 +99,43 @@ export function membershipFirstKit(m: Pick<ParsedMembershipSku, "plan" | "firstP
   return m.plan === "complete" ? "complete" : m.firstPanel!;
 }
 
-/** The month 6 kit: Complete gets fecal, Essentials repeats the first kit's test. */
-export function month6Panel(m: { plan: MembershipPlan; firstPanel: Panel | null }): Panel {
+/**
+ * The month 6 kit: the test the customer picked, if any. Otherwise Complete gets fecal and
+ * Essentials repeats the first kit's test.
+ */
+export function month6Panel(m: {
+  plan: MembershipPlan;
+  firstPanel: Panel | null;
+  month6PanelChoice?: Panel | null;
+}): Panel {
+  if (m.month6PanelChoice) return m.month6PanelChoice;
   return m.plan === "complete" ? "fecal" : (m.firstPanel ?? "fecal");
+}
+
+/**
+ * When the month 6 kit ships, as the customer reads it: "Ships this week" in the last 7 days (or
+ * once it's due), then "Ships in 2 weeks", "Ships in about a month", then the month and year.
+ */
+export function month6ShipsLabel(month6At: Date, now = new Date()): string {
+  const days = Math.ceil((month6At.getTime() - now.getTime()) / 86_400_000);
+  if (days <= 7) return "Ships this week";
+  if (days <= 21) return `Ships in ${Math.ceil(days / 7)} weeks`;
+  if (days <= 45) return "Ships in about a month";
+  return `Ships in ${new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "America/New_York" }).format(month6At)}`;
+}
+
+/** How far into the membership year: month 1 to 12, and the share of the year gone (0 to 1). */
+export function membershipYearProgress(
+  periodStart: Date,
+  renewsAt: Date,
+  now = new Date(),
+): { month: number; fraction: number } {
+  const span = renewsAt.getTime() - periodStart.getTime();
+  const fraction =
+    span > 0 ? Math.min(1, Math.max(0, (now.getTime() - periodStart.getTime()) / span)) : 0;
+  let month = 1;
+  while (month < 12 && addMonths(periodStart, month).getTime() <= now.getTime()) month++;
+  return { month, fraction };
 }
 
 // ── Store SKUs for single kits and the Complete Health Kit ──────────────

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CalendarCheck, Package, RotateCcw } from "lucide-react";
-import { getAppV2Home, membershipOffer, storeOptionsFromEnv } from "@petwealth/api";
+import { getAppV2Home, membershipOffer, myMemberships, storeOptionsFromEnv } from "@petwealth/api";
 import { MEMBERSHIP_PLAN_INFO, dollars, type MembershipPlan, type Panel } from "@petwealth/domain";
 import { MembershipJoin } from "@/components/v2/membership-join";
 import { PANEL_WORD, aKit, monthYear, productBlurb, productName } from "@/components/v2/shop-copy";
@@ -19,24 +19,28 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
   const pet = home.pets.find((p) => p.id === sp.pet) ?? home.pets[0];
   if (!pet) redirect("/pets/new");
 
-  const offer = await membershipOffer(ctx, pet.id, storeOptionsFromEnv()).catch((e: unknown) => {
-    console.error("membership offer failed", e instanceof Error ? e.message : e);
-    return null;
-  });
+  const [offer, mine] = await Promise.all([
+    membershipOffer(ctx, pet.id, storeOptionsFromEnv()).catch((e: unknown) => {
+      console.error("membership offer failed", e instanceof Error ? e.message : e);
+      return null;
+    }),
+    myMemberships(ctx),
+  ]);
   const planId: MembershipPlan = sp.plan === "essentials" ? "essentials" : "complete";
   const info = MEMBERSHIP_PLAN_INFO[planId];
   const checkout = offer ? offer[planId] : null;
-  const current = offer?.current ?? null;
+  // From our own records, so a member still sees their membership when the store can't be read.
+  const current = mine.find((m) => m.petId === pet.id && m.state === "active") ?? null;
 
   const steps =
     planId === "complete"
       ? [
           { Icon: Package, when: "Now", title: "Complete Health Kit", body: "Fecal, oral and respiratory testing in one box." },
-          { Icon: RotateCcw, when: "Month 6", title: "A follow-up fecal test", body: "Sent automatically, so you can see what's changed." },
+          { Icon: RotateCcw, when: "Month 6", title: "A follow-up test", body: "Fecal unless you pick oral or respiratory. Sent automatically, so you can see what's changed." },
         ]
       : [
           { Icon: Package, when: "Now", title: "The kit you choose", body: "Fecal, oral or respiratory." },
-          { Icon: RotateCcw, when: "Month 6", title: "The same test again", body: "Sent automatically, so you can see what's changed." },
+          { Icon: RotateCcw, when: "Month 6", title: "A follow-up test", body: "The same test again, or pick another. Sent automatically, so you can see what's changed." },
         ];
   steps.push({ Icon: CalendarCheck, when: "All year", title: "An action plan and reminders", body: `What each result means for ${pet.name}, and a nudge when it's time to test.` });
 
@@ -59,8 +63,14 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
             {current.month6Sent
               ? `The month 6 ${PANEL_WORD[current.month6Panel]} kit is on its way.`
               : `Next up: ${aKit(current.month6Panel)} in ${monthYear(current.month6At)}.`}{" "}
-            Renews {longDate(current.renewsAt)}. Manage or cancel from your account on petwealth.com.
+            Renews {longDate(current.renewsAt)}.
           </p>
+          <Link
+            href={href(`/membership/manage?pet=${pet.id}`)}
+            className="mt-5 inline-flex min-h-12 items-center rounded-full bg-[#0E4655] px-6 text-[15px] font-semibold text-white"
+          >
+            Manage membership
+          </Link>
         </Card>
       ) : (
         <>

@@ -7,6 +7,7 @@
  *   orders/cancelled, full refund      ──► endMembershipsForOrder → cancelled
  *   subscription_contracts/*           ──► applySubscriptionContract → contract id, cancelled
  *   cron (MEMBERSHIP_MONTH6_KITS=true) ──► createDueMonth6Kits     → $0 draft order, completed
+ *   /v2/membership/manage             ──► setMonth6Panel           → the month 6 test, until it's claimed
  *
  * Shopify charges yearly and makes the first kit's order; its kits come in through the normal
  * order intake (the membership SKU maps to the kit it ships). The month 6 kit's order comes back
@@ -50,7 +51,7 @@ import {
 } from "@petwealth/integrations/shopify";
 import { SHOPIFY_ACTOR, recordEvent } from "../audit";
 import type { CustomerContext } from "../context";
-import { notFound } from "../errors";
+import { conflict, invalid, notFound } from "../errors";
 
 // ── Store catalog ──────────────────────────────────────────────────────
 
@@ -173,20 +174,34 @@ export interface MyMembership {
   month6At: string;
   month6Panel: Panel;
   month6Sent: boolean;
+  /** The current year's start, for its progress. */
+  currentPeriodStart: string;
+  /** Whether the customer picked the month 6 test (rather than the default). */
+  month6Picked: boolean;
+  /** The month 6 test can still be changed: the kit isn't being made or sent for this year. */
+  month6Changeable: boolean;
 }
 
+/** The month 6 kit is claimed (being made, or made) for the membership's current year. */
+const month6Claimed = (m: typeof s.memberships.$inferSelect) =>
+  m.month6KitPeriodStart?.getTime() === m.currentPeriodStart.getTime();
+
 function toMine(m: typeof s.memberships.$inferSelect, now = new Date()): MyMembership {
+  const state = membershipState(m, now);
   return {
     id: m.id,
     petId: m.petId!,
     plan: m.plan,
     firstPanel: m.firstPanel,
-    state: membershipState(m, now),
+    state,
     startedAt: m.startedAt.toISOString(),
     renewsAt: m.renewsAt.toISOString(),
     month6At: addMonths(m.currentPeriodStart, 6).toISOString(),
     month6Panel: month6Panel(m),
-    month6Sent: Boolean(m.month6KitShopifyOrderId) && m.month6KitPeriodStart?.getTime() === m.currentPeriodStart.getTime(),
+    month6Sent: Boolean(m.month6KitShopifyOrderId) && month6Claimed(m),
+    currentPeriodStart: m.currentPeriodStart.toISOString(),
+    month6Picked: Boolean(m.month6PanelChoice),
+    month6Changeable: state === "active" && !month6Claimed(m),
   };
 }
 
@@ -201,6 +216,145 @@ export async function myMemberships(ctx: CustomerContext): Promise<MyMembership[
   const seen = new Set<string>();
   const now = new Date();
   return rows.map((r) => r.m).filter((m) => (seen.has(m.petId!) ? false : (seen.add(m.petId!), true))).map((m) => toMine(m, now));
+}
+
+/** Where a membership kit is: being packed, sent, or done (every kit's results are in). */
+export interface MembershipKitProgress {
+  status: "preparing" | "sent" | "done";
+  /** Sent: when it shipped. Done: when the last results came in. */
+  at: string | null;
+  /** The first kit's code, for its page. */
+  kitCode: string | null;
+}
+
+const KIT_DONE = new Set(["completed", "closed"]);
+const KIT_PACKING = new Set(["ordered", "label_created"]);
+
+/** The kits a Shopify order made (the Complete Health Kit is three), rolled into one state. */
+async function kitProgress(shopifyOrderId: string | null): Promise<MembershipKitProgress | null> {
+  if (!shopifyOrderId) return null;
+  const kits = await getDb()
+    .select({
+      code: s.kits.code,
+      status: s.kits.status,
+      shippedAt: s.kits.shippedAt,
+      completedAt: s.kits.completedAt,
+      closedAt: s.kits.closedAt,
+    })
+    .from(s.kits)
+    .innerJoin(s.orders, eq(s.orders.id, s.kits.orderId))
+    .where(and(eq(s.orders.shopifyOrderId, shopifyOrderId), ne(s.kits.status, "cancelled")))
+    .orderBy(s.kits.createdAt);
+  const kitCode = kits.find((k) => k.code)?.code ?? null;
+  if (!kits.length || kits.every((k) => KIT_PACKING.has(k.status)))
+    return { status: "preparing", at: null, kitCode };
+  if (kits.every((k) => KIT_DONE.has(k.status))) {
+    const at = Math.max(...kits.map((k) => (k.completedAt ?? k.closedAt)?.getTime() ?? 0));
+    return { status: "done", at: at ? new Date(at).toISOString() : null, kitCode };
+  }
+  const shipped = kits.map((k) => k.shippedAt?.getTime()).filter((t): t is number => Boolean(t));
+  return {
+    status: "sent",
+    at: shipped.length ? new Date(Math.min(...shipped)).toISOString() : null,
+    kitCode,
+  };
+}
+
+/** The customer's Shopify account on the store, where payment, plan changes and cancelling live. */
+export const storeAccountUrl = (o: Pick<StoreOptions, "storefrontUrl">) =>
+  `${o.storefrontUrl}/account`;
+
+export interface MembershipDetail {
+  pet: { id: string; name: string; species: Species };
+  /** The pet's newest membership, current or not. Null before the order reaches us. */
+  membership: MyMembership | null;
+  /** The current year's first kit (its order), and the month 6 kit once it's ordered. */
+  firstKit: MembershipKitProgress | null;
+  month6Kit: MembershipKitProgress | null;
+  /** Payment, switching plan and cancelling happen in the customer's store account. */
+  accountUrl: string;
+}
+
+/** One pet's membership for the Manage membership screen. */
+export async function myMembershipDetail(
+  ctx: CustomerContext,
+  petId: string,
+  o: Pick<StoreOptions, "storefrontUrl">,
+): Promise<MembershipDetail> {
+  const pet = await getDb().query.pets.findFirst({
+    where: and(eq(s.pets.id, petId), eq(s.pets.customerId, ctx.customerId)),
+  });
+  if (!pet) throw notFound("Pet");
+  const [row] = await getDb()
+    .select()
+    .from(s.memberships)
+    .where(eq(s.memberships.petId, pet.id))
+    .orderBy(
+      sql`${s.memberships.status} = 'active' desc`,
+      sql`${s.memberships.currentPeriodStart} desc`,
+    )
+    .limit(1);
+  const [firstKit, month6Kit] = row
+    ? await Promise.all([
+        kitProgress(row.lastShopifyOrderId),
+        month6Claimed(row) ? kitProgress(row.month6KitShopifyOrderId) : null,
+      ])
+    : [null, null];
+  return {
+    pet: { id: pet.id, name: pet.name, species: pet.species },
+    membership: row ? toMine(row) : null,
+    firstKit,
+    month6Kit,
+    accountUrl: storeAccountUrl(o),
+  };
+}
+
+/**
+ * Pick the test for this year's month 6 kit. Allowed until the kit is claimed for the year (the
+ * cron claims it just before ordering it), checked in the same update so the two can't cross.
+ */
+export async function setMonth6Panel(
+  ctx: CustomerContext,
+  input: { petId?: unknown; panel?: unknown },
+): Promise<MyMembership> {
+  if (typeof input.petId !== "string" || !UUID.test(input.petId)) throw notFound("Pet");
+  if (!(PANELS as readonly unknown[]).includes(input.panel))
+    throw invalid("Pick fecal, oral or respiratory.");
+  const panel = input.panel as Panel;
+  return getDb().transaction(async (tx) => {
+    const [m] = await tx
+      .select({ m: s.memberships })
+      .from(s.memberships)
+      .innerJoin(s.pets, eq(s.pets.id, s.memberships.petId))
+      .where(
+        and(
+          eq(s.memberships.petId, input.petId as string),
+          eq(s.pets.customerId, ctx.customerId),
+          eq(s.memberships.status, "active"),
+        ),
+      )
+      .for("update", { of: s.memberships })
+      .limit(1);
+    if (!m || membershipState(m.m) !== "active") throw notFound("Membership");
+    if (month6Claimed(m.m))
+      throw conflict("This year's month 6 kit is already on its way, so it can't be changed now.");
+    if (m.m.month6PanelChoice === panel) return toMine(m.m);
+    const [updated] = await tx
+      .update(s.memberships)
+      .set({ month6PanelChoice: panel, updatedAt: new Date() })
+      .where(eq(s.memberships.id, m.m.id))
+      .returning();
+    await recordEvent(tx, {
+      entityType: "pet",
+      entityId: input.petId as string,
+      type: "membership.month6_panel_chosen",
+      actorType: "customer",
+      actorId: ctx.customerId,
+      actorLabel: ctx.email,
+      payload: { membershipId: m.m.id, panel, previous: month6Panel(m.m) },
+    });
+    return toMine(updated!);
+  });
 }
 
 export interface PlanCheckout {
@@ -362,7 +516,8 @@ export async function recordMembershipLines(
       if (existing.lastShopifyOrderId === order.shopifyOrderId) continue;
       await tx
         .update(s.memberships)
-        .set({ ...values, updatedAt: new Date() })
+        // A new year: the month 6 test goes back to the default until the customer picks again.
+        .set({ ...values, month6PanelChoice: null, updatedAt: new Date() })
         .where(eq(s.memberships.id, existing.id));
       await recordEvent(tx, {
         entityType: "pet",
@@ -519,11 +674,12 @@ export async function createDueMonth6Kits(o: StoreOptions & { now?: Date; limit?
           or(isNull(s.memberships.month6KitPeriodStart), ne(s.memberships.month6KitPeriodStart, s.memberships.currentPeriodStart)),
         ),
       )
-      .returning({ id: s.memberships.id });
+      .returning({ id: s.memberships.id, month6PanelChoice: s.memberships.month6PanelChoice });
     if (!claimed) continue; // another run has it
 
     try {
-      const panel = month6Panel(m);
+      // The customer's pick as it stood at the claim: from here on it can't change.
+      const panel = month6Panel({ ...m, month6PanelChoice: claimed.month6PanelChoice });
       const variant = catalog.get(kitSku(m.species, panel));
       if (!variant) throw new Error(`No store variant for ${kitSku(m.species, panel)}`);
       if (!address) throw new Error("No shipping address on the membership's order");

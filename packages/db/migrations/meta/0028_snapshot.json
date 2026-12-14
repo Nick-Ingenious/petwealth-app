@@ -1,5 +1,5 @@
 {
-  "id": "ac996020-24ac-4fdb-936e-b53c832a5e5d",
+  "id": "1531dbb2-788d-41aa-8b3e-3dd1b3cd0cdd",
   "prevId": "b3070b0a-a956-4cd8-9a4d-9272516dcd4c",
   "version": "7",
   "dialect": "postgresql",
@@ -1926,6 +1926,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "month6_panel_choice": {
+          "name": "month6_panel_choice",
+          "type": "panel",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "month6_kit_period_start": {
           "name": "month6_kit_period_start",
           "type": "timestamp with time zone",
@@ -2058,75 +2065,6 @@
           ]
         }
       },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.notification_settings": {
-      "name": "notification_settings",
-      "schema": "",
-      "columns": {
-        "customer_id": {
-          "name": "customer_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "log_reminders": {
-          "name": "log_reminders",
-          "type": "log_reminder_frequency",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'daily'"
-        },
-        "kit_reminders": {
-          "name": "kit_reminders",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "kit_updates": {
-          "name": "kit_updates",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "notification_settings_customer_id_customers_id_fk": {
-          "name": "notification_settings_customer_id_customers_id_fk",
-          "tableFrom": "notification_settings",
-          "tableTo": "customers",
-          "columnsFrom": [
-            "customer_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -4722,15 +4660,6 @@
         "released",
         "rerun",
         "discarded"
-      ]
-    },
-    "public.log_reminder_frequency": {
-      "name": "log_reminder_frequency",
-      "schema": "public",
-      "values": [
-        "off",
-        "daily",
-        "weekly"
       ]
     },
     "public.membership_plan": {

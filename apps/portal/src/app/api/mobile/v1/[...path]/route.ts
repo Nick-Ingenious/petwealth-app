@@ -12,7 +12,9 @@ import {
   canSeeAppV2,
   checkoutPath,
   membershipOffer,
+  myMembershipDetail,
   myMemberships,
+  setMonth6Panel,
   shopOffer,
   storeOptionsFromEnv,
   type CartForm,
@@ -104,6 +106,15 @@ const handler = createMobileApi([
     const urls = (forms: Partial<Record<string, CartForm>>) => Object.fromEntries(Object.entries(forms).map(([k, f]) => [k, `${origin}${checkoutPath(f!)}`]));
     const plan = (p: typeof offer.complete) => (p ? { priceCents: p.priceCents, checkoutUrls: urls(p.forms) } : null);
     return { pet: offer.pet, current: offer.current, complete: plan(offer.complete), essentials: plan(offer.essentials) };
+  }),
+  // Manage membership: plan, year, kits and the month 6 pick. Billing opens the store account.
+  route("GET", "v2/membership/:petId/manage", async (ctx, { params }) => {
+    await requireAppV2Api(ctx);
+    return myMembershipDetail(ctx, params.petId!, storeOptionsFromEnv());
+  }),
+  route("POST", "v2/membership/:petId/month6", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    return setMonth6Panel(ctx, { petId: params.petId, panel: obj(body).panel });
   }),
   route("GET", "v2/shop", async (ctx, { search, origin }) => {
     await requireAppV2Api(ctx);

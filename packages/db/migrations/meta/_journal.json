@@ -201,8 +201,15 @@
     {
       "idx": 28,
       "version": "7",
-      "when": 1797284892986,
-      "tag": "0028_notification_settings",
+      "when": 1797284866999,
+      "tag": "0028_month6_panel_choice",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1797286626321,
+      "tag": "0029_notification_settings",
       "breakpoints": true
     }
   ]
