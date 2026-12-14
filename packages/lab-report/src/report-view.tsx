@@ -383,7 +383,16 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
 
   // ── Screen ───────────────────────────────────────────────────────────────
 
-  export function ReportView({ report, links = { register: "/register" } }: { report: CustomerLabReport; links?: ReportLinks }) {
+  export function ReportView({
+    report,
+    links = { register: "/register" },
+    extras,
+  }: {
+    report: CustomerLabReport;
+    links?: ReportLinks;
+    /** Optional cards shown under "Next recommended test" (and in the desktop sidebar). */
+    extras?: React.ReactNode;
+  }) {
     const [tab, setTab] = useState<"overview" | "care">("overview");
     const pet = report.pet;
     const clean = report.status === "clean";
@@ -543,6 +552,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
                   <div className="lg:hidden">
                     <NextTestCard base={report.journey.collectedAt ?? report.releasedAt} />
                   </div>
+                  {extras ? <div className="lg:hidden">{extras}</div> : null}
 
                   <section className="rounded-xl bg-[#F4F0FF] p-5 text-center">
                     <Sparkles className="mx-auto size-6 text-[#5B21B6]" aria-hidden />
@@ -561,6 +571,7 @@ function KitJourney({ report }: { report: CustomerLabReport }) {
                 <aside className="hidden space-y-4 lg:sticky lg:top-6 lg:block">
                   <AskAVet petName={pet.name} />
                   <NextTestCard base={report.journey.collectedAt ?? report.releasedAt} />
+                  {extras}
                   <KitJourney report={report} />
                   <EmergencySigns panel={report.panel} />
                   <KitLinks report={report} links={links} />

@@ -10,6 +10,7 @@ import { Button, Screen, T } from "@/components/ui";
 import { keys, useApi, type Home } from "@/lib/api";
 import { unregisterPush } from "@/lib/push";
 import { colors, fonts } from "@/lib/theme";
+import { REVENUE_MOCKUPS } from "@/lib/mockups";
 
 const SUPPORT_EMAIL = "support@petwealth.com";
 
@@ -77,6 +78,12 @@ export default function AccountScreen() {
         <Row label="My Information" onPress={() => go("/my-information")} />
         <Row label="Manage Pets" onPress={() => go("/pets")} />
         <Row label="Register New Test Kit" onPress={() => go("/register")} />
+        {REVENUE_MOCKUPS ? (
+          <>
+            <Row label="My Membership" onPress={() => go("/subscription" as Href)} />
+            <Row label="Refer a Friend: give 20%, get 20%" onPress={() => go("/refer" as Href)} />
+          </>
+        ) : null}
         <Row label="Help center" onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`)} />
       </View>
       <Button title="Sign out" variant="danger" onPress={onSignOut} loading={signingOut} style={{ marginTop: 24, borderRadius: 16, height: 48 }} />
