@@ -99,17 +99,51 @@ export function membershipFirstKit(m: Pick<ParsedMembershipSku, "plan" | "firstP
   return m.plan === "complete" ? "complete" : m.firstPanel!;
 }
 
+/** A released result for one panel: how many targets came back detected, and when. */
+export interface PanelFindings {
+  panel: Panel;
+  detected: number;
+  releasedAt: Date;
+}
+
+/** Ties go fecal, oral, respiratory. */
+const FOLLOW_UP_ORDER: readonly Panel[] = ["fecal", "oral", "respiratory"];
+
 /**
- * The month 6 kit: the test the customer picked, if any. Otherwise Complete gets fecal and
- * Essentials repeats the first kit's test.
+ * Complete's default month 6 test: the panel whose latest result before month 6 found the most.
+ * Fecal when nothing was found (or there are no results yet).
+ */
+export function followUpPanel(results: readonly PanelFindings[], before: Date): Panel {
+  const latest = new Map<Panel, PanelFindings>();
+  for (const r of results) {
+    if (r.releasedAt >= before) continue;
+    const seen = latest.get(r.panel);
+    if (!seen || r.releasedAt > seen.releasedAt) latest.set(r.panel, r);
+  }
+  let best: Panel = "fecal";
+  let most = 0;
+  for (const p of FOLLOW_UP_ORDER) {
+    const found = latest.get(p)?.detected ?? 0;
+    if (found > most) [best, most] = [p, found];
+  }
+  return best;
+}
+
+/**
+ * The month 6 kit: the test the customer picked, if any. Otherwise Essentials repeats the first
+ * kit's test, and Complete follows up on what the pet's results found before month 6
+ * (followUpPanel), or fecal without them.
  */
 export function month6Panel(m: {
   plan: MembershipPlan;
   firstPanel: Panel | null;
   month6PanelChoice?: Panel | null;
+  /** The pet's released results, and when month 6 is: only results before it count. */
+  findings?: { results: readonly PanelFindings[]; month6At: Date } | null;
 }): Panel {
   if (m.month6PanelChoice) return m.month6PanelChoice;
-  return m.plan === "complete" ? "fecal" : (m.firstPanel ?? "fecal");
+  if (m.plan === "essentials") return m.firstPanel ?? "fecal";
+  return m.findings ? followUpPanel(m.findings.results, m.findings.month6At) : "fecal";
 }
 
 /**

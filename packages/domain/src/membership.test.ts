@@ -71,6 +71,78 @@ describe("kits", () => {
     );
   });
 
+  describe("Complete follows up on what was found", () => {
+    const month6At = new Date("2027-06-05T00:00:00Z");
+    const at = (iso: string) => new Date(iso);
+    const complete = (results: { panel: "fecal" | "oral" | "respiratory"; detected: number; releasedAt: Date }[]) =>
+      month6Panel({ plan: "complete", firstPanel: null, findings: { results, month6At } });
+
+    it("picks oral when only oral found something", () => {
+      expect(
+        complete([
+          { panel: "fecal", detected: 0, releasedAt: at("2026-12-20T00:00:00Z") },
+          { panel: "oral", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") },
+          { panel: "respiratory", detected: 0, releasedAt: at("2026-12-20T00:00:00Z") },
+        ]),
+      ).toBe("oral");
+    });
+
+    it("picks the panel that found the most, ties going fecal, oral, respiratory", () => {
+      expect(
+        complete([
+          { panel: "oral", detected: 1, releasedAt: at("2026-12-20T00:00:00Z") },
+          { panel: "respiratory", detected: 3, releasedAt: at("2026-12-20T00:00:00Z") },
+        ]),
+      ).toBe("respiratory");
+      expect(
+        complete([
+          { panel: "respiratory", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") },
+          { panel: "oral", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") },
+        ]),
+      ).toBe("oral");
+    });
+
+    it("uses each panel's latest result before month 6 only", () => {
+      // Oral found something, then came back clear: nothing to follow up.
+      expect(
+        complete([
+          { panel: "oral", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") },
+          { panel: "oral", detected: 0, releasedAt: at("2027-02-01T00:00:00Z") },
+        ]),
+      ).toBe("fecal");
+      // The month 6 kit's own result (after month 6) doesn't change what it was.
+      expect(
+        complete([
+          { panel: "oral", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") },
+          { panel: "respiratory", detected: 5, releasedAt: at("2027-06-20T00:00:00Z") },
+        ]),
+      ).toBe("oral");
+    });
+
+    it("stays fecal when all clear or without results, and keeps the customer's pick", () => {
+      expect(complete([{ panel: "oral", detected: 0, releasedAt: at("2026-12-20T00:00:00Z") }])).toBe("fecal");
+      expect(complete([])).toBe("fecal");
+      expect(
+        month6Panel({
+          plan: "complete",
+          firstPanel: null,
+          month6PanelChoice: "respiratory",
+          findings: { results: [{ panel: "oral", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") }], month6At },
+        }),
+      ).toBe("respiratory");
+    });
+
+    it("leaves Essentials repeating its first test", () => {
+      expect(
+        month6Panel({
+          plan: "essentials",
+          firstPanel: "fecal",
+          findings: { results: [{ panel: "oral", detected: 2, releasedAt: at("2026-12-20T00:00:00Z") }], month6At },
+        }),
+      ).toBe("fecal");
+    });
+  });
+
   it("says when the month 6 kit ships", () => {
     const due = new Date("2027-06-06T15:00:00Z");
     expect(month6ShipsLabel(due, new Date("2027-06-10T00:00:00Z"))).toBe("Ships this week");
