@@ -1,6 +1,7 @@
 /**
- * The v2 Plan screen ("Kaia's health journey"): the action plan checklist, the daily log and the
- * brushing streak. Pure rules shared by the API, the web portal and the mobile app.
+ * The v2 Plan screen ("Kaia's health journey"): the action plan checklist and the pet's log (one-tap
+ * brushing plus anything noticed at home). Pure rules shared by the API, the web portal and the
+ * mobile app.
  *
  * Days are calendar days in the lab's time zone (America/New_York), the same zone the app uses for
  * dates everywhere else, so "today" means the same thing on the web, in the app and in the evening
@@ -36,8 +37,8 @@ export const symptomLabel = (id: string) => PET_SYMPTOMS.find((s) => s.id === id
 /** Longest note we keep. */
 export const PET_LOG_NOTE_MAX = 500;
 
-/** How far back a brush can be logged or taken back (the week strip on Plan). */
-export const BRUSH_BACKFILL_DAYS = 7;
+/** The evening log reminder goes to people who logged anything for a pet in this many days. */
+export const LOG_REMINDER_ACTIVE_DAYS = 14;
 
 // ── Days ───────────────────────────────────────────────────────────────
 
@@ -57,19 +58,13 @@ export function addDays(day: string, n: number): string {
 
 export const isPlanDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T12:00:00Z`)) && addDays(v, 0) === v;
 
-/** The last `n` days ending today, oldest first. */
-export const lastDays = (today: string, n = BRUSH_BACKFILL_DAYS) => Array.from({ length: n }, (_, i) => addDays(today, i - n + 1));
 
 /** "December 2026", for the Plan eyebrow. */
 export function planMonth(day: string): string {
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 }
 
-/** "M" for Monday, for the week strip. */
-export const weekdayLetter = (day: string) => new Intl.DateTimeFormat("en-US", { weekday: "narrow", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
-/** "Monday, December 14", for accessible labels. */
-export const dayLabel = (day: string) => new Intl.DateTimeFormat("en-US", { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 
 /** "Today", "Yesterday" or "Dec 9", for the log list. */
 export function relativeDay(day: string, today: string): string {
@@ -168,17 +163,10 @@ export function planItems(
 // ── Evening reminder ───────────────────────────────────────────────────
 
 /**
- * The evening push when today's brush isn't logged yet. Sent only to people who brushed in the
- * last week, so it keeps a routine going rather than nagging. Calm, no guilt.
+ * The evening nudge to log, for people who logged something for a pet lately but nothing today.
+ * Calm and open: what's new, never a streak to keep or a guilt trip.
  */
-export function brushReminderCopy(pets: { name: string; streak: number }[]): { title: string; body: string } {
-  if (pets.length === 1) {
-    const p = pets[0]!;
-    return p.streak > 0
-      ? { title: `Brushing time for ${p.name}?`, body: `Log today's brush to keep ${p.name}'s ${p.streak}-day streak going.` }
-      : { title: `Brushing time for ${p.name}?`, body: "A few minutes tonight picks the routine back up." };
-  }
-  const names = pets.map((p) => p.name);
-  const list = names.length === 2 ? names.join(" and ") : "your pets";
-  return { title: "Brushing time?", body: `Log today's brush for ${list} to keep the routine going.` };
+export function logReminderCopy(names: string[]): { title: string; body: string } {
+  const who = names.length === 1 ? names[0]! : names.length === 2 ? names.join(" or ") : "your pets";
+  return { title: `Anything new with ${who}?`, body: "Log poop, gums, coughing or brushing in a few taps." };
 }

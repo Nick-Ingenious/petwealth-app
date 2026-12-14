@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { v2NextSteps } from "./app-v2";
-import { addDays, brushReminderCopy, brushStreak, isPlanDay, lastDays, planDay, planItems, planMonth, relativeDay, type PlanResult } from "./plan";
+import { addDays, brushStreak, isPlanDay, logReminderCopy, planDay, planItems, planMonth, relativeDay, type PlanResult } from "./plan";
 
 describe("plan days", () => {
   it("uses the lab's calendar day, not UTC", () => {
@@ -12,7 +12,6 @@ describe("plan days", () => {
   it("adds days across months and years", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2027-03-01", -1)).toBe("2027-02-28");
-    expect(lastDays("2026-12-14", 3)).toEqual(["2026-12-12", "2026-12-13", "2026-12-14"]);
   });
 
   it("checks day strings", () => {
@@ -80,15 +79,16 @@ describe("planItems", () => {
   });
 });
 
-describe("brushReminderCopy", () => {
-  it("names the pet and the streak", () => {
-    expect(brushReminderCopy([{ name: "Kaia", streak: 12 }])).toEqual({ title: "Brushing time for Kaia?", body: "Log today's brush to keep Kaia's 12-day streak going." });
-    expect(brushReminderCopy([{ name: "Kaia", streak: 0 }]).body).toBe("A few minutes tonight picks the routine back up.");
-    expect(brushReminderCopy([{ name: "Kaia", streak: 3 }, { name: "Miso", streak: 1 }]).body).toBe("Log today's brush for Kaia and Miso to keep the routine going.");
+describe("logReminderCopy", () => {
+  it("asks what's new, by name", () => {
+    expect(logReminderCopy(["Kaia"])).toEqual({ title: "Anything new with Kaia?", body: "Log poop, gums, coughing or brushing in a few taps." });
+    expect(logReminderCopy(["Kaia", "Miso"]).title).toBe("Anything new with Kaia or Miso?");
+    expect(logReminderCopy(["Kaia", "Miso", "Pip"]).title).toBe("Anything new with your pets?");
   });
 
-  it("never uses dashes", () => {
-    const all = [brushReminderCopy([{ name: "A", streak: 2 }]), brushReminderCopy([{ name: "A", streak: 0 }]), brushReminderCopy([{ name: "A", streak: 1 }, { name: "B", streak: 1 }, { name: "C", streak: 1 }])];
-    for (const c of all) expect(`${c.title} ${c.body}`).not.toMatch(/[–—]/);
+  it("never uses dashes or streak pressure", () => {
+    for (const c of [logReminderCopy(["A"]), logReminderCopy(["A", "B"]), logReminderCopy(["A", "B", "C"])]) {
+      expect(`${c.title} ${c.body}`).not.toMatch(/[–—]|streak/i);
+    }
   });
 });

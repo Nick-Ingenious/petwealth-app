@@ -10,7 +10,10 @@ async function v2<T>(fn: (ctx: CustomerContext) => Promise<T>): Promise<ActionRe
     if (!(await canSeeAppV2(ctx))) throw new AppError(404, "not_found", "Not found.");
     return fn(ctx);
   });
-  if (result.ok) revalidatePath("/v2/plan");
+  if (result.ok) {
+    revalidatePath("/v2/plan");
+    revalidatePath("/v2"); // Home's log card
+  }
   return result;
 }
 
@@ -18,8 +21,9 @@ export async function checkPlanItemAction(petId: string, itemKey: string, checke
   return v2((ctx) => setPlanItemChecked(ctx, { petId, itemKey, checked }));
 }
 
-export async function setBrushedAction(petId: string, day: string, brushed: boolean) {
-  return v2((ctx) => setBrushed(ctx, { petId, day, brushed }));
+/** Log (or take back) today's brush. */
+export async function setBrushedAction(petId: string, brushed: boolean) {
+  return v2((ctx) => setBrushed(ctx, { petId, brushed }));
 }
 
 export async function addPetLogAction(petId: string, input: { kind: "symptom" | "note"; symptom?: string; note?: string; day?: string }) {

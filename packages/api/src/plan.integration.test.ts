@@ -9,7 +9,7 @@ import { and, eq, getDb, schema as s } from "@petwealth/db";
 import { addDays, planDay, type Panel, type TargetResult } from "@petwealth/domain";
 import { TestPushSender } from "@petwealth/integrations/push";
 import type { CustomerContext } from "./context";
-import { addPetLog, deletePetLog, getAppV2Plan, queueBrushReminders, setBrushed, setPlanItemChecked } from "./services/plan";
+import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
 import { deliverQueuedPushes } from "./services/push";
 import { freshKitCode } from "./test-kit-codes";
 
@@ -112,19 +112,16 @@ describe.skipIf(!run)("v2 plan", () => {
   it("logs brushing once a day and counts the streak", async () => {
     const { ctx, pet } = await customerWithPet();
     for (const day of [addDays(TODAY, -2), addDays(TODAY, -1)]) await setBrushed(ctx, { petId: pet.id, day, brushed: true }, NOW);
-    let plan = await getAppV2Plan(ctx, pet.id, NOW);
-    expect(plan.brush).toMatchObject({ current: 2, brushedToday: false, best: 2 });
-    expect(plan.brush.week).toHaveLength(7);
-    expect(plan.brush.week.at(-1)).toEqual({ day: TODAY, brushed: false });
+    expect((await getAppV2Plan(ctx, pet.id, NOW)).log?.brush).toEqual({ current: 2, brushedToday: false });
 
     await setBrushed(ctx, { petId: pet.id, brushed: true }, NOW);
     await setBrushed(ctx, { petId: pet.id, brushed: true }, NOW); // twice is once
-    plan = await getAppV2Plan(ctx, pet.id, NOW);
-    expect(plan.brush).toMatchObject({ current: 3, brushedToday: true });
+    expect((await getPetLog(ctx, pet.id, NOW)).brush).toEqual({ current: 3, brushedToday: true });
     expect(await getDb().select().from(s.petLogs).where(and(eq(s.petLogs.petId, pet.id), eq(s.petLogs.day, TODAY)))).toHaveLength(1);
 
-    await setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, -1), brushed: false }, NOW);
-    expect((await getAppV2Plan(ctx, pet.id, NOW)).brush).toMatchObject({ current: 1, best: 1 });
+    // Taking back today's brush.
+    await setBrushed(ctx, { petId: pet.id, brushed: false }, NOW);
+    expect((await getPetLog(ctx, pet.id, NOW)).brush).toEqual({ current: 2, brushedToday: false });
 
     await expect(setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, -7), brushed: true }, NOW)).rejects.toMatchObject({ status: 422 });
     await expect(setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, 1), brushed: true }, NOW)).rejects.toMatchObject({ status: 422 });
@@ -136,7 +133,8 @@ describe.skipIf(!run)("v2 plan", () => {
     const { id } = await addPetLog(ctx, { petId: pet.id, kind: "note", note: "  Switched to a softer brush  " }, NOW);
 
     const plan = await getAppV2Plan(ctx, pet.id, NOW);
-    expect(plan.logs).toMatchObject([
+    expect(plan.log?.count).toBe(2);
+    expect(plan.log?.entries).toMatchObject([
       { id, kind: "note", day: TODAY, label: "Note", note: "Switched to a softer brush" },
       { kind: "symptom", day: addDays(TODAY, -1), symptom: "bleeding_gums", label: "Bleeding gums", note: "A little on the toy" },
     ]);
@@ -146,7 +144,7 @@ describe.skipIf(!run)("v2 plan", () => {
     await expect(addPetLog(ctx, { petId: pet.id, kind: "note", note: "x".repeat(501) }, NOW)).rejects.toMatchObject({ status: 422 });
 
     await deletePetLog(ctx, id);
-    expect((await getAppV2Plan(ctx, pet.id, NOW)).logs).toHaveLength(1);
+    expect((await getPetLog(ctx, pet.id, NOW)).entries).toHaveLength(1);
     await expect(deletePetLog(ctx, id)).rejects.toMatchObject({ status: 404 });
   });
 
@@ -157,47 +155,60 @@ describe.skipIf(!run)("v2 plan", () => {
     await expect(addPetLog(b.ctx, { petId: a.pet.id, kind: "note", note: "hi" }, NOW)).rejects.toMatchObject({ status: 404 });
     const { id } = await addPetLog(a.ctx, { petId: a.pet.id, kind: "note", note: "mine" }, NOW);
     await expect(deletePetLog(b.ctx, id)).rejects.toMatchObject({ status: 404 });
+    await expect(getPetLog(b.ctx, a.pet.id, NOW)).rejects.toMatchObject({ status: 404 });
     // Asking for someone else's pet shows your own instead.
     expect((await getAppV2Plan(b.ctx, a.pet.id, NOW)).pet?.id).toBe(b.pet.id);
   });
 
-  it("sends one evening reminder when today's brush isn't logged, only to v2 customers with the app", async () => {
+  it("sends one evening log reminder to people who log, only to v2 customers with the app", async () => {
     const env = { APP_V2: "all" };
     const now = new Date(); // queueing and delivery read the clock
     const today = planDay(now);
-    const { ctx, pet } = await customerWithPet();
-    await getDb().insert(s.pushTokens).values({ customerId: ctx.customerId, token: `ExponentPushToken[plan${randomInt(1e9)}]`, platform: "ios" });
-    await setBrushed(ctx, { petId: pet.id, day: addDays(today, -1), brushed: true }, now);
+    const withApp = async (name: string) => {
+      const c = await customerWithPet(name);
+      await getDb().insert(s.pushTokens).values({ customerId: c.ctx.customerId, token: `ExponentPushToken[plan${randomInt(1e9)}]`, platform: "ios" });
+      return c;
+    };
+    const { ctx, pet } = await withApp("Kaia");
+    await addPetLog(ctx, { petId: pet.id, kind: "symptom", symptom: "bad_breath", day: addDays(today, -3) }, now);
 
     const mine = (customerId: string) =>
-      getDb().select().from(s.notifications).where(and(eq(s.notifications.customerId, customerId), eq(s.notifications.template, "brush_reminder")));
+      getDb().select().from(s.notifications).where(and(eq(s.notifications.customerId, customerId), eq(s.notifications.template, "log_reminder")));
 
     // Nobody while the flag is off.
-    await queueBrushReminders({ now, env: { APP_V2: "off" } });
+    await queueLogReminders({ now, env: { APP_V2: "off" } });
     expect(await mine(ctx.customerId)).toHaveLength(0);
 
-    await queueBrushReminders({ now, env });
-    await queueBrushReminders({ now, env }); // once a day
+    await queueLogReminders({ now, env });
+    await queueLogReminders({ now, env }); // once a day
     const rows = await mine(ctx.customerId);
     expect(rows).toHaveLength(1);
 
     const sender = new TestPushSender();
     await deliverQueuedPushes({ sender, ids: rows.map((r) => r.id) });
-    expect(sender.sent[0]).toMatchObject({ title: "Brushing time for Kaia?", body: "Log today's brush to keep Kaia's 1-day streak going.", data: { path: `/v2/plan?pet=${pet.id}` } });
+    expect(sender.sent[0]).toMatchObject({ title: "Anything new with Kaia?", body: "Log poop, gums, coughing or brushing in a few taps.", data: { path: `/v2/plan?pet=${pet.id}` } });
 
-    // A brush logged after queueing cancels the push at send time.
-    const other = await customerWithPet("Miso");
-    await getDb().insert(s.pushTokens).values({ customerId: other.ctx.customerId, token: `ExponentPushToken[plan${randomInt(1e9)}]`, platform: "ios" });
+    // Logging anything (a brush counts) after queueing cancels the push at send time.
+    const other = await withApp("Miso");
     await setBrushed(other.ctx, { petId: other.pet.id, day: addDays(today, -1), brushed: true }, now);
-    await queueBrushReminders({ now, env });
+    await queueLogReminders({ now, env });
     await setBrushed(other.ctx, { petId: other.pet.id, brushed: true }, now);
     const [queued] = await mine(other.ctx.customerId);
     expect((await deliverQueuedPushes({ sender: new TestPushSender(), ids: [queued!.id] })).skipped).toBe(1);
 
+    // Never logged, or not in the last two weeks: no nudge.
+    const quiet = await withApp("Pip");
+    await addPetLog(quiet.ctx, { petId: quiet.pet.id, kind: "note", note: "old", day: addDays(today, -6) }, now);
+    await getDb().update(s.petLogs).set({ day: addDays(today, -20) }).where(eq(s.petLogs.petId, quiet.pet.id));
+    const never = await withApp("Bo");
+    await queueLogReminders({ now, env });
+    expect(await mine(quiet.ctx.customerId)).toHaveLength(0);
+    expect(await mine(never.ctx.customerId)).toHaveLength(0);
+
     // No device, no reminder.
-    const noApp = await customerWithPet("Pip");
-    await setBrushed(noApp.ctx, { petId: noApp.pet.id, day: addDays(today, -1), brushed: true }, now);
-    await queueBrushReminders({ now, env });
+    const noApp = await customerWithPet("Rex");
+    await addPetLog(noApp.ctx, { petId: noApp.pet.id, kind: "note", note: "hi", day: addDays(today, -1) }, now);
+    await queueLogReminders({ now, env });
     expect(await mine(noApp.ctx.customerId)).toHaveLength(0);
   });
 });

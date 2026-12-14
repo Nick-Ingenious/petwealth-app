@@ -4,6 +4,7 @@ import {
   addPetLog,
   deletePetLog,
   getAppV2Plan,
+  getPetLog,
   setBrushed,
   setPlanItemChecked,
   canSeeAppV2,
@@ -109,10 +110,14 @@ const handler = createMobileApi([
     return { items: items.map((i) => ({ testType: i.testType, priceCents: i.priceCents, checkoutUrl: `${origin}${checkoutPath(i.form)}` })) };
   }),
 
-  // v2 Plan: timeline, action plan checklist, brushing streak and the daily log, per pet.
+  // v2 Plan: timeline, action plan checklist and the pet's log (also Home's log card), per pet.
   route("GET", "v2/plan", async (ctx, { search }) => {
     await requireAppV2Api(ctx);
     return getAppV2Plan(ctx, search.get("pet"));
+  }),
+  route("GET", "v2/plan/:petId/log", async (ctx, { params }) => {
+    await requireAppV2Api(ctx);
+    return getPetLog(ctx, params.petId);
   }),
   route("POST", "v2/plan/:petId/items", async (ctx, { params, body }) => {
     await requireAppV2Api(ctx);

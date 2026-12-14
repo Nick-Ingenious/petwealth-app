@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Plus } from "lucide-react";
 import { getAppV2Plan, type AppV2Plan, type PlanStep } from "@petwealth/api";
 import { MEMBERSHIP_PLAN_INFO, dollars } from "@petwealth/domain";
-import { ActionPlan, BrushCard, LogCard, MINT } from "@/components/v2/plan";
+import { ActionPlan, LogCard, MINT } from "@/components/v2/plan";
 import { Avatar, Display, Eyebrow, Shell, href } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
@@ -59,13 +59,9 @@ export default async function V2Plan({ searchParams }: { searchParams: Promise<{
 
       <Timeline steps={plan.timeline} />
 
-      <div className="mt-2 grid gap-4 lg:grid-cols-2">
+      <div className="mt-2 grid items-start gap-4 lg:grid-cols-2">
         <ActionPlan petId={pet.id} petName={pet.name} items={plan.items} />
-        <BrushCard petId={pet.id} petName={pet.name} brush={plan.brush} today={plan.today} />
-      </div>
-
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
-        <LogCard petId={pet.id} petName={pet.name} logs={plan.logs} today={plan.today} />
+        {plan.log ? <LogCard log={plan.log} petName={pet.name} full /> : null}
         {plan.membership ? null : <JoinCard pet={pet} />}
       </div>
     </Shell>

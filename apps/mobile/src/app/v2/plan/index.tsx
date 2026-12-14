@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { Pressable, ScrollView, TextInput, View, useWindowDimensions, type ViewStyle } from "react-native";
+import { Pressable, ScrollView, View, useWindowDimensions, type ViewStyle } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Svg, { Circle, Path } from "react-native-svg";
-import { ArrowRight, Check, Trash2 } from "lucide-react-native";
-import { MEMBERSHIP_PLAN_INFO, PET_LOG_NOTE_MAX, PET_SYMPTOMS, dayLabel, dollars, relativeDay, weekdayLetter } from "@petwealth/domain";
+import { ArrowRight, Check } from "lucide-react-native";
+import { MEMBERSHIP_PLAN_INFO, dollars } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Plan } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
-import { fonts } from "@/lib/theme";
+import { LogCard } from "@/components/v2/log-card";
 import { Avatar, Display, Eyebrow, Page, PageLoading, go, href, softShadow, v2 } from "@/components/v2/ui";
 
 /**
  * v2 Plan ("Kaia's health journey"): a dark screen with the pet's year so far and what's next, the
- * action plan checklist, the brushing streak and the daily log. Mirrors the portal's /v2/plan and
+ * action plan checklist and the log card (shared with Home). Mirrors the portal's /v2/plan and
  * reads the same service (GET v2/plan).
  */
 
@@ -22,7 +22,6 @@ const PEACH = "#FFB27A";
 const white = (a: number) => `rgba(255,255,255,${a})`;
 
 type Step = V2Plan["timeline"][number];
-type NewLog = { kind: "symptom" | "note"; symptom?: string; note: string };
 
 export default function V2PlanScreen() {
   const api = useApi();
@@ -69,26 +68,6 @@ export default function V2PlanScreen() {
     });
     save.mutate({ path: `v2/plan/${pet.id}/items`, body: { itemKey, checked } });
   };
-  const toggleBrush = (day: string, brushed: boolean) => {
-    setError(null);
-    optimistic((p) => {
-      const today = day === p.today;
-      const current = today ? Math.max(0, p.brush.current + (brushed ? 1 : -1)) : p.brush.current;
-      const week = p.brush.week.map((d) => (d.day === day ? { ...d, brushed } : d));
-      return { ...p, brush: { ...p.brush, current, best: Math.max(p.brush.best, current), brushedToday: today ? brushed : p.brush.brushedToday, week } };
-    });
-    save.mutate({ path: `v2/plan/${pet.id}/brush`, body: { day, brushed } });
-  };
-  const addLog = async (body: NewLog) => {
-    setError(null);
-    await save.mutateAsync({ path: `v2/plan/${pet.id}/logs`, body });
-  };
-  const deleteLog = (id: string) => {
-    setError(null);
-    optimistic((p) => ({ ...p, logs: p.logs.filter((l) => l.id !== id) }));
-    save.mutate({ path: `v2/plan/logs/${id}`, del: true });
-  };
-
   const progress = data.stats.stepsTotal ? data.stats.stepsDone / data.stats.stepsTotal : null;
 
   return (
@@ -134,8 +113,7 @@ export default function V2PlanScreen() {
       ) : null}
 
       <ActionPlan petName={pet.name} items={data.items} onToggle={toggleItem} />
-      <BrushCard petName={pet.name} brush={data.brush} today={data.today} onToggle={toggleBrush} />
-      <LogCard petName={pet.name} logs={data.logs} today={data.today} saving={save.isPending} onSave={addLog} onDelete={deleteLog} />
+      {data.log ? <LogCard log={data.log} petName={pet.name} full /> : null}
       {data.membership ? null : <JoinCard pet={pet} />}
     </Page>
   );
@@ -331,72 +309,6 @@ function ActionPlan({ petName, items, onToggle }: { petName: string; items: V2Pl
   );
 }
 
-function BrushCard({ petName, brush, today, onToggle }: { petName: string; brush: V2Plan["brush"]; today: string; onToggle: (day: string, brushed: boolean) => void }) {
-  return (
-    <View style={darkCard}>
-      <CardTitle title="Brushing streak" right={brush.best > 1 ? `Best: ${brush.best} days` : null} />
-      <View style={{ flexDirection: "row", alignItems: "baseline", gap: 8, marginTop: 12 }} accessible accessibilityLabel={`${brush.current} ${brush.current === 1 ? "day" : "days"} in a row`}>
-        <T weight="bold" size={40} color="#FFFFFF" style={{ lineHeight: 46, letterSpacing: -0.8 }}>
-          {brush.current}
-        </T>
-        <T weight="semibold" size={17} color={white(0.75)}>
-          {brush.current === 1 ? "day in a row" : "days in a row"}
-        </T>
-      </View>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", marginTop: 18 }}>
-        {brush.week.map((d) => {
-          const isToday = d.day === today;
-          return (
-            <View key={d.day} style={{ alignItems: "center", gap: 6 }}>
-              <T weight="semibold" size={12} color={isToday ? "#FFFFFF" : white(0.6)}>
-                {weekdayLetter(d.day)}
-              </T>
-              <Pressable
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: d.brushed }}
-                accessibilityLabel={`${dayLabel(d.day)}: ${d.brushed ? "brushed" : "not brushed"}`}
-                hitSlop={2}
-                onPress={() => onToggle(d.day, !d.brushed)}
-                style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 20,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: d.brushed ? MINT : "transparent",
-                  borderWidth: d.brushed ? 0 : 2,
-                  borderColor: isToday ? white(0.6) : white(0.2),
-                  borderStyle: isToday && !d.brushed ? "dashed" : "solid",
-                }}
-              >
-                {d.brushed ? <Check size={16} strokeWidth={3} color={v2.ink} /> : null}
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-      {brush.brushedToday ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityHint="Takes today's brush back off"
-          onPress={() => onToggle(today, false)}
-          style={{ marginTop: 18, minHeight: 52, borderRadius: 999, backgroundColor: white(0.1), flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 }}
-        >
-          <Check size={16} strokeWidth={3} color="#FFFFFF" />
-          <T weight="semibold" size={16} color="#FFFFFF">
-            Brushed today
-          </T>
-        </Pressable>
-      ) : (
-        <WhitePill label={`Log today's brush for ${petName}`} onPress={() => onToggle(today, true)} style={{ marginTop: 18 }} />
-      )}
-      <T size={13} color={white(0.6)} style={{ marginTop: 12, textAlign: "center" }}>
-        Forgot a day? Tap it above.
-      </T>
-    </View>
-  );
-}
-
 function WhitePill({ label, onPress, style }: { label: string; onPress: () => void; style?: ViewStyle }) {
   return (
     <Pressable
@@ -408,122 +320,6 @@ function WhitePill({ label, onPress, style }: { label: string; onPress: () => vo
         {label}
       </T>
     </Pressable>
-  );
-}
-
-function LogCard({
-  petName,
-  logs,
-  today,
-  saving,
-  onSave,
-  onDelete,
-}: {
-  petName: string;
-  logs: V2Plan["logs"];
-  today: string;
-  saving: boolean;
-  onSave: (body: NewLog) => Promise<void>;
-  onDelete: (id: string) => void;
-}) {
-  const [symptom, setSymptom] = useState<string | null>(null);
-  const [note, setNote] = useState("");
-  const [saved, setSaved] = useState(false);
-  const canSave = Boolean(symptom || note.trim()) && !saving;
-  const noteLabel = symptom ? "Add a note (optional)" : "Or write a note";
-
-  const submit = async () => {
-    setSaved(false);
-    try {
-      await onSave(symptom ? { kind: "symptom", symptom, note } : { kind: "note", note });
-      setSymptom(null);
-      setNote("");
-      setSaved(true);
-    } catch {
-      // The screen shows the error above the cards.
-    }
-  };
-
-  return (
-    <View style={{ borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", marginTop: 16, ...softShadow }}>
-      <T weight="bold" size={19} accessibilityRole="header">{`Log for ${petName}`}</T>
-      <T size={14.5} color={v2.body} style={{ marginTop: 4, lineHeight: 21 }}>
-        Noticed something? Log it so you and your vet can spot patterns.
-      </T>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }} accessibilityRole="radiogroup">
-        {PET_SYMPTOMS.map((s) => {
-          const on = symptom === s.id;
-          return (
-            <Pressable
-              key={s.id}
-              accessibilityRole="radio"
-              accessibilityState={{ checked: on }}
-              onPress={() => setSymptom(on ? null : s.id)}
-              style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: on ? v2.teal : "rgba(25,36,43,0.15)", backgroundColor: on ? v2.teal : "#FFFFFF" }}
-            >
-              {on ? <Check size={14} strokeWidth={3} color="#FFFFFF" /> : null}
-              <T weight="semibold" size={14.5} color={on ? "#FFFFFF" : v2.ink}>
-                {s.label}
-              </T>
-            </Pressable>
-          );
-        })}
-      </View>
-      <T weight="semibold" size={14} color={v2.body} style={{ marginTop: 16 }}>
-        {noteLabel}
-      </T>
-      <TextInput
-        value={note}
-        onChangeText={setNote}
-        maxLength={PET_LOG_NOTE_MAX}
-        multiline
-        placeholder={symptom ? "Once, about an hour after dinner" : "Switched to a softer brush"}
-        placeholderTextColor="rgba(74,85,101,0.6)"
-        accessibilityLabel={noteLabel}
-        style={{ marginTop: 6, minHeight: 72, borderRadius: 20, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: v2.ink, fontFamily: fonts.regular, textAlignVertical: "top" }}
-      />
-      <Pressable
-        accessibilityRole="button"
-        accessibilityState={{ disabled: !canSave }}
-        disabled={!canSave}
-        onPress={submit}
-        style={{ marginTop: 16, minHeight: 52, borderRadius: 999, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center", opacity: canSave ? 1 : 0.4 }}
-      >
-        <T weight="semibold" size={16} color="#FFFFFF">{`Save to ${petName}'s log`}</T>
-      </Pressable>
-      {saved ? (
-        <T weight="semibold" size={14} color="#155C36" accessibilityRole="alert" style={{ marginTop: 12 }}>{`Saved to ${petName}'s log.`}</T>
-      ) : null}
-      {logs.length ? (
-        <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: v2.line }}>
-          {logs.map((l, n) => (
-            <View key={l.id} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: n ? 1 : 0, borderTopColor: v2.line }}>
-              <View style={{ flex: 1 }}>
-                <T size={15}>
-                  <T weight="semibold" size={15}>
-                    {l.label}
-                  </T>
-                  <T size={15} color={v2.body}>{` · ${relativeDay(l.day, today)}`}</T>
-                </T>
-                {l.note ? (
-                  <T size={14} color={v2.body} style={{ marginTop: 2, lineHeight: 21 }}>
-                    {l.note}
-                  </T>
-                ) : null}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${l.label}, ${relativeDay(l.day, today)}`}
-                onPress={() => onDelete(l.id)}
-                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginTop: -10 }}
-              >
-                <Trash2 size={18} color={v2.body} />
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      ) : null}
-    </View>
   );
 }
 

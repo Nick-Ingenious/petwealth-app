@@ -21,8 +21,8 @@
       "schedule": "0 15 * * *"
     },
     {
-      "path": "/api/cron/brush-reminders",
-      "schedule": "30 23 * * *"
+      "path": "/api/cron/log-reminders",
+      "schedule": "0 0 * * *"
     }
   ]
 }

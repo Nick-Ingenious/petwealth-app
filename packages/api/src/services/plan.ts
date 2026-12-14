@@ -1,26 +1,26 @@
 /**
  * The v2 Plan screen ("Kaia's health journey"), behind the APP_V2 flag like the rest of v2.
  *
- *   results + memberships ──► getAppV2Plan ──► timeline, stats, action plan, streak, log
+ *   results + memberships ──► getAppV2Plan ──► timeline, stats, action plan, log
+ *   Home's log card ──► getPetLog
  *   tick an item ──► setPlanItemChecked (pet_plan_checks)
  *   brushed / symptom / note ──► setBrushed, addPetLog, deletePetLog (pet_logs)
- *   cron, evening ──► queueBrushReminders ──► push "Brushing time for Kaia?"
+ *   cron, evening ──► queueLogReminders ──► push "Anything new with Kaia?"
  *
  * Every read and write is scoped to `ctx.customerId`. The web page and the mobile app both read
  * through here, so they always show the same plan.
  */
 import {
-  BRUSH_BACKFILL_DAYS,
+  LOG_REMINDER_ACTIVE_DAYS,
   PANELS,
   PET_LOG_NOTE_MAX,
   V2_PANEL_NAME,
   addDays,
   addMonths,
-  brushReminderCopy,
   brushStreak,
   isPetSymptom,
   isPlanDay,
-  lastDays,
+  logReminderCopy,
   monthYear,
   newestPerPanel,
   planDay,
@@ -33,7 +33,7 @@ import {
   type PetLogKind,
   type PlanItem,
 } from "@petwealth/domain";
-import { and, desc, eq, getDb, gte, inArray, ne, schema as s } from "@petwealth/db";
+import { and, count, desc, eq, getDb, gte, inArray, ne, schema as s } from "@petwealth/db";
 import type { CustomerContext } from "../context";
 import { invalid, notFound } from "../errors";
 import { latestAiReports } from "./ai-reports";
@@ -65,6 +65,21 @@ export interface PlanLogEntry {
   note: string | null;
 }
 
+/**
+ * The "Log for Kaia" card, the same on Plan and Home: one-tap brushing (with the days in a row),
+ * and the newest symptoms and notes.
+ */
+export interface PetLog {
+  petId: string;
+  /** Today in the lab's time zone, yyyy-mm-dd. */
+  today: string;
+  brush: { current: number; brushedToday: boolean };
+  /** The newest symptoms and notes, newest first. */
+  entries: PlanLogEntry[];
+  /** How many symptoms and notes there are in all. */
+  count: number;
+}
+
 export interface AppV2Plan {
   pets: Pick<AppV2Pet, "id" | "name" | "photoUrl">[];
   pet: Pick<AppV2Pet, "id" | "name" | "photoUrl" | "species"> | null;
@@ -76,9 +91,13 @@ export interface AppV2Plan {
   stats: { testsDone: number; toReview: number; stepsDone: number; stepsTotal: number };
   items: (PlanItem & { done: boolean })[];
   timeline: PlanStep[];
-  brush: { current: number; best: number; brushedToday: boolean; week: { day: string; brushed: boolean }[] };
-  logs: PlanLogEntry[];
+  log: PetLog | null;
 }
+
+/** How far back a brush, symptom or note can be logged. */
+const LOG_BACKFILL_DAYS = 7;
+/** How many entries the log card carries. */
+const LOG_ENTRIES = 20;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -219,26 +238,14 @@ export async function getAppV2Plan(ctx: CustomerContext, petId?: string | null, 
       stats: { testsDone: 0, toReview: 0, stepsDone: 0, stepsTotal: 0 },
       items: [],
       timeline: [],
-      brush: { current: 0, best: 0, brushedToday: false, week: lastDays(today).map((day) => ({ day, brushed: false })) },
-      logs: [],
+      log: null,
     };
   }
   const pet = { id: found.id, name: found.name, photoUrl: found.photoUrl, species: found.species };
   const results = home.results.filter((r) => r.petId === pet.id);
   const membership = mine.find((m) => m.petId === pet.id && m.state === "active") ?? null;
 
-  const db = getDb();
-  const [items, brushDays, logRows] = await Promise.all([
-    petPlanItems(ctx.customerId, pet, results),
-    db.select({ day: s.petLogs.day }).from(s.petLogs).where(and(eq(s.petLogs.petId, pet.id), eq(s.petLogs.kind, "brush"))).orderBy(desc(s.petLogs.day)).limit(400),
-    db
-      .select()
-      .from(s.petLogs)
-      .where(and(eq(s.petLogs.petId, pet.id), ne(s.petLogs.kind, "brush")))
-      .orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt))
-      .limit(20),
-  ]);
-  const days = new Set(brushDays.map((b) => b.day));
+  const [items, log] = await Promise.all([petPlanItems(ctx.customerId, pet, results), petLog(pet.id, today)]);
 
   return {
     pets,
@@ -259,8 +266,24 @@ export async function getAppV2Plan(ctx: CustomerContext, petId?: string | null, 
       items,
       membership,
     ),
-    brush: { ...brushStreak(days, today), week: lastDays(today).map((day) => ({ day, brushed: days.has(day) })) },
-    logs: logRows.map((l) => ({
+    log,
+  };
+}
+
+async function petLog(petId: string, today: string): Promise<PetLog> {
+  const db = getDb();
+  const notBrush = and(eq(s.petLogs.petId, petId), ne(s.petLogs.kind, "brush"));
+  const [brushDays, rows, [total]] = await Promise.all([
+    db.select({ day: s.petLogs.day }).from(s.petLogs).where(and(eq(s.petLogs.petId, petId), eq(s.petLogs.kind, "brush"))).orderBy(desc(s.petLogs.day)).limit(400),
+    db.select().from(s.petLogs).where(notBrush).orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt)).limit(LOG_ENTRIES),
+    db.select({ n: count() }).from(s.petLogs).where(notBrush),
+  ]);
+  const { current, brushedToday } = brushStreak(brushDays.map((b) => b.day), today);
+  return {
+    petId,
+    today,
+    brush: { current, brushedToday },
+    entries: rows.map((l) => ({
       id: l.id,
       kind: l.kind as PlanLogEntry["kind"],
       day: l.day,
@@ -268,7 +291,14 @@ export async function getAppV2Plan(ctx: CustomerContext, petId?: string | null, 
       label: l.kind === "symptom" ? symptomLabel(l.symptom ?? "other") : "Note",
       note: l.note,
     })),
+    count: total?.n ?? 0,
   };
+}
+
+/** The log card for one of the customer's pets (Home shows it without the rest of the plan). */
+export async function getPetLog(ctx: CustomerContext, petId: unknown, now = new Date()): Promise<PetLog> {
+  const pet = await ownPet(ctx.customerId, petId);
+  return petLog(pet.id, planDay(now));
 }
 
 // ── Write ──────────────────────────────────────────────────────────────
@@ -290,7 +320,7 @@ export async function setPlanItemChecked(ctx: CustomerContext, input: { petId?: 
 
 function logDay(raw: unknown, today: string): string {
   if (raw == null || raw === "") return today;
-  if (!isPlanDay(raw) || raw > today || raw < addDays(today, -(BRUSH_BACKFILL_DAYS - 1))) throw invalid(`Pick a day in the last ${BRUSH_BACKFILL_DAYS} days.`);
+  if (!isPlanDay(raw) || raw > today || raw < addDays(today, -(LOG_BACKFILL_DAYS - 1))) throw invalid(`Pick a day in the last ${LOG_BACKFILL_DAYS} days.`);
   return raw;
 }
 
@@ -343,45 +373,42 @@ export async function deletePetLog(ctx: CustomerContext, id: unknown) {
 
 // ── Evening reminder ───────────────────────────────────────────────────
 
-export const BRUSH_REMINDER_TEMPLATE = "brush_reminder";
+export const LOG_REMINDER_TEMPLATE = "log_reminder";
 
 /**
- * Pets that need tonight's reminder (for one customer, or everyone): brushed at least once in the
- * last week, but not today. Each with its streak (alive when brushed yesterday, else 0).
+ * Pets to ask about tonight (for one customer, or everyone): something logged for them in the last
+ * two weeks (brushing counts), but nothing yet today. People who never log aren't nagged.
  */
-async function petsToRemind(today: string, customerId?: string) {
+async function petsToNudge(today: string, customerId?: string) {
   const rows = await getDb()
     .select({ customerId: s.petLogs.customerId, petId: s.petLogs.petId, name: s.pets.name, day: s.petLogs.day })
     .from(s.petLogs)
     .innerJoin(s.pets, eq(s.pets.id, s.petLogs.petId))
-    .where(and(eq(s.petLogs.kind, "brush"), gte(s.petLogs.day, addDays(today, -400)), customerId ? eq(s.petLogs.customerId, customerId) : undefined));
-  const byPet = new Map<string, { customerId: string; petId: string; name: string; days: Set<string> }>();
+    .where(and(gte(s.petLogs.day, addDays(today, -(LOG_REMINDER_ACTIVE_DAYS - 1))), customerId ? eq(s.petLogs.customerId, customerId) : undefined));
+  const byPet = new Map<string, { customerId: string; petId: string; name: string; today: boolean }>();
   for (const r of rows) {
-    const p = byPet.get(r.petId) ?? { customerId: r.customerId, petId: r.petId, name: r.name, days: new Set<string>() };
-    p.days.add(r.day);
+    const p = byPet.get(r.petId) ?? { customerId: r.customerId, petId: r.petId, name: r.name, today: false };
+    if (r.day === today) p.today = true;
     byPet.set(r.petId, p);
   }
-  const weekAgo = addDays(today, -(BRUSH_BACKFILL_DAYS - 1));
-  return [...byPet.values()]
-    .filter((p) => !p.days.has(today) && [...p.days].some((d) => d >= weekAgo))
-    .map((p) => ({ customerId: p.customerId, petId: p.petId, name: p.name, streak: brushStreak(p.days, today).current }));
+  return [...byPet.values()].filter((p) => !p.today);
 }
 
-/** The push for one customer, worked out when it goes out (a brush logged since queueing cancels it). */
-export async function brushReminderFor(customerId: string, now = new Date()): Promise<{ title: string; body: string; path: string } | null> {
-  const pets = await petsToRemind(planDay(now), customerId);
+/** The push for one customer, worked out when it goes out (logging since queueing cancels it). */
+export async function logReminderFor(customerId: string, now = new Date()): Promise<{ title: string; body: string; path: string } | null> {
+  const pets = await petsToNudge(planDay(now), customerId);
   if (!pets.length) return null;
-  return { ...brushReminderCopy(pets), path: `/v2/plan?pet=${pets[0]!.petId}` };
+  return { ...logReminderCopy(pets.map((p) => p.name)), path: `/v2/plan?pet=${pets[0]!.petId}` };
 }
 
 /**
- * Queue tonight's brushing reminders (evening cron). One per customer per day, only for customers
- * who see the v2 app and have it on a device. Returns how many were queued.
+ * Queue tonight's log reminders (evening cron). One per customer per day, only for customers who
+ * see the v2 app and have it on a device. Returns how many were queued.
  */
-export async function queueBrushReminders(opts: { now?: Date; env?: Record<string, string | undefined> } = {}) {
+export async function queueLogReminders(opts: { now?: Date; env?: Record<string, string | undefined> } = {}) {
   const now = opts.now ?? new Date();
   const db = getDb();
-  const customerIds = [...new Set((await petsToRemind(planDay(now))).map((p) => p.customerId))];
+  const customerIds = [...new Set((await petsToNudge(planDay(now))).map((p) => p.customerId))];
   let queued = 0;
   for (const customerId of customerIds) {
     const customer = await db.query.customers.findFirst({ where: eq(s.customers.id, customerId), columns: { id: true, email: true, deletedAt: true } });
@@ -390,10 +417,10 @@ export async function queueBrushReminders(opts: { now?: Date; env?: Record<strin
     const [already] = await db
       .select({ id: s.notifications.id })
       .from(s.notifications)
-      .where(and(eq(s.notifications.customerId, customerId), eq(s.notifications.template, BRUSH_REMINDER_TEMPLATE), gte(s.notifications.createdAt, new Date(now.getTime() - 20 * 3600_000))))
+      .where(and(eq(s.notifications.customerId, customerId), eq(s.notifications.template, LOG_REMINDER_TEMPLATE), gte(s.notifications.createdAt, new Date(now.getTime() - 20 * 3600_000))))
       .limit(1);
     if (already) continue;
-    if (await queuePush(db, { customerId, kitId: null, template: BRUSH_REMINDER_TEMPLATE, createdAt: now })) queued++;
+    if (await queuePush(db, { customerId, kitId: null, template: LOG_REMINDER_TEMPLATE, createdAt: now })) queued++;
   }
   return { queued };
 }
