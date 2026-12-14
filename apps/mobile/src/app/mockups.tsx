@@ -35,7 +35,7 @@ const GROUPS: { title: string; items: [string, string, string][] }[] = [
       ["Plan, no membership yet", "/v2/plan?pet=miso", "The same journey, locked, with what membership adds"],
       ["Ask", "/v2/ask", "Questions for the care team (sample thread, not wired)"],
       ["Profile", "/v2/profile", "Pets, membership, orders, refer, shop, notifications"],
-      ["Membership", "/v2/membership", "Paywall: Complete $349 / Essentials $199 per pet per year"],
+      ["Membership", "/v2/membership", "Paywall: Complete $349 / Essentials $219 per pet per year"],
       ["Membership: Essentials", "/v2/membership?plan=essentials&pet=miso", "Paywall opened on Essentials for Miso"],
       ["Manage membership", "/v2/membership/manage", "Plan, renewal, year progress, month 6 test, billing"],
       ["Manage: just joined", "/v2/membership/manage?welcome=1", "Welcome state after joining"],
@@ -82,7 +82,7 @@ export default function MockupsScreen() {
         <T size={14.5} color={colors.body}>
           {"Clickable mockups for review. Nothing is saved or charged; pets, invites and the membership are sample data. Referral reward: $30 for both sides. Membership prices show as "}
           <Ph size={14.5} />
-          {" until approved (the v2 redesign uses the proposed $349 and $199 a year, pending Anya's sign-off). Open a released result to see the membership and referral cards under Next recommended test."}
+          {" until approved (the v2 redesign uses the proposed $349 and $219 a year, pending Anya's sign-off). Open a released result to see the membership and referral cards under Next recommended test."}
         </T>
         {GROUPS.map((g) => (
           <View key={g.title} style={{ gap: 8, marginTop: 8 }}>

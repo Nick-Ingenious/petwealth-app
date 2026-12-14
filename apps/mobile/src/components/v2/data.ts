@@ -3,7 +3,7 @@
  * nothing here is live, nothing is saved, no payment is taken.
  *
  * Decided by the owner (Dec 2026): membership is annual. Complete $349 per pet per year (Complete
- * Health Kit, then one follow-up single test at month 6); Essentials $199 per pet per year (two
+ * Health Kit, then one follow-up single test at month 6); Essentials $219 per pet per year (two
  * single tests). Referral: $30 off for both sides. One-off prices from copy-and-claims.md (Nov 2026).
  *
  * The web portal has an identical copy at apps/portal/src/components/v2/data.ts: keep them in sync.
@@ -487,10 +487,10 @@ export const PLANS: Plan[] = [
   {
     id: "essentials",
     name: "Essentials",
-    price: 199,
+    price: 219,
     summary: "Two single kits a year: fecal, oral or respiratory, your pick each time",
     // Lowest case: two oral or respiratory tests ($258).
-    save: PRICE.oral * 2 - 199,
+    save: PRICE.oral * 2 - 219,
     year: [
       { when: "Month 1", title: "One kit you choose", body: "Fecal, oral or respiratory. What's tested depends on the kit." },
       { when: "Month 6", title: "A second kit", body: "The same test again, or switch to another one." },
