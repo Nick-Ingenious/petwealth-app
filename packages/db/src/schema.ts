@@ -247,6 +247,8 @@ export const memberships = pgTable(
      * us the contract is cancelled.
      */
     shopifyCancelPendingAt: timestamp({ withTimezone: true }),
+    /** When the team was emailed to cancel it (see alertTeamOfShopifyCancels). */
+    shopifyCancelAlertedAt: timestamp({ withTimezone: true }),
     /**
      * The test the customer picked for this year's month 6 kit. Null means the default (see
      * month6Panel). Changeable until the kit is claimed for the period; a renewal clears it.

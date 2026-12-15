@@ -38,6 +38,8 @@ import {
   type TestType,
 } from "@petwealth/domain";
 import { and, eq, getDb, gt, inArray, isNotNull, isNull, ne, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import type { EmailSender } from "@petwealth/integrations/email";
+import { shopifyCancelAlertEmail } from "../emails/shopify-cancel-alert";
 import {
   ShopifyPayloadError,
   createFreeOrderFromDraft,
@@ -661,6 +663,60 @@ export async function pendingShopifyCancels(): Promise<PendingShopifyCancel[]> {
     shopifyOrderId: m.lastShopifyOrderId,
     shopifySubscriptionContractId: m.shopifySubscriptionContractId,
   }));
+}
+
+/** Where the "subscription to cancel" alert goes unless SHOPIFY_CANCEL_ALERT_TO says otherwise. */
+export const SHOPIFY_CANCEL_ALERT_TO = "support@petwealth.com";
+
+/**
+ * Email the team about subscriptions to cancel in Shopify that they haven't been told about yet
+ * (one email for all of them). Run by the notifications cron. A failed send leaves them for the
+ * next run; the rows stay locked while sending, so two runs can't email the same one twice.
+ */
+export async function alertTeamOfShopifyCancels(opts: {
+  sender: EmailSender;
+  /** The admin app's origin, for links (e.g. https://admin.petwealth.com). */
+  adminUrl: string;
+  to?: string;
+  now?: Date;
+}): Promise<{ alerted: number }> {
+  const to = opts.to?.trim() || SHOPIFY_CANCEL_ALERT_TO;
+  return getDb().transaction(async (tx) => {
+    const due = await tx
+      .select()
+      .from(s.memberships)
+      .where(and(isNotNull(s.memberships.shopifyCancelPendingAt), isNull(s.memberships.shopifyCancelAlertedAt)))
+      .orderBy(s.memberships.shopifyCancelPendingAt)
+      .for("update", { skipLocked: true });
+    if (!due.length) return { alerted: 0 };
+    const orders = await tx
+      .select({ id: s.orders.id, shopifyOrderId: s.orders.shopifyOrderId, name: s.orders.shopifyOrderName })
+      .from(s.orders)
+      .where(inArray(s.orders.shopifyOrderId, [...new Set(due.map((m) => m.lastShopifyOrderId))]));
+    const byShopifyId = new Map(orders.map((o) => [o.shopifyOrderId, o]));
+    const adminUrl = opts.adminUrl.replace(/\/+$/, "");
+    const email = shopifyCancelAlertEmail(
+      due.map((m) => {
+        const order = byShopifyId.get(m.lastShopifyOrderId);
+        return {
+          plan: m.plan,
+          species: m.species,
+          shopifyOrderName: order?.name ?? null,
+          shopifyOrderId: m.lastShopifyOrderId,
+          shopifySubscriptionContractId: m.shopifySubscriptionContractId,
+          orderUrl: order ? `${adminUrl}/orders/${order.id}` : null,
+        };
+      }),
+      `${adminUrl}/`,
+    );
+    const ids = due.map((m) => m.id).sort();
+    await opts.sender.send({ to, ...email, idempotencyKey: `shopify-cancel-alert-${createHash("sha256").update(ids.join(",")).digest("hex").slice(0, 32)}` });
+    await tx
+      .update(s.memberships)
+      .set({ shopifyCancelAlertedAt: opts.now ?? new Date() })
+      .where(inArray(s.memberships.id, ids));
+    return { alerted: ids.length };
+  });
 }
 
 /** For the Delete account screen: pets whose membership renews, and where to cancel it. */
