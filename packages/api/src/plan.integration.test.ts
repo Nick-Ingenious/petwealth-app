@@ -109,6 +109,31 @@ describe.skipIf(!run)("v2 plan", () => {
     ]);
   });
 
+  it("points a member's oral recheck to the included month 6 kit, and it can be ticked", async () => {
+    const { ctx, pet } = await customerWithPet();
+    await releasedResult(ctx, pet.id, "oral", 2);
+    await getDb()
+      .insert(s.memberships)
+      .values({
+        customerId: ctx.customerId,
+        petId: pet.id,
+        plan: "complete",
+        species: "dog",
+        startedAt: new Date("2026-10-01T15:00:00Z"),
+        currentPeriodStart: new Date("2026-10-01T15:00:00Z"),
+        renewsAt: new Date("2027-10-01T15:00:00Z"),
+        shopifyOrderId: `plan-${randomInt(1e9)}`,
+        lastShopifyOrderId: "x",
+      });
+    const plan = await getAppV2Plan(ctx, pet.id, NOW);
+    expect(plan.items.map((i) => i.title)).toEqual(["Read Kaia's results", "Share these results with your vet", "Start a brushing routine", "Month 6 oral test"]);
+    expect(plan.items.at(-1)!.body).toMatch(/included in the membership\. Nothing to buy\.$/);
+    expect(plan.timeline.find((st) => st.title === "Follow-up oral test")).toMatchObject({ when: "April 2027" });
+
+    await setPlanItemChecked(ctx, { petId: pet.id, itemKey: plan.items.at(-1)!.key, checked: true });
+    expect((await getAppV2Plan(ctx, pet.id, NOW)).items.at(-1)!.done).toBe(true);
+  });
+
   it("logs brushing once a day and counts the streak", async () => {
     const { ctx, pet } = await customerWithPet();
     for (const day of [addDays(TODAY, -2), addDays(TODAY, -1)]) await setBrushed(ctx, { petId: pet.id, day, brushed: true }, NOW);

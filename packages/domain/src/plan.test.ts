@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { v2NextSteps } from "./app-v2";
+import { v2MemberNextSteps, v2NextSteps } from "./app-v2";
 import { addDays, brushStreak, isPlanDay, logReminderCopy, planDay, planItems, planMonth, relativeDay, type PlanResult } from "./plan";
 
 describe("plan days", () => {
@@ -68,6 +68,34 @@ describe("planItems", () => {
   it("has nothing to do when the newest result on each panel is clear", () => {
     expect(planItems("Kaia", [r("PW-2", "oral", 0, "2026-12-10"), r("PW-1", "oral", 2, "2026-06-01")], v2NextSteps)).toEqual([]);
     expect(planItems("Kaia", [r("PW-3", "oral", 0, "2026-12-10", "processing")], v2NextSteps)).toEqual([]);
+  });
+
+  describe("for a member", () => {
+    const now = new Date("2026-12-14T19:00:00Z");
+    const m = (month6Panel: "fecal" | "oral" | "respiratory", over: Partial<{ month6Sent: boolean; month6Changeable: boolean }> = {}) =>
+      v2MemberNextSteps({ month6Panel, month6At: "2027-06-01T15:00:00Z", month6Sent: false, month6Changeable: true, ...over }, now);
+
+    it("points the recheck to the included month 6 kit when it's that test", () => {
+      const items = planItems("Kaia", [r("PW-1", "oral", 2, "2026-12-06")], m("oral"));
+      expect(items.map((i) => i.title)).toEqual(["Read Kaia's results", "Share these results with your vet", "Start a brushing routine", "Month 6 oral test"]);
+      expect(items.at(-1)!.body).toBe("Ships in June 2027, included in the membership. Nothing to buy.");
+      expect(planItems("Kaia", [r("PW-1", "oral", 2, "2026-12-06")], m("oral", { month6Sent: true, month6Changeable: false })).at(-1)!.body).toBe(
+        "On its way to you, included in the membership.",
+      );
+    });
+
+    it("offers to switch the month 6 test while it can, else keeps the usual step", () => {
+      const fecal = planItems("Kaia", [r("PW-2", "fecal", 1, "2026-12-06")], m("oral"));
+      expect(fecal.at(-1)).toMatchObject({
+        title: "Make month 6 a fecal test",
+        body: "Your included month 6 test is oral. Switch it to fecal in Manage membership if your vet suggests a follow-up.",
+      });
+      expect(planItems("Kaia", [r("PW-2", "fecal", 1, "2026-12-06")], m("oral", { month6Changeable: false })).at(-1)!.title).toBe("Retest after your vet's plan");
+    });
+
+    it("leaves clear results alone", () => {
+      expect(planItems("Kaia", [r("PW-1", "oral", 0, "2026-12-06")], m("oral"))).toEqual([]);
+    });
   });
 
   it("prefers the approved AI summary's next steps", () => {

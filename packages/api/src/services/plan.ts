@@ -29,6 +29,7 @@ import {
   planMonth,
   symptomLabel,
   v2Date,
+  v2MemberNextSteps,
   v2NextSteps,
   type Panel,
   type PetLogKind,
@@ -133,11 +134,15 @@ async function aiNextSteps(customerId: string, codes: string[]): Promise<Map<str
   return out;
 }
 
-/** The pet's checklist: items from its results, each with whether it's been ticked. */
-async function petPlanItems(customerId: string, pet: { id: string; name: string }, results: AppV2Result[]) {
+/**
+ * The pet's checklist: items from its results, each with whether it's been ticked. A member's
+ * recheck step points to the included month 6 kit instead of another test to buy.
+ */
+async function petPlanItems(customerId: string, pet: { id: string; name: string }, results: AppV2Result[], membership: MyMembership | null = null) {
   const mine = results.filter((r) => r.petId === pet.id);
   const flagged = newestPerPanel(mine).filter((r) => r.detected > 0);
-  const items = planItems(pet.name, mine, v2NextSteps, await aiNextSteps(customerId, flagged.map((r) => r.kitCode)));
+  const steps = membership ? v2MemberNextSteps(membership) : v2NextSteps;
+  const items = planItems(pet.name, mine, steps, await aiNextSteps(customerId, flagged.map((r) => r.kitCode)));
   const checks = items.length
     ? await getDb()
         .select({ itemKey: s.petPlanChecks.itemKey })
@@ -247,7 +252,7 @@ export async function getAppV2Plan(ctx: CustomerContext, petId?: string | null, 
   const results = home.results.filter((r) => r.petId === pet.id);
   const membership = mine.find((m) => m.petId === pet.id && m.state === "active") ?? null;
 
-  const [items, log] = await Promise.all([petPlanItems(ctx.customerId, pet, results), petLog(pet.id, today)]);
+  const [items, log] = await Promise.all([petPlanItems(ctx.customerId, pet, results, membership), petLog(pet.id, today)]);
 
   return {
     pets,
@@ -309,7 +314,9 @@ export async function getPetLog(ctx: CustomerContext, petId: unknown, now = new 
 export async function setPlanItemChecked(ctx: CustomerContext, input: { petId?: unknown; itemKey?: unknown; checked?: unknown }) {
   const pet = await ownPet(ctx.customerId, input.petId);
   if (typeof input.itemKey !== "string" || !input.itemKey) throw invalid("Pick a step to tick off.");
-  const items = await petPlanItems(ctx.customerId, pet, (await getAppV2Home(ctx)).results);
+  const [home, mine] = await Promise.all([getAppV2Home(ctx), myMemberships(ctx)]);
+  const membership = mine.find((m) => m.petId === pet.id && m.state === "active") ?? null;
+  const items = await petPlanItems(ctx.customerId, pet, home.results, membership);
   if (!items.some((i) => i.key === input.itemKey)) throw invalid("That step isn't on the plan any more.");
   const db = getDb();
   if (input.checked === false) {
