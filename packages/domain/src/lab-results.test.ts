@@ -56,14 +56,33 @@ describe("parseLabRun", () => {
       ["Toxocara cati", "not_detected"],
     ]);
     expect(s.controls.filter((c) => c.checked)).toHaveLength(2);
-    expect(s.flags).toEqual(["Toxocara cati amplified but Cq 35.20 is above the cutoff."]);
+    expect(s.flags).toEqual([]);
   });
 
-  it("flags omitted wells and failed internal controls", () => {
+  it("ignores the Omit column: an omitted, undetermined target is still reported as not detected", () => {
     const s = run.samples.find((x) => x.kitCode === "FORA-002-602")!;
-    expect(s.targets.map((t) => t.name)).toEqual(["Tannerella forsythia"]);
-    expect(s.flags).toContain("Omitted by the lab: Treponema denticola.");
+    expect(s.targets.map((t) => [t.name, t.call])).toEqual([
+      ["Tannerella forsythia", expect.any(String)],
+      ["Treponema denticola", "not_detected"],
+    ]);
+    expect(s.flags.some((f) => /omit/i.test(f))).toBe(false);
     expect(s.flags).toContain("Internal control did not amplify (GAPDH).");
+  });
+
+  it("decides calls from Cq alone, whatever Amp Status says", () => {
+    const text = [
+      "Well,Target,Sample,Cq",
+      "A1,Giardia spp._FGI,FFEC-002-703,33.9",
+      "A1,Salmonella spp._FGI,FFEC-002-703,34.5",
+      "A1,Toxocara cati_FGI,FFEC-002-703,Undetermined",
+      "A1,FGI Extraction Control_FGI,FFEC-002-703,25",
+    ].join("\n");
+    const s = parseLabRun(text).samples[0]!;
+    expect(Object.fromEntries(s.targets.map((t) => [t.name, t.call]))).toMatchObject({
+      "Giardia spp.": "detected",
+      "Salmonella spp.": "not_detected",
+      "Toxocara cati": "not_detected",
+    });
   });
 
   it("keeps mistyped samples unmatched with a suggestion", () => {

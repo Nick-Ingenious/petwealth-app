@@ -15,6 +15,12 @@
  *   control can't show up on a customer's report. A *detected* target that
  *   isn't on the list is flagged, in case the lab renamed a real pathogen.
  *
+ * The call for a target comes from its Cq alone (the lab's rule, Linear Care
+ * Diagnostics, 2026-12-15): Cq at or under the cutoff is detected; a higher Cq
+ * or "Undetermined" is not detected. The lab applies its own logic before
+ * export, so every other column (Omit, Amp Status, Cq Conf, Task, ...) is
+ * ignored for results. An "Omit" mark must not drop a target from a report.
+ *
  * Pure functions only: the upload service matches the groups to kits.
  */
 import { parseKitCode, normalizeKitCode, formatKitCode } from "./kit-code";
@@ -64,7 +70,6 @@ export type LabCall = "detected" | "not_detected";
 export interface LabRow {
   line: number;
   well: string;
-  omitted: boolean;
   sample: string;
   target: string;
   panelCode: LabPanelCode | null;
@@ -202,7 +207,7 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim() !== ""));
 }
 
-const REQUIRED_COLUMNS = ["Well", "Target", "Sample", "Cq", "Amp Status"] as const;
+const REQUIRED_COLUMNS = ["Well", "Target", "Sample", "Cq"] as const;
 
 function parseCq(raw: string): number | null {
   const v = raw.trim();
@@ -230,7 +235,6 @@ export function parseLabRows(text: string): LabRow[] {
     return {
       line: i + 2,
       well: get(r, "Well"),
-      omitted: /^true$/i.test(get(r, "Omit")),
       sample: get(r, "Sample"),
       target,
       panelCode,
@@ -295,13 +299,8 @@ function buildSample(sample: string, rows: LabRow[]): SampleGroup {
 
   const targets = new Map<string, TargetResult>();
   const controls: ControlReading[] = [];
-  const omitted: string[] = [];
   const offPanel = new Map<string, number | null>();
   for (const r of rows) {
-    if (r.omitted) {
-      omitted.push(r.name);
-      continue;
-    }
     if (isInternalControlTarget(r.name)) {
       const checked = r.panelCode ? SAMPLE_CONTROL[r.panelCode].test(r.name) : false;
       controls.push({ name: r.name, well: r.well, cq: r.cq, ampStatus: r.ampStatus, checked });
@@ -333,13 +332,8 @@ function buildSample(sample: string, rows: LabRow[]): SampleGroup {
       flags.push(`${name} isn't on the ${panelCode ?? "kit's"} panel list, so it was left out (${fmtCq(cq)}). If it's a real pathogen, it needs adding to the panel list.`);
     }
   }
-  if (omitted.length) flags.push(`Omitted by the lab: ${[...new Set(omitted)].join(", ").replace(/\.$/, "")}.`);
   for (const t of list) {
     if (t.wells.length > 1) flags.push(`${t.name} was run in ${t.wells.length} wells; using the lowest Cq.`);
-    const amp = t.ampStatus.toLowerCase();
-    if (amp === "inconclusive") flags.push(`${t.name} was inconclusive on the machine (${fmtCq(t.cq)}).`);
-    else if (amp === "amp" && t.call === "not_detected") flags.push(`${t.name} amplified but ${fmtCq(t.cq)} is above the cutoff.`);
-    else if (amp === "no amp" && t.call === "detected") flags.push(`${t.name} marked No Amp but ${fmtCq(t.cq)} is under the cutoff.`);
   }
   const checked = controls.filter((c) => c.checked);
   if (panelCode && !checked.length) flags.push("No internal control result for this sample.");
@@ -378,7 +372,7 @@ function buildHeld(rows: LabRow[]): HeldRows[] {
       detected: [
         ...new Set(
           prs
-            .filter((r) => !r.omitted && !isInternalControlTarget(r.name) && callFor(r.cq) === "detected")
+            .filter((r) => !isInternalControlTarget(r.name) && callFor(r.cq) === "detected")
             // Unknown panels keep their code on the name ("Microsporum canis_RWP"); show the name alone.
             .map((r) => (panelCode && r.name.toUpperCase().endsWith(`_${panelCode}`) ? r.name.slice(0, -panelCode.length - 1).trim() : r.name)),
         ),
@@ -390,7 +384,7 @@ function buildHeld(rows: LabRow[]): HeldRows[] {
 function buildRunControls(kind: "positive" | "negative", rows: LabRow[]): RunControl[] {
   const byPanel = new Map<LabPanelCode, LabRow[]>();
   for (const r of rows) {
-    if (r.omitted || !r.panelCode || isInternalControlTarget(r.name)) continue;
+    if (!r.panelCode || isInternalControlTarget(r.name)) continue;
     byPanel.set(r.panelCode, [...(byPanel.get(r.panelCode) ?? []), r]);
   }
   return [...byPanel.entries()].map(([panelCode, prs]) => {
@@ -443,8 +437,8 @@ export function parseLabRun(text: string): ParsedLabRun {
     cleanup: {
       idsNormalized: samples.filter((s) => s.kitCode && s.sample !== s.kitCode).length,
       plateControlRows: controlRows.positive.length + controlRows.negative.length,
-      qualityCheckRows: sampleRows.filter((r) => !r.omitted && isInternalControlTarget(r.name)).length,
-      offPanelRows: sampleRows.filter((r) => !r.omitted && !isInternalControlTarget(r.name) && !pathogenInfo(r.target)).length,
+      qualityCheckRows: sampleRows.filter((r) => isInternalControlTarget(r.name)).length,
+      offPanelRows: sampleRows.filter((r) => !isInternalControlTarget(r.name) && !pathogenInfo(r.target)).length,
       heldRows: heldRows.length,
     },
   };
