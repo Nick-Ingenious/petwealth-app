@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { SignOutButton } from "@clerk/nextjs";
 import { ShieldAlert } from "lucide-react";
 import { PERMISSIONS, isPermission } from "@petwealth/domain";
 import { buttonClasses } from "@petwealth/ui";
+import { CLERK_ENABLED } from "@/lib/env";
 
 export const metadata = { title: "Access denied" };
 
@@ -23,11 +25,15 @@ export default async function AccessDenied({ searchParams }: PageProps<"/access-
             <Link href="/" className={buttonClasses("secondary")}>
               Back to dashboard
             </Link>
-          ) : (
-            <Link href={"/sign-in" as never} className={buttonClasses("secondary")}>
-              Sign in with another account
-            </Link>
-          )}
+          ) : CLERK_ENABLED ? (
+            // Sign out first: /sign-in sends a signed-in visitor back to the
+            // dashboard, which sends a non-staff account back here.
+            <SignOutButton redirectUrl="/sign-in">
+              <button type="button" className={buttonClasses("secondary")}>
+                Sign in with another account
+              </button>
+            </SignOutButton>
+          ) : null}
         </div>
       </div>
     </main>
