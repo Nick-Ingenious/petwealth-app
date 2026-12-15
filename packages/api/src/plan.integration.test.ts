@@ -9,7 +9,7 @@ import { and, eq, getDb, schema as s } from "@petwealth/db";
 import { addDays, planDay, type Panel, type TargetResult } from "@petwealth/domain";
 import { TestPushSender } from "@petwealth/integrations/push";
 import type { CustomerContext } from "./context";
-import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
+import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, myResultNextSteps, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
 import { deliverQueuedPushes } from "./services/push";
 import { freshKitCode } from "./test-kit-codes";
 
@@ -132,6 +132,31 @@ describe.skipIf(!run)("v2 plan", () => {
 
     await setPlanItemChecked(ctx, { petId: pet.id, itemKey: plan.items.at(-1)!.key, checked: true });
     expect((await getAppV2Plan(ctx, pet.id, NOW)).items.at(-1)!.done).toBe(true);
+  });
+
+  it("points a member's result screen recheck to the month 6 kit, and only for their own kit", async () => {
+    const { ctx, pet } = await customerWithPet();
+    const { kit } = await releasedResult(ctx, pet.id, "oral", 2);
+    const plain = await myResultNextSteps(ctx, kit.code!, "oral", 2);
+    expect(plain.at(-1)!.title).not.toMatch(/Month 6/);
+
+    await getDb().insert(s.memberships).values({
+      customerId: ctx.customerId,
+      petId: pet.id,
+      plan: "complete",
+      species: "dog",
+      startedAt: new Date("2026-10-01T15:00:00Z"),
+      currentPeriodStart: new Date("2026-10-01T15:00:00Z"),
+      renewsAt: new Date("2027-10-01T15:00:00Z"),
+      shopifyOrderId: `result-${randomInt(1e9)}`,
+      lastShopifyOrderId: "x",
+    });
+    const steps = await myResultNextSteps(ctx, kit.code!, "oral", 2);
+    expect(steps.map((st) => st.title)).toEqual([...plain.slice(0, -1).map((st) => st.title), "Month 6 oral test"]);
+    // All clear: nothing to recheck, so the plain steps.
+    expect(await myResultNextSteps(ctx, kit.code!, "oral", 0)).toEqual(await myResultNextSteps((await customerWithPet()).ctx, kit.code!, "oral", 0));
+    // Someone else's kit code gets the plain steps.
+    expect(await myResultNextSteps((await customerWithPet()).ctx, kit.code!, "oral", 2)).toEqual(plain);
   });
 
   it("logs brushing once a day and counts the streak", async () => {

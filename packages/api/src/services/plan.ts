@@ -153,6 +153,22 @@ async function petPlanItems(customerId: string, pet: { id: string; name: string 
   return items.map((i) => ({ ...i, done: done.has(i.key) }));
 }
 
+/**
+ * Next steps on a result screen: a member's recheck step points to the included month 6 kit, as
+ * on the Plan. The kit must be the customer's (else the plain steps).
+ */
+export async function myResultNextSteps(ctx: CustomerContext, code: string, panel: Panel, detected: number) {
+  if (!detected) return v2NextSteps(panel, detected);
+  const kit = await getDb().query.kits.findFirst({
+    where: and(eq(s.kits.code, code), eq(s.kits.customerId, ctx.customerId)),
+    columns: { petId: true },
+  });
+  const membership = kit?.petId
+    ? ((await myMemberships(ctx)).find((m) => m.petId === kit.petId && m.state === "active") ?? null)
+    : null;
+  return membership ? v2MemberNextSteps(membership)(panel, detected) : v2NextSteps(panel, detected);
+}
+
 /** "Oral", "Fecal and oral", "Fecal, oral and respiratory". */
 const panelList = (panels: Panel[]) => {
   const names = panels.map((p, i) => (i ? V2_PANEL_NAME[p].toLowerCase() : V2_PANEL_NAME[p]));

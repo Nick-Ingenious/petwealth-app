@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Check, Download, Stethoscope, TriangleAlert } from "lucide-react";
-import { getMyLabReport, type CustomerPathogenResult } from "@petwealth/api";
-import { V2_PANEL_NAME, v2Date, v2NextSteps, v2WhatItMeans } from "@petwealth/domain";
+import { getMyLabReport, myResultNextSteps, type CustomerPathogenResult } from "@petwealth/api";
+import { V2_PANEL_NAME, v2Date, v2WhatItMeans } from "@petwealth/domain";
 import { Back, Card, Display, Eyebrow, FindingsBar, PAWP_URL, PawpCard, SectionTitle, Shell } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
@@ -26,6 +26,7 @@ export default async function V2Result({ params }: { params: Promise<{ code: str
   const n = detected.length;
   const tested = n + report.notDetected.length;
   const summary = { status: "ready" as const, tested, detected: n };
+  const nextSteps = await myResultNextSteps(ctx, report.kitCode, report.panel, n);
 
   return (
     <Shell tab="results" bleed>
@@ -113,7 +114,7 @@ export default async function V2Result({ params }: { params: Promise<{ code: str
 
         <SectionTitle className="mt-8">Next steps</SectionTitle>
         <ol className="space-y-3">
-          {v2NextSteps(report.panel, n).map((s, i) => (
+          {nextSteps.map((s, i) => (
             <li key={s.title} className="flex gap-4 rounded-[24px] bg-white p-4 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
               <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0E4655] text-[15px] font-bold text-white">{i + 1}</span>
               <span>
