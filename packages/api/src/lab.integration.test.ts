@@ -168,7 +168,9 @@ describe.skipIf(!run)("lab results (db)", () => {
     expect(byCode.get(positive.code)!).toMatchObject({ status: "pending", healthStatus: "needs_attention", kitStatus: "processing" });
     expect(byCode.get(clean.code)!).toMatchObject({ healthStatus: "clean", kitStatus: "processing" });
     expect(byCode.get(notReceived.code)!.flags[0]).toMatch(/hasn't been received/);
-    expect(byCode.get(rerunKit.code)!.flags).toContain("Giardia spp. amplified but Cq 36.00 is above the cutoff.");
+    // Cq alone decides (lab rule 2026-12-15): 36 is not detected, with no Amp Status flag.
+    expect(byCode.get(rerunKit.code)!).toMatchObject({ healthStatus: "clean" });
+    expect(byCode.get(rerunKit.code)!.flags.some((f) => /amplified/i.test(f))).toBe(false);
 
     // Nothing is visible to the customer before release.
     expect(await getMyLabReport(customerCtx, positive.code!)).toBeNull();
