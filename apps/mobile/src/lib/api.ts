@@ -14,6 +14,7 @@ import type {
   getMyKit,
   getMyPickupDays,
   getMyLabReport,
+  myResultNextSteps,
   getMyPet,
   getPortalHome,
   getProfile,
@@ -52,7 +53,10 @@ export type PetListItem = Res<typeof listMyPets>[number];
 export type Kit = Res<typeof getMyKit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
 export type PickupDays = Res<typeof getMyPickupDays>;
 export type KitCheck = Res<typeof checkKitCode>;
-export type LabReport = NonNullable<Res<typeof getMyLabReport>>;
+export type LabReport = NonNullable<Res<typeof getMyLabReport>> & {
+  /** Next steps for the result screen (a member's recheck points to the month 6 kit). Missing from older servers. */
+  nextSteps?: Res<typeof myResultNextSteps>;
+};
 export type BreedAvatar = Res<typeof previewBreedAvatar>;
 export type PhotoResult = Res<typeof setMyPetPhoto> | Res<typeof removeMyPetPhoto>;
 /** v2 app preview (behind the APP_V2 flag on the portal). */

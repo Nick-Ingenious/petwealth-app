@@ -185,7 +185,7 @@ function Result({ report, refreshing, onRefresh }: { report: LabReport; refreshi
 
         <SectionTitle style={{ marginTop: 32 }}>Next steps</SectionTitle>
         <View style={{ gap: 12 }}>
-          {v2NextSteps(report.panel, n).map((s, i) => (
+          {(report.nextSteps ?? v2NextSteps(report.panel, n)).map((s, i) => (
             <View key={s.title} style={{ flexDirection: "row", gap: 16, borderRadius: 24, backgroundColor: "#FFFFFF", padding: 16, ...softShadow }}>
               <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: v2.teal, alignItems: "center", justifyContent: "center" }}>
                 <T weight="bold" size={15} color="#FFFFFF">

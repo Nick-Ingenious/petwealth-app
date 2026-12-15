@@ -15,6 +15,7 @@ import {
   myMembershipDetail,
   myMemberships,
   myRenewingMemberships,
+  myResultNextSteps,
   setMonth6Panel,
   shopOffer,
   storeOptionsFromEnv,
@@ -236,7 +237,8 @@ const handler = createMobileApi([
   route("GET", "kits/:code/report", async (ctx, { params }) => {
     const report = await getMyLabReport(ctx, params.code!);
     if (!report) throw new AppError(404, "not_found", "Results not found.");
-    return report;
+    // A member's recheck step points to the included month 6 kit. Older app builds ignore it.
+    return { ...report, nextSteps: await myResultNextSteps(ctx, report.kitCode, report.panel, report.detected.length) };
   }),
   route("POST", "mailers/:id/printed-label", async (ctx, { params }) => {
     await switchMyMailerToPrintedLabel(ctx, params.id!);
