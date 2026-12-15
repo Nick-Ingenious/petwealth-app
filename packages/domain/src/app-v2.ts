@@ -3,6 +3,7 @@
  * the mobile app so both say and draw the same thing. Pure: no data access.
  */
 import type { Panel } from "./catalog";
+import { month6ShipsLabel } from "./membership";
 
 /** Status colors (traffic-light palette: interface states only). */
 export const V2_STATUS = { detected: "#F26B1D", clear: "#2FA866", pending: "#C9C2B8", none: "#C9C2B8" } as const;
@@ -92,6 +93,42 @@ const NEXT_STEPS: Record<Panel, { title: string; body: string }[]> = {
 const CLEAR_STEPS = [{ title: "Nothing to act on", body: "Keep up the routine. Testing again in 6 months gives you a baseline to compare against." }];
 
 export const v2NextSteps = (panel: Panel, detected: number) => (detected ? NEXT_STEPS[panel] : CLEAR_STEPS);
+
+/** What the Plan needs to know about a pet's membership's month 6 kit. */
+export interface V2MemberMonth6 {
+  month6Panel: Panel;
+  month6At: string;
+  month6Sent: boolean;
+  month6Changeable: boolean;
+}
+
+/**
+ * Next steps for a member's pet. The last step of each panel (recheck or retest) would have them
+ * buy a test the membership already includes, so it points to the month 6 kit instead: the kit
+ * itself when it's that test, else how to switch it while they still can.
+ */
+export function v2MemberNextSteps(m: V2MemberMonth6, now = new Date()) {
+  return (panel: Panel, detected: number): { title: string; body: string }[] => {
+    const steps = v2NextSteps(panel, detected);
+    if (!detected) return steps;
+    const name = V2_PANEL_NAME[panel];
+    const retest =
+      m.month6Panel === panel
+        ? {
+            title: `Month 6 ${name.toLowerCase()} test`,
+            body: m.month6Sent
+              ? "On its way to you, included in the membership."
+              : `${month6ShipsLabel(new Date(m.month6At), now)}, included in the membership. Nothing to buy.`,
+          }
+        : m.month6Changeable
+          ? {
+              title: `Make month 6 a ${name.toLowerCase()} test`,
+              body: `Your included month 6 test is ${V2_PANEL_NAME[m.month6Panel].toLowerCase()}. Switch it to ${name.toLowerCase()} in Manage membership if your vet suggests a follow-up.`,
+            }
+          : steps.at(-1)!;
+    return [...steps.slice(0, -1), retest];
+  };
+}
 
 /** "What it means", in plain words. Always ends by pointing to the vet. */
 export function v2WhatItMeans(panel: Panel, detected: number, petName: string): string {
