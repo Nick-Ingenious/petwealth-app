@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  deleteAccountMembershipNotice,
   ALL_KIT_SKUS,
   ALL_MEMBERSHIP_SKUS,
   MEMBERSHIP_PLAN_INFO,
@@ -197,5 +198,22 @@ describe("dates", () => {
     expect(membershipState({ status: "active", renewsAt }, new Date("2027-12-20T00:00:00Z"))).toBe("active");
     expect(membershipState({ status: "active", renewsAt }, new Date("2027-12-29T00:00:00Z"))).toBe("ended");
     expect(membershipState({ status: "cancelled", renewsAt }, new Date("2027-01-01T00:00:00Z"))).toBe("cancelled");
+  });
+});
+
+describe("deleteAccountMembershipNotice", () => {
+  it("is empty without a renewing membership", () => {
+    expect(deleteAccountMembershipNotice([])).toBeNull();
+  });
+  it("names one pet", () => {
+    const n = deleteAccountMembershipNotice(["Kaia"])!;
+    expect(n.title).toBe("Kaia's membership ends");
+    expect(n.body).toContain("cancel it yourself");
+  });
+  it("names several pets", () => {
+    const n = deleteAccountMembershipNotice(["Kaia", "Miso", "Pip"])!;
+    expect(n.title).toBe("Kaia, Miso and Pip's memberships end");
+    expect(n.body).toContain("cancel them yourself");
+    expect(n.body).not.toMatch(/[\u2013\u2014]/);
   });
 });

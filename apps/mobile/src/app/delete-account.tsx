@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Platform, View } from "react-native";
+import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
+import * as WebBrowser from "expo-web-browser";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react-native";
+import { deleteAccountMembershipNotice } from "@petwealth/domain";
 import { useAuth } from "@/lib/auth";
 import { Button, ErrorBanner, Field, Screen, T } from "@/components/ui";
 import { PageHeader } from "@/components/forms/page-header";
-import { errorMessage, useApi } from "@/lib/api";
+import { errorMessage, keys, useApi, type RenewingMemberships } from "@/lib/api";
 import { colors } from "@/lib/theme";
 
 /** Delete account (App Store rule: accounts can be deleted in the app). Same copy as the portal. */
@@ -18,6 +21,13 @@ export default function DeleteAccountScreen() {
   const [error, setError] = useState<string | null>(null);
   const [deleted, setDeleted] = useState(false);
   const ready = typed.trim() === "DELETE";
+  // Pets whose membership renews: the warning is extra, so a failed load just leaves it out.
+  const renewing = useQuery({
+    queryKey: keys.renewingMemberships,
+    queryFn: () => api.get<RenewingMemberships>("account/memberships"),
+  });
+  const notice = deleteAccountMembershipNotice(renewing.data?.petNames ?? []);
+  const accountUrl = renewing.data?.accountUrl;
 
   async function remove() {
     setPending(true);
@@ -79,6 +89,30 @@ export default function DeleteAccountScreen() {
             ))}
           </View>
         </View>
+        {notice && accountUrl ? (
+          <View style={{ marginTop: 16, borderRadius: 16, borderWidth: 1, borderColor: "#E8D9B5", backgroundColor: "#FBF6EA", padding: 20 }}>
+            <T weight="semibold">{notice.title}</T>
+            <T color={colors.zinc700} style={{ marginTop: 4 }}>
+              {notice.body}
+            </T>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityHint="Opens petwealth.com"
+              onPress={() =>
+                WebBrowser.openBrowserAsync(accountUrl, {
+                  dismissButtonStyle: "close",
+                  presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+                })
+              }
+              style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 8 }}
+            >
+              <T weight="semibold" color="#0E4655" style={{ textDecorationLine: "underline" }}>
+                Cancel on petwealth.com
+              </T>
+              <ExternalLink size={16} color="#0E4655" />
+            </Pressable>
+          </View>
+        ) : null}
         <T color={colors.zinc700} style={{ marginVertical: 20 }}>
           This can&apos;t be undone. We&apos;ll confirm here when it&apos;s done.
         </T>

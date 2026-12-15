@@ -224,3 +224,18 @@ export function membershipState(m: { status: MembershipStatus; renewsAt: Date },
 export function dollars(cents: number): string {
   return cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
 }
+
+/**
+ * Delete account: what happens to the pets' memberships. Null when no membership renews. The app
+ * can't cancel the Shopify subscription itself, so the team does, and the customer can first.
+ */
+export function deleteAccountMembershipNotice(petNames: readonly string[]): { title: string; body: string } | null {
+  if (!petNames.length) return null;
+  const names =
+    petNames.length === 1 ? petNames[0]! : `${petNames.slice(0, -1).join(", ")} and ${petNames[petNames.length - 1]}`;
+  const one = petNames.length === 1;
+  return {
+    title: one ? `${names}'s membership ends` : `${names}'s memberships end`,
+    body: `Deleting your account ends ${one ? "the membership" : "these memberships"}, and our team cancels the yearly renewal so you aren't charged again. You can also cancel ${one ? "it" : "them"} yourself first in your account on petwealth.com.`,
+  };
+}

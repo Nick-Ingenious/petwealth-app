@@ -19,10 +19,13 @@ import {
   membershipOffer,
   myMembershipDetail,
   myMemberships,
+  myRenewingMemberships,
+  pendingShopifyCancels,
   setMonth6Panel,
   shopOffer,
   type StoreOptions,
 } from "./services/memberships";
+import { deleteMyAccount } from "./services/portal";
 import { processShopifyWebhook, type ShopifyIntakeOptions } from "./services/shopify";
 
 const run = process.env.RUN_DB_TESTS === "1";
@@ -251,6 +254,39 @@ describe.skipIf(!run)("memberships (db)", () => {
     await deliver({ id: contractId, status: "ACTIVE", origin_order_id: order.id }, "subscription_contracts/create");
     const out = await deliver({ id: contractId, status: "CANCELLED", origin_order_id: order.id }, "subscription_contracts/cancel");
     expect(out.result).toMatchObject({ change: "cancelled" });
+  });
+
+  it("ends the membership when the account is deleted, and lists its subscription until Shopify cancels it", async () => {
+    const { customer, pet } = await member();
+    const ctx = ctxFor(customer.id, customer.email);
+    const order = membershipOrder(customer.email, "PW-MEMBER-COMPLETE-DOG", pet.id);
+    await deliver(order);
+    const contractId = 7_000 + randomInt(1e9);
+    await deliver({ id: contractId, status: "ACTIVE", origin_order_id: order.id }, "subscription_contracts/create");
+    expect(await myRenewingMemberships(ctx, { storefrontUrl: "https://petwealth.com" })).toEqual({
+      petNames: ["Kaia"],
+      accountUrl: "https://petwealth.com/account",
+    });
+
+    const deleted = await deleteMyAccount(ctx, { confirm: "DELETE" });
+    expect(deleted.membershipsEnded).toBe(1);
+    const [m] = await getDb().select().from(s.memberships).where(eq(s.memberships.shopifyOrderId, String(order.id)));
+    expect(m).toMatchObject({ status: "cancelled", cancelReason: "Account deleted", petId: null });
+    expect(m!.shopifyCancelPendingAt).toBeInstanceOf(Date);
+    const pending = (await pendingShopifyCancels()).find((p) => p.membershipId === m!.id);
+    expect(pending).toMatchObject({ plan: "complete", shopifyOrderName: order.name });
+    expect(pending!.shopifySubscriptionContractId).toContain(String(contractId));
+    const [mine] = await getDb().select().from(s.orders).where(eq(s.orders.shopifyOrderId, String(order.id)));
+    const flags = await getDb()
+      .select()
+      .from(s.events)
+      .where(and(eq(s.events.entityId, mine!.id), eq(s.events.type, "order.needs_attention")));
+    expect(flags).toHaveLength(1);
+
+    // The team cancels it in Shopify: it leaves the list.
+    const out = await deliver({ id: contractId, status: "CANCELLED", origin_order_id: order.id }, "subscription_contracts/cancel");
+    expect(out.result).toMatchObject({ change: "cancel_confirmed" });
+    expect((await pendingShopifyCancels()).some((p) => p.membershipId === m!.id)).toBe(false);
   });
 
   it("builds checkout forms with the variant, the yearly plan and `_pet_id`", async () => {

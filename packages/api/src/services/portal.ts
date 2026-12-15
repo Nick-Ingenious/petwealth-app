@@ -20,6 +20,7 @@ import { conflict, invalid, notFound } from "../errors";
 import { BreedAvatarError } from "@petwealth/integrations/ai";
 import { breedAvatarRequestSchema, ensureBreedAvatar, syncPetAvatar, type BreedAvatarOptions } from "./breed-avatars";
 import { changeKitStatus } from "./kits";
+import { endMembershipsForDeletedAccount } from "./memberships";
 import { canRegisterKit, registerKitsForCustomer, type ReturnOptions } from "./returns";
 
 // ── Identity ───────────────────────────────────────────────────────────
@@ -309,6 +310,8 @@ export async function getMyPetPhoto(ctx: CustomerContext, petId: string) {
  * their photos, and the login. Kept: kits and their lab results (no longer
  * tied to a name or pet), orders and the addresses they shipped to, for the
  * team's records. The customer row stays, scrubbed, so orders still add up.
+ * Active memberships end, and their Shopify subscriptions are flagged for the
+ * team to cancel (see endMembershipsForDeletedAccount).
  * The caller deletes the Clerk user after this succeeds.
  */
 export async function deleteMyAccount(ctx: CustomerContext, input: { confirm: unknown }) {
@@ -317,6 +320,7 @@ export async function deleteMyAccount(ctx: CustomerContext, input: { confirm: un
     const [customer] = await tx.select().from(s.customers).where(eq(s.customers.id, ctx.customerId)).for("update");
     if (!customer || customer.deletedAt) throw notFound("Account");
     const pets = await tx.select({ id: s.pets.id }).from(s.pets).where(eq(s.pets.customerId, customer.id));
+    const membershipsEnded = await endMembershipsForDeletedAccount(tx, customer.id);
     // Deleting pets unlinks their kits (pet_id set null) and removes photos (cascade).
     if (pets.length) await tx.delete(s.pets).where(eq(s.pets.customerId, customer.id));
     await tx
@@ -345,9 +349,9 @@ export async function deleteMyAccount(ctx: CustomerContext, input: { confirm: un
       actorType: "customer",
       actorId: customer.id,
       actorLabel: "customer (deleted)",
-      payload: { petsDeleted: pets.length },
+      payload: { petsDeleted: pets.length, membershipsEnded },
     });
-    return { clerkUserId: customer.clerkUserId, petsDeleted: pets.length };
+    return { clerkUserId: customer.clerkUserId, petsDeleted: pets.length, membershipsEnded };
   });
 }
 
