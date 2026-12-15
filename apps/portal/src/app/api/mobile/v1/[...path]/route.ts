@@ -14,6 +14,7 @@ import {
   membershipOffer,
   myMembershipDetail,
   myMemberships,
+  myRenewingMemberships,
   setMonth6Panel,
   shopOffer,
   storeOptionsFromEnv,
@@ -251,6 +252,8 @@ const handler = createMobileApi([
   route("POST", "push-tokens/remove", (ctx, { body }) => removePushToken(ctx, obj(body).token), { allowOnboarding: true }),
 
   // Delete account (App Store rule: accounts made in the app can be deleted in the app).
+  // Before deleting: pets whose membership renews, and where to cancel it.
+  route("GET", "account/memberships", (ctx) => myRenewingMemberships(ctx, storeOptionsFromEnv()), { allowOnboarding: true }),
   route(
     "POST",
     "account/delete",

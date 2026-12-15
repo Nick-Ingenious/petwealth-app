@@ -20,6 +20,7 @@ import type {
   listMyPets,
   myMembershipDetail,
   myMemberships,
+  myRenewingMemberships,
   previewBreedAvatar,
   removeMyPetPhoto,
   setMyPetPhoto,
@@ -65,6 +66,8 @@ export type V2Kit = Res<typeof getAppV2Kit> & { hasReport: boolean; printableLab
 export type V2Membership = Res<typeof myMemberships>[number];
 /** Manage membership: one pet's membership, its kits and the store account link. */
 export type V2MembershipDetail = Res<typeof myMembershipDetail>;
+/** Delete account: pets whose membership renews, and the store account to cancel it in. */
+export type RenewingMemberships = Res<typeof myRenewingMemberships>;
 /** v2 Plan: timeline, action plan and the log card for one pet. */
 /** The log card on Plan and Home: today's brush and recent entries. */
 export type V2Plan = Res<typeof getAppV2Plan>;
@@ -182,5 +185,7 @@ export const keys = {
   v2Notifications: ["v2", "notifications"] as const,
   v2Membership: (petId: string) => ["v2", "memberships", petId] as const,
   v2MembershipManage: (petId: string) => ["v2", "memberships", "manage", petId] as const,
+  // Under the memberships key, so a cancelled membership refreshes it.
+  renewingMemberships: ["v2", "memberships", "renewing"] as const,
   v2Shop: (species: string) => ["v2", "shop", species] as const,
 };

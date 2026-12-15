@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, DollarSign, FlaskConical, LayoutGrid, Package, Receipt, Users } from "lucide-react";
-import { getDashboard } from "@petwealth/api";
-import { KIT_STATUS_META, PANEL_LABEL, PANELS, PIPELINE_STATUSES, SPECIES_LABEL, formatCents } from "@petwealth/domain";
+import { getDashboard, pendingShopifyCancels } from "@petwealth/api";
+import { KIT_STATUS_META, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, PANELS, PIPELINE_STATUSES, SPECIES_LABEL, formatCents } from "@petwealth/domain";
 import { Card, CardBody, CardHeader, PageHeader, StatCard } from "@petwealth/ui";
 import { FilterSelect } from "@/components/list-controls";
 import { OrdersChart } from "@/components/orders-chart";
@@ -23,7 +23,7 @@ const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n ==
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const staff = await requireStaff("dashboard.view");
   const sp = await searchParams;
-  const d = await getDashboard(staff, { range: sp.range, days: sp.days });
+  const [d, toCancel] = await Promise.all([getDashboard(staff, { range: sp.range, days: sp.days }), pendingShopifyCancels()]);
   // "Nov 1-30, 2026" for months; "Last 30 days" for rolling windows.
   const label = d.range.range.endsWith("month") ? d.range.dates.replace(/, \d{4}$/, "") : d.range.label;
   const vs = `vs ${d.range.compareLabel}`;
@@ -41,6 +41,37 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         description={`Welcome back${staff.name ? `, ${staff.name.split(" ")[0]}` : ""}. Here's your Petwealth overview.`}
         actions={<FilterSelect name="range" label="This month" options={RANGES.filter((r) => r.value !== "this_month")} />}
       />
+
+      {toCancel.length ? (
+        <Card className="mb-6 border-amber-300">
+          <CardHeader
+            title={`${plural(toCancel.length, "subscription")} to cancel in Shopify`}
+            description="These customers deleted their account. Their membership has ended here, but the app can't cancel a Shopify Subscriptions contract. Cancel each one in Shopify so it doesn't renew. It leaves this list once Shopify confirms."
+          />
+          <CardBody>
+            <ul className="divide-y divide-line">
+              {toCancel.map((c) => (
+                <li key={c.membershipId} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+                  <span className="text-ink">
+                    {MEMBERSHIP_PLAN_INFO[c.plan].name} · {SPECIES_LABEL[c.species].noun}
+                    {c.shopifySubscriptionContractId ? <span className="text-ink-muted"> · contract {c.shopifySubscriptionContractId.replace(/^gid:\/\/shopify\/SubscriptionContract\//, "")}</span> : null}
+                  </span>
+                  <span className="flex items-center gap-3 text-ink-muted">
+                    Since {new Date(c.since).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                    {c.orderId ? (
+                      <Link href={`/orders/${c.orderId}` as never} className="font-medium text-brand-700 hover:underline">
+                        Order {c.shopifyOrderName ?? ""}
+                      </Link>
+                    ) : (
+                      <span>Shopify order {c.shopifyOrderId}</span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </CardBody>
+        </Card>
+      ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         <StatCard

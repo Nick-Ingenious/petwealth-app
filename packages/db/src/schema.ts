@@ -242,6 +242,12 @@ export const memberships = pgTable(
     /** Shopify subscription contract, when Shopify tells us (see services/memberships.ts). */
     shopifySubscriptionContractId: text().unique(),
     /**
+     * Set when the customer deleted their account with this membership active: the app can't cancel
+     * a Shopify Subscriptions contract, so the team cancels it in Shopify. Cleared when Shopify tells
+     * us the contract is cancelled.
+     */
+    shopifyCancelPendingAt: timestamp({ withTimezone: true }),
+    /**
      * The test the customer picked for this year's month 6 kit. Null means the default (see
      * month6Panel). Changeable until the kit is claimed for the period; a renewal clears it.
      */

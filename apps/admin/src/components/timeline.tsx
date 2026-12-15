@@ -28,6 +28,8 @@ const LABELS: Record<string, string> = {
   "order.cancelled": "Order cancelled",
   "order.refunded": "Order refunded in Shopify",
   "order.needs_attention": "⚠ Needs attention",
+  "membership.cancelled": "Membership ended",
+  "membership.shopify_cancelled": "Subscription cancelled in Shopify",
   "order.note": "Note added",
   "order.tracking_added": "Outbound tracking added",
   "order.tracking_updated": "Outbound tracking changed",

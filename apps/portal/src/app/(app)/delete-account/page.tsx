@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, ExternalLink } from "lucide-react";
+import { myRenewingMemberships, storeOptionsFromEnv } from "@petwealth/api";
+import { deleteAccountMembershipNotice } from "@petwealth/domain";
 import { Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
 import { DeleteAccountForm } from "./delete-form";
@@ -7,7 +9,9 @@ import { DeleteAccountForm } from "./delete-form";
 export const metadata = { title: "Delete account" };
 
 export default async function DeleteAccountPage() {
-  await requireCustomer({ next: "/delete-account", allowOnboarding: true });
+  const ctx = await requireCustomer({ next: "/delete-account", allowOnboarding: true });
+  const { petNames, accountUrl } = await myRenewingMemberships(ctx, storeOptionsFromEnv());
+  const notice = deleteAccountMembershipNotice(petNames);
   return (
     <Screen>
       <header className="-mx-5 mb-6 flex items-center gap-4 border-b border-zinc-200 px-5 py-5">
@@ -26,6 +30,21 @@ export default async function DeleteAccountPage() {
           <li>Order and payment records are kept and handled by our team.</li>
         </ul>
       </section>
+      {notice ? (
+        <section className="mt-4 rounded-2xl border border-[#E8D9B5] bg-[#FBF6EA] p-5">
+          <p className="text-base font-semibold text-ink">{notice.title}</p>
+          <p className="mt-1 text-base text-zinc-700">{notice.body}</p>
+          <a
+            href={accountUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-4 inline-flex items-center gap-2 text-base font-semibold text-[#0E4655] underline underline-offset-2"
+          >
+            Cancel on petwealth.com
+            <ExternalLink className="size-4" aria-hidden />
+          </a>
+        </section>
+      ) : null}
       <p className="my-5 text-base text-zinc-700">This can&apos;t be undone. We&apos;ll confirm here when it&apos;s done.</p>
       <DeleteAccountForm />
     </Screen>

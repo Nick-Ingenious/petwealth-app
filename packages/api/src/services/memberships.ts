@@ -598,8 +598,88 @@ export async function endMembershipsForOrder(tx: DbOrTx, shopifyOrderId: string,
   return ended.map((m) => m.id);
 }
 
+/** Why a membership ended when its customer deleted their account. */
+export const ACCOUNT_DELETED_REASON = "Account deleted";
+
+/**
+ * Account deletion: end the customer's active memberships (no more month 6 kits) and flag each
+ * Shopify subscription for the team to cancel. The app can't cancel a contract that Shopify
+ * Subscriptions owns, so the flag stays until Shopify reports the contract cancelled. Returns how
+ * many memberships ended. Runs inside the deletion's transaction, before the pets are deleted.
+ */
+export async function endMembershipsForDeletedAccount(tx: DbOrTx, customerId: string): Promise<number> {
+  const now = new Date();
+  const ended = await tx
+    .update(s.memberships)
+    .set({ status: "cancelled", cancelledAt: now, cancelReason: ACCOUNT_DELETED_REASON, shopifyCancelPendingAt: now, updatedAt: now })
+    .where(and(eq(s.memberships.customerId, customerId), eq(s.memberships.status, "active")))
+    .returning();
+  for (const m of ended) {
+    const payload = {
+      membershipId: m.id,
+      plan: m.plan,
+      shopifySubscriptionContractId: m.shopifySubscriptionContractId,
+      reason: "The customer deleted their account. Cancel this membership's subscription in Shopify so it doesn't renew.",
+    };
+    await recordEvent(tx, { entityType: "customer", entityId: customerId, type: "membership.cancelled", actorType: "customer", actorId: customerId, actorLabel: "customer (deleted)", payload });
+    const order = await tx.query.orders.findFirst({ where: eq(s.orders.shopifyOrderId, m.lastShopifyOrderId), columns: { id: true } });
+    if (order) {
+      await recordEvent(tx, { entityType: "order", entityId: order.id, type: "order.needs_attention", actorType: "customer", actorId: customerId, actorLabel: "customer (deleted)", payload });
+    }
+  }
+  return ended.length;
+}
+
+export interface PendingShopifyCancel {
+  membershipId: string;
+  plan: MembershipPlan;
+  species: Species;
+  since: string;
+  /** Our order (for the admin link) and Shopify's, for finding the subscription. */
+  orderId: string | null;
+  /** Shopify's order name, e.g. #1234, to find the subscription in Shopify. */
+  shopifyOrderName: string | null;
+  shopifyOrderId: string;
+  shopifySubscriptionContractId: string | null;
+}
+
+/** Subscriptions the team still has to cancel in Shopify, oldest first (admin dashboard). */
+export async function pendingShopifyCancels(): Promise<PendingShopifyCancel[]> {
+  const rows = await getDb()
+    .select({ m: s.memberships, orderId: s.orders.id, shopifyOrderName: s.orders.shopifyOrderName })
+    .from(s.memberships)
+    .leftJoin(s.orders, eq(s.orders.shopifyOrderId, s.memberships.lastShopifyOrderId))
+    .where(isNotNull(s.memberships.shopifyCancelPendingAt))
+    .orderBy(s.memberships.shopifyCancelPendingAt);
+  return rows.map(({ m, orderId, shopifyOrderName }) => ({
+    membershipId: m.id,
+    plan: m.plan,
+    species: m.species,
+    since: m.shopifyCancelPendingAt!.toISOString(),
+    orderId,
+    shopifyOrderName,
+    shopifyOrderId: m.lastShopifyOrderId,
+    shopifySubscriptionContractId: m.shopifySubscriptionContractId,
+  }));
+}
+
+/** For the Delete account screen: pets whose membership renews, and where to cancel it. */
+export async function myRenewingMemberships(ctx: CustomerContext, o: Pick<StoreOptions, "storefrontUrl">) {
+  const now = new Date();
+  const rows = await getDb()
+    .select({ m: s.memberships, petName: s.pets.name })
+    .from(s.memberships)
+    .innerJoin(s.pets, eq(s.pets.id, s.memberships.petId))
+    .where(and(eq(s.memberships.customerId, ctx.customerId), eq(s.memberships.status, "active")))
+    .orderBy(s.pets.name);
+  return {
+    petNames: rows.filter((r) => membershipState(r.m, now) === "active").map((r) => r.petName),
+    accountUrl: storeAccountUrl(o),
+  };
+}
+
 export type ContractResult =
-  | { status: "membership_updated"; membershipId: string; change: "contract_linked" | "cancelled" | "unchanged" }
+  | { status: "membership_updated"; membershipId: string; change: "contract_linked" | "cancelled" | "cancel_confirmed" | "unchanged" }
   | { status: "ignored"; reason: string };
 
 /** `subscription_contracts/*`: link the contract to its membership, and cancel on cancel or expiry. */
@@ -610,7 +690,7 @@ export async function applySubscriptionContract(c: NormalizedSubscriptionContrac
     const [m] = await tx.select().from(s.memberships).where(or(...match)).for("update").limit(1);
     if (!m) return { status: "ignored" as const, reason: "No membership for this subscription contract" };
 
-    let change: "contract_linked" | "cancelled" | "unchanged" = "unchanged";
+    let change: "contract_linked" | "cancelled" | "cancel_confirmed" | "unchanged" = "unchanged";
     if (m.shopifySubscriptionContractId !== c.contractId) {
       await tx.update(s.memberships).set({ shopifySubscriptionContractId: c.contractId, updatedAt: new Date() }).where(eq(s.memberships.id, m.id));
       change = "contract_linked";
@@ -629,6 +709,17 @@ export async function applySubscriptionContract(c: NormalizedSubscriptionContrac
         payload: { membershipId: m.id, reason },
       });
       change = "cancelled";
+    } else if ((c.status === "cancelled" || c.status === "expired") && m.shopifyCancelPendingAt) {
+      // The team cancelled a deleted account's subscription: nothing left to do.
+      await tx.update(s.memberships).set({ shopifyCancelPendingAt: null, updatedAt: new Date() }).where(eq(s.memberships.id, m.id));
+      await recordEvent(tx, {
+        entityType: "customer",
+        entityId: m.customerId,
+        type: "membership.shopify_cancelled",
+        ...SHOPIFY_ACTOR,
+        payload: { membershipId: m.id, status: c.status },
+      });
+      change = "cancel_confirmed";
     }
     return { status: "membership_updated" as const, membershipId: m.id, change };
   });
