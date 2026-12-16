@@ -109,6 +109,10 @@ export default async function OrderDetail({ params }: PageProps<"/orders/[id]">)
       ? { tone: "success", label: "Fulfilled" }
       : { tone: stage?.key === "results" ? "success" : stage?.key === "ordered" ? "neutral" : "progress", label: stage?.label ?? "Open" };
 
+  // A friend's first order placed with someone's referral code (see services/referrals.ts).
+  const referral = order.timeline.find((e) => e.type === "referral.joined");
+  const referralCode = referral && typeof referral.payload.code === "string" ? referral.payload.code : null;
+
   return (
     <div className="space-y-6">
       <Link href="/orders" className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:text-brand-800">
@@ -120,6 +124,7 @@ export default async function OrderDetail({ params }: PageProps<"/orders/[id]">)
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-display text-[30px] leading-tight font-normal tracking-[-0.03em] text-ink">{orderRef(order.number)}</h1>
           <Badge tone={headerBadge.tone}>{headerBadge.label}</Badge>
+          {referral ? <Badge tone="brand">{referralCode ? `Referral · ${referralCode}` : "Referral"}</Badge> : null}
         </div>
         <p className="mt-1 text-sm text-ink-muted">
           Ordered {formatDate(order.placedAt)} · {formatCents(order.totalCents)}

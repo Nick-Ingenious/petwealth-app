@@ -19,6 +19,7 @@ import {
   setMonth6Panel,
   shopOffer,
   storeOptionsFromEnv,
+  getReferralSummary,
   type CartForm,
   cancelMyPickup,
   getAppV2Account,
@@ -130,6 +131,12 @@ const handler = createMobileApi([
     const species = search.get("species");
     const items = await shopOffer(SPECIES.includes(species as Species) ? (species as Species) : "dog", storeOptionsFromEnv());
     return { items: items.map((i) => ({ testType: i.testType, priceCents: i.priceCents, checkoutUrl: `${origin}${checkoutPath(i.form)}` })) };
+  }),
+
+  // v2 Refer a friend: the customer's code (made on first visit), friends and rewards.
+  route("GET", "v2/refer", async (ctx) => {
+    await requireAppV2Api(ctx);
+    return getReferralSummary(ctx, storeOptionsFromEnv());
   }),
 
   // v2 Plan: timeline, action plan checklist and the pet's log (also Home's log card), per pet.

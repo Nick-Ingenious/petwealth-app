@@ -62,6 +62,7 @@ export const kitCloseReasonEnum = pgEnum("kit_close_reason", KIT_CLOSE_REASONS);
 export const roleKeyEnum = pgEnum("role_key", ROLE_KEYS);
 export const staffStatusEnum = pgEnum("staff_status", ["invited", "active", "disabled"]);
 export const customerStatusEnum = pgEnum("customer_status", ["active", "disabled"]);
+export const referralStatusEnum = pgEnum("referral_status", ["joined", "earned", "rewarded", "void"]);
 export const customerTypeEnum = pgEnum("customer_type", ["pet_parent", "pet_professional"]);
 export const petSexEnum = pgEnum("pet_sex", ["male", "female", "unknown"]);
 export const orderStatusEnum = pgEnum("order_status", ["open", "fulfilled", "cancelled", "refunded"]);
@@ -266,6 +267,58 @@ export const memberships = pgTable(
     // One current membership per pet; a renewal moves the same row on.
     uniqueIndex("memberships_active_pet_idx").on(t.petId).where(sql`${t.status} = 'active'`),
   ],
+);
+
+/**
+ * Refer a friend. Each customer gets one code (`referral_codes`), which Shopify knows as a 20%
+ * once-per-customer discount. An order that used it becomes a `referrals` row: "joined" when it comes in,
+ * "earned" when it ships, "rewarded" once the referrer's $20 code exists, or "void" if it was
+ * cancelled or refunded before shipping. See services/referrals.ts.
+ */
+export const referralCodes = pgTable(
+  "referral_codes",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .unique()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    code: text().notNull(),
+    /** Shopify's DiscountCodeNode id once the code exists there; null until then. */
+    shopifyDiscountId: text(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("referral_codes_code_idx").on(sql`upper(${t.code})`)],
+);
+
+export const referrals = pgTable(
+  "referrals",
+  {
+    id: id(),
+    referrerCustomerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    /** A friend is referred once: their first order. */
+    referredCustomerId: uuid()
+      .notNull()
+      .unique()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    orderId: uuid()
+      .notNull()
+      .unique()
+      .references(() => orders.id, { onDelete: "cascade" }),
+    code: text().notNull(),
+    status: referralStatusEnum().notNull().default("joined"),
+    earnedAt: timestamp({ withTimezone: true }),
+    voidedAt: timestamp({ withTimezone: true }),
+    voidReason: text(),
+    /** The referrer's single-use reward code, and Shopify's id for it. */
+    rewardCode: text().unique(),
+    rewardShopifyDiscountId: text(),
+    rewardIssuedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("referrals_referrer_idx").on(t.referrerCustomerId), index("referrals_status_idx").on(t.status)],
 );
 
 // ── Plan (v2 app) ──────────────────────────────────────────────────────

@@ -81,9 +81,9 @@ export function storeOptionsFromEnv(env: Record<string, string | undefined> = pr
   };
 }
 
-const hasAdmin = (o: StoreOptions) => Boolean(o.shopDomain && ((o.clientId && o.clientSecret) || o.accessToken));
+export const hasAdmin = (o: StoreOptions) => Boolean(o.shopDomain && ((o.clientId && o.clientSecret) || o.accessToken));
 
-async function adminApi(o: StoreOptions) {
+export async function adminApi(o: StoreOptions) {
   const accessToken =
     o.clientId && o.clientSecret
       ? await getClientCredentialsToken({ shopDomain: o.shopDomain!, clientId: o.clientId, clientSecret: o.clientSecret, fetchImpl: o.fetchImpl })

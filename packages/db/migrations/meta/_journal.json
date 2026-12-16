@@ -225,6 +225,13 @@
       "when": 1797378980201,
       "tag": "0031_membership_cancel_alerted",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797385834748,
+      "tag": "0032_referrals",
+      "breakpoints": true
     }
   ]
 }

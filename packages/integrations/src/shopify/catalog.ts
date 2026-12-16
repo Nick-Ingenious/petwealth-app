@@ -30,9 +30,10 @@ export interface StoreVariant {
 /** By upper-cased SKU. */
 export type StoreCatalog = Map<string, StoreVariant>;
 
-type Api = { shopDomain: string; accessToken: string; apiVersion?: string; fetchImpl?: typeof fetch };
+export type ShopifyAdminApi = { shopDomain: string; accessToken: string; apiVersion?: string; fetchImpl?: typeof fetch };
+type Api = ShopifyAdminApi;
 
-async function adminGraphql<T>(api: Api, query: string, variables: Record<string, unknown>, scopeHint: string): Promise<T> {
+export async function adminGraphql<T>(api: Api, query: string, variables: Record<string, unknown>, scopeHint: string): Promise<T> {
   const res = await (api.fetchImpl ?? fetch)(`https://${api.shopDomain}/admin/api/${api.apiVersion ?? SHOPIFY_API_VERSION}/graphql.json`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-shopify-access-token": api.accessToken },

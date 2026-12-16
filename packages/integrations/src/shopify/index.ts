@@ -1,4 +1,5 @@
 export * from "./catalog";
+export * from "./discounts";
 export * from "./fulfillment";
 export * from "./order";
 export * from "./orders-query";
