@@ -38,7 +38,7 @@ Screenshot every frame or page you touched and go through this list. Fix what fa
 - [ ] Passes the Petwealth filter: recognizable as Petwealth with the logo removed.
 - [ ] Feels intelligent, calm, premium, compassionate, preventive, trusted. Nothing loud, gimmicky, salesy, fear-based or cutesy.
 - [ ] Pet is the focal point; one display moment; headlines tracked tight; lilac used sparingly.
-- [ ] It has gone to Anya for sign-off before export, launch, send or going live (she approves everything).
+- [ ] The person who asked for it has signed off before export, launch, send or going live.
 
 ## The report
 - [ ] Lead with what changed, include the screenshot or link, end with the one question that needs an answer.
