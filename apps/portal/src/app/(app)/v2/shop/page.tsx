@@ -4,7 +4,7 @@ import { ArrowRight } from "lucide-react";
 import { getAppV2Home, myMemberships, shopOffer, storeOptionsFromEnv, type ShopItem } from "@petwealth/api";
 import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, type Species } from "@petwealth/domain";
 import { productBlurb, productImage, productName, productStat } from "@/components/v2/shop-copy";
-import { Avatar, Back, CartButton, Display, Eyebrow, Shell, href } from "@/components/v2/ui";
+import { Avatar, CartButton, Display, Eyebrow, Shell, href } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
 export const metadata = { title: "Shop tests" };
@@ -24,11 +24,8 @@ export default async function V2Shop({ searchParams }: { searchParams: Promise<{
     `inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full py-1 pl-1 pr-4 text-[15px] font-semibold ${on ? "bg-[#0E4655] text-white" : "bg-white text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)]"}`;
 
   return (
-    <Shell tab="home" pet={pet?.id}>
-      <div className="flex items-center gap-3">
-        <Back to={pet ? `?pet=${pet.id}` : ""} />
-        <Eyebrow className="flex-1">Shop tests</Eyebrow>
-      </div>
+    <Shell tab="shop" pet={pet?.id}>
+      <Eyebrow>Shop tests</Eyebrow>
       <Display className="mt-6 text-[40px] lg:text-[56px]">Test something new</Display>
       <p className="mt-3 text-[15.5px] leading-[23px] text-[#4A5565]">One kit at a time, no membership needed. Free shipping, with a prepaid return label.</p>
 

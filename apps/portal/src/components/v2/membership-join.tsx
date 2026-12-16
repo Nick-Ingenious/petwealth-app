@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import type { Panel } from "@petwealth/domain";
+import { CheckoutFields } from "./ui";
 
 type Form = { action: string; fields: Record<string, string> };
 
@@ -53,8 +54,8 @@ export function MembershipJoin({
       ) : null}
 
       <div className="mt-6">
-        <form action={form?.action} method="post">
-          {form ? Object.entries(form.fields).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />) : null}
+        <form action="/checkout" method="get">
+          {form ? <CheckoutFields fields={form.fields} /> : null}
           <button
             type="submit"
             disabled={!form}

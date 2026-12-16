@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ChevronLeft, FileText, Gift, Home, ListChecks, User } from "lucide-react";
+import { ArrowRight, ChevronLeft, FileText, Gift, Home, ListChecks, ShoppingBag, User } from "lucide-react";
 import type { AppV2Pet } from "@petwealth/api";
 import { REFERRAL_HEADLINE, REFERRAL_REWARD_CENTS, V2_STATUS, dollars, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 
@@ -17,18 +17,19 @@ export const PAWP_URL = "https://app.pawp.com/partner/petwealth/otp/";
 /** The in-app shop: single kits and the Complete Health Kit, checked out on the store. */
 export const shopHref = (pet?: string) => href(`/shop${pet ? `?pet=${pet}` : ""}`);
 
-export type Tab = "home" | "results" | "plan" | "account";
+export type Tab = "home" | "results" | "plan" | "shop" | "account";
 
 /** Ask comes in a later slice. */
 const TABS: { id: Tab; label: string; to: string; Icon: typeof Home }[] = [
   { id: "home", label: "Home", to: BASE, Icon: Home },
   { id: "results", label: "Results", to: `${BASE}/results`, Icon: FileText },
   { id: "plan", label: "Plan", to: `${BASE}/plan`, Icon: ListChecks },
+  { id: "shop", label: "Shop", to: `${BASE}/shop`, Icon: ShoppingBag },
   { id: "account", label: "Account", to: `${BASE}/account`, Icon: User },
 ];
 
-/** Home and Plan are per pet: their tabs keep the pet you're looking at. */
-const tabTo = (id: Tab, to: string, pet?: string) => (pet && (id === "home" || id === "plan") ? `${to}?pet=${pet}` : to);
+/** Home, Plan and Shop are per pet: their tabs keep the pet you're looking at. */
+const tabTo = (id: Tab, to: string, pet?: string) => (pet && (id === "home" || id === "plan" || id === "shop") ? `${to}?pet=${pet}` : to);
 
 /**
  * App frame. Phones: one column with a floating tab bar. Desktop (lg): a left rail with the same
@@ -262,15 +263,23 @@ export function ShopCard({ className = "", pet }: { className?: string; pet?: st
 }
 
 /**
- * Checkout button: posts to the store's /cart/add (variant, plan, hidden pet id), which lands on
- * Shopify checkout. A plain form, so it works without JavaScript.
+ * The /checkout handoff's query (variant, plan, pet) from a cart form's fields. /checkout makes a
+ * fresh Shopify cart with just this item, so nothing picked earlier rides along to checkout.
  */
+export function CheckoutFields({ fields }: { fields: Record<string, string> }) {
+  const q: Record<string, string | undefined> = { variant: fields.id, plan: fields.selling_plan, pet: fields["properties[_pet_id]"] };
+  return (
+    <>
+      {Object.entries(q).map(([name, value]) => (value ? <input key={name} type="hidden" name={name} value={value} /> : null))}
+    </>
+  );
+}
+
+/** Checkout button: goes through /checkout to Shopify checkout. A plain form, so it works without JavaScript. */
 export function CartButton({ form, children, className = "" }: { form: { action: string; fields: Record<string, string> }; children: ReactNode; className?: string }) {
   return (
-    <form action={form.action} method="post">
-      {Object.entries(form.fields).map(([name, value]) => (
-        <input key={name} type="hidden" name={name} value={value} />
-      ))}
+    <form action="/checkout" method="get">
+      <CheckoutFields fields={form.fields} />
       <button
         type="submit"
         className={`flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-[#0E4655] px-6 text-[16px] font-semibold text-white hover:bg-[#0B3A47] ${className}`}

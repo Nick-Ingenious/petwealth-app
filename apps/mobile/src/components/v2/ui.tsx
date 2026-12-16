@@ -6,7 +6,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, ScanLine, User, type LucideIcon } from "lucide-react-native";
+import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, ScanLine, ShoppingBag, User, type LucideIcon } from "lucide-react-native";
 import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 import { AuthedImage, Display as BaseDisplay, T } from "@/components/ui";
 import { keys, useApi, type Home as HomeData, type V2Pet } from "@/lib/api";
@@ -65,13 +65,14 @@ export function V2Gate({ children }: { children: ReactNode }) {
 
 // ── Frame ───────────────────────────────────────────────────────────────
 
-export type Tab = "home" | "results" | "plan" | "account";
+export type Tab = "home" | "results" | "plan" | "shop" | "account";
 
 /** Ask comes in a later slice. */
 const TABS: { id: Tab; label: string; to: Href; Icon: LucideIcon }[] = [
   { id: "home", label: "Home", to: href(), Icon: Home },
   { id: "results", label: "Results", to: href("/results"), Icon: FileText },
   { id: "plan", label: "Plan", to: href("/plan"), Icon: ListChecks },
+  { id: "shop", label: "Shop", to: href("/shop"), Icon: ShoppingBag },
   { id: "account", label: "Account", to: href("/account"), Icon: User },
 ];
 

@@ -9,7 +9,7 @@ import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, productBlurb, p
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2ShopItem } from "@/lib/api";
 import { KIT_IMAGES } from "@/components/v2/kit-images";
-import { Avatar, Back, Display, Eyebrow, Page, PageLoading, darkGradient, go, openCheckout, softShadow, v2 } from "@/components/v2/ui";
+import { Avatar, Display, Eyebrow, Page, PageLoading, darkGradient, go, openCheckout, softShadow, v2 } from "@/components/v2/ui";
 
 /** One-off kits (the Complete Health Kit first), checked out on the store. */
 export default function V2ShopScreen() {
@@ -39,11 +39,8 @@ export default function V2ShopScreen() {
   const chip = (on: boolean) => ({ minHeight: 44, flexDirection: "row" as const, alignItems: "center" as const, gap: 8, borderRadius: 999, paddingVertical: 4, paddingLeft: 4, paddingRight: 16, backgroundColor: on ? v2.teal : "#FFFFFF", ...(on ? {} : softShadow) });
 
   return (
-    <Page refreshing={shop.isRefetching} onRefresh={() => shop.refetch()}>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-        <Back to={pet ? `?pet=${pet.id}` : ""} />
-        <Eyebrow style={{ flex: 1 }}>Shop tests</Eyebrow>
-      </View>
+    <Page tab="shop" refreshing={shop.isRefetching} onRefresh={() => shop.refetch()}>
+      <Eyebrow>Shop tests</Eyebrow>
       <Display size={40} style={{ marginTop: 24 }}>
         Test something new
       </Display>

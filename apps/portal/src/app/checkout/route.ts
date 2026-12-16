@@ -1,10 +1,14 @@
 import { checkoutFormFor, storeOptionsFromEnv } from "@petwealth/api";
+import { createCheckoutUrl } from "@petwealth/integrations/shopify";
 
 /**
- * Checkout handoff for the mobile app: `/checkout?variant=&plan=&pet=` posts the matching cart form
- * to the store, which lands on Shopify checkout. The app opens this in an in-app browser because
- * it can't post a form itself. Only real membership and kit variants get through (see
- * checkoutFormFor). No sign-in needed: the store asks for nothing from us.
+ * Checkout handoff for the app and the web: `/checkout?variant=&plan=&pet=` makes a new Shopify
+ * cart holding just that item and sends the buyer to its checkout. A new cart each time, because
+ * the store's own cart keeps whatever was picked before, and Shopify checkout can't remove a line:
+ * a buyer who once chose a membership and then a kit was stuck paying for both.
+ *
+ * Only real membership and kit variants get through (see checkoutFormFor). If the cart can't be
+ * made, it falls back to posting to the store's /cart/add. No sign-in needed.
  */
 export const dynamic = "force-dynamic";
 
@@ -12,10 +16,23 @@ const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").repl
 
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams;
-  const form = await checkoutFormFor(storeOptionsFromEnv(), { variant: q.get("variant"), plan: q.get("plan"), pet: q.get("pet") }).catch((e: unknown) => {
+  const store = storeOptionsFromEnv();
+  const form = await checkoutFormFor(store, { variant: q.get("variant"), plan: q.get("plan"), pet: q.get("pet") }).catch((e: unknown) => {
     console.error("checkout handoff failed", e instanceof Error ? e.message : e);
     return null;
   });
+
+  if (form?.fields.id) {
+    const checkoutUrl = await createCheckoutUrl(store, {
+      variantId: form.fields.id,
+      sellingPlanId: form.fields.selling_plan ?? null,
+      attributes: form.fields["properties[_pet_id]"] ? { _pet_id: form.fields["properties[_pet_id]"] } : {},
+    }).catch((e: unknown) => {
+      console.error("checkout cart failed, posting to the store cart instead", e instanceof Error ? e.message : e);
+      return null;
+    });
+    if (checkoutUrl) return new Response(null, { status: 303, headers: { location: checkoutUrl, "cache-control": "no-store" } });
+  }
 
   const body = form
     ? `<form id="f" method="post" action="${esc(form.action)}">
