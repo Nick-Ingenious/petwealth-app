@@ -1,8 +1,8 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { Bell, ChevronRight, CircleHelp, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react";
+import { Bell, ChevronRight, CircleHelp, Gift, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { getAppV2Account } from "@petwealth/api";
-import { MEMBERSHIP_PLAN_INFO, dollars } from "@petwealth/domain";
+import { MEMBERSHIP_PLAN_INFO, REFERRAL_HEADLINE, dollars } from "@petwealth/domain";
 import { SignOutRow } from "@/components/v2/sign-out-row";
 import { Avatar, Display, Eyebrow, SectionTitle, Shell, href, shopHref } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
@@ -109,6 +109,7 @@ export default async function V2Account() {
             )}
             <Row to="/register" Icon={ScanLine} title="Register a kit" sub="Scan the tube to link it to your pet" />
             <Row to={shopHref() as string} Icon={ShoppingBag} title="Shop tests" sub="Fecal, oral, respiratory or all three" />
+            <Row to="/v2/refer" Icon={Gift} title="Refer a friend" sub={REFERRAL_HEADLINE} />
           </List>
         </section>
 

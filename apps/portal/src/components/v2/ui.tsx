@@ -1,9 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, User } from "lucide-react";
+import { ArrowRight, ChevronLeft, FileText, Gift, Home, ListChecks, User } from "lucide-react";
 import type { AppV2Pet } from "@petwealth/api";
-import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
+import { REFERRAL_HEADLINE, REFERRAL_REWARD_CENTS, V2_STATUS, dollars, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 
 /**
  * v2 customer app: shared web pieces (behind the APP_V2 flag). Tokens: stone #F8F2EA canvas,
@@ -229,6 +229,22 @@ export function PawpCard({ className = "" }: { className?: string }) {
         Ask a Vet Anything <ArrowRight className="size-5" />
       </a>
     </section>
+  );
+}
+
+/** Refer a friend, on Home. */
+export function ReferCard({ className = "" }: { className?: string }) {
+  return (
+    <Link href={href("/refer")} className={`flex items-center gap-4 rounded-[28px] bg-white p-5 shadow-[0_8px_24px_rgba(25,36,43,0.06)] ${className}`}>
+      <span className="flex size-14 shrink-0 items-center justify-center rounded-full bg-[#0E4655]">
+        <Gift className="size-[22px] text-white" aria-hidden />
+      </span>
+      <span className="flex-1">
+        <span className="block text-[16px] font-bold">{REFERRAL_HEADLINE}</span>
+        <span className="block text-[14px] text-[#4A5565]">Share your code. You get {dollars(REFERRAL_REWARD_CENTS)} when a friend&apos;s first order ships.</span>
+      </span>
+      <ArrowRight className="size-5 text-[#4A5565]" />
+    </Link>
   );
 }
 

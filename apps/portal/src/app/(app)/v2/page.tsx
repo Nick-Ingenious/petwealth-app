@@ -6,7 +6,7 @@ import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, V2_LAB_FOOT
 import { PetPicker } from "@/components/v2/pet-picker";
 import { LogCard } from "@/components/v2/plan";
 import { PANEL_WORD, aKit, monthYear, productImage } from "@/components/v2/shop-copy";
-import { Avatar, Card, Display, Eyebrow, FindingsBar, HeroBackdrop, PawpCard, ShopCard, Shell, StatusDot, href, resultColor } from "@/components/v2/ui";
+import { Avatar, Card, Display, Eyebrow, FindingsBar, HeroBackdrop, PawpCard, ReferCard, ShopCard, Shell, StatusDot, href, resultColor } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
 export const metadata = { title: "Home" };
@@ -143,6 +143,7 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             <MembershipCard pet={pet} membership={membership} />
             <RegisterCard />
             <HomeShop pet={pet} />
+            <ReferCard />
           </div>
         </div>
 

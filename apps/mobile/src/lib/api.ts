@@ -9,6 +9,7 @@ import type {
   getAppV2Home,
   getAppV2Kit,
   getAppV2Notifications,
+  getReferralSummary,
   getAppV2Plan,
   getPetLog,
   getMyKit,
@@ -77,6 +78,7 @@ export type RenewingMemberships = Res<typeof myRenewingMemberships>;
 export type V2Plan = Res<typeof getAppV2Plan>;
 export type V2PetLog = Res<typeof getPetLog>;
 export type V2Notifications = Res<typeof getAppV2Notifications>;
+export type V2Referral = Res<typeof getReferralSummary>;
 export interface V2PlanCheckout {
   priceCents: number;
   /** Complete: "complete". Essentials: one per first kit. */
@@ -192,4 +194,5 @@ export const keys = {
   // Under the memberships key, so a cancelled membership refreshes it.
   renewingMemberships: ["v2", "memberships", "renewing"] as const,
   v2Shop: (species: string) => ["v2", "shop", species] as const,
+  v2Refer: ["v2", "refer"] as const,
 };

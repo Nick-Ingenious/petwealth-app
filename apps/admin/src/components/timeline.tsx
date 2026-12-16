@@ -47,6 +47,8 @@ const LABELS: Record<string, string> = {
   "shipment.exception": "⚠ FedEx exception",
   "customer.updated": "Customer details updated",
   "pet.updated": "Pet details updated",
+  "referral.earned": "Referral reward earned (order shipped)",
+  "referral.rewarded": "Referral reward code sent",
 };
 
 export function describeEvent(e: EventRow): string {
@@ -87,6 +89,14 @@ export function describeEvent(e: EventRow): string {
       .map(([, label]) => label);
     if (changed.length) return `Wholesale order updated: ${listOf(changed)}`;
   }
+  const code = typeof e.payload.code === "string" ? e.payload.code : null;
+  if (e.type === "referral.joined") return `Referral order, code ${code ?? "unknown"}`;
+  if (e.type === "referral.not_counted") {
+    const why = typeof e.payload.reason === "string" ? `: ${e.payload.reason.toLowerCase()}` : "";
+    return `Referral code ${code ?? ""} used, not counted${why}`;
+  }
+  if (e.type === "referral.void") return `Referral cancelled, no reward${code ? ` (code ${code})` : ""}`;
+  if (e.type === "referral.rewarded" && code) return `Referral reward code sent: ${code}`;
   return LABELS[e.type] ?? e.type;
 }
 

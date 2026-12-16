@@ -12,14 +12,14 @@
  * (kits that change together share one push), and dropped after a day.
  */
 import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
-import { pushAllowed } from "@petwealth/domain";
+import { REFERRAL_REWARD_CENTS, dollars, pushAllowed } from "@petwealth/domain";
 import { PushError, isExpoPushToken, type PushSender } from "@petwealth/integrations/push";
 import { type CustomerContext } from "../context";
 import { invalid } from "../errors";
 import { notificationSettingsFor } from "./notification-settings";
 import { logReminderFor } from "./plan";
 
-export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder", "log_reminder"] as const;
+export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder", "log_reminder", "referral_reward"] as const;
 export type PushTemplate = (typeof PUSH_TEMPLATES)[number];
 
 /** Wait this long after the newest kit joined, so kits that change together share one push. */
@@ -81,7 +81,7 @@ function petsPossessive(names: (string | null)[]): string | null {
 }
 
 /** Short, calm, no links (tapping opens the kit in the app). */
-export function pushCopy(template: Exclude<PushTemplate, "log_reminder">, petNames: (string | null)[], opts: { printedLabel?: boolean } = {}): { title: string; body: string } {
+export function pushCopy(template: Exclude<PushTemplate, "log_reminder" | "referral_reward">, petNames: (string | null)[], opts: { printedLabel?: boolean } = {}): { title: string; body: string } {
   const several = petNames.length > 1;
   const pets = petsPossessive(petNames);
   const samples = `${pets ?? "Your"} sample${several ? "s" : ""}`;
@@ -117,6 +117,10 @@ async function render(rows: Row[]): Promise<{ title: string; body: string; path:
   if (template === "log_reminder") {
     // Not about a kit: worked out at send time, so logging since queueing cancels it.
     return (await logReminderFor(rows[0]!.customerId)) ?? { skip: "Logged already today" };
+  }
+  if (template === "referral_reward") {
+    const amount = dollars(REFERRAL_REWARD_CENTS);
+    return { title: `You earned ${amount}`, body: `Your friend's order is on its way. Your ${amount} code is in the app.`, path: "/v2/refer" };
   }
   const kitIds = [...new Set(rows.map((r) => r.kitId).filter((id): id is string => !!id))];
   if (!kitIds.length) return { skip: "No kit linked to this push" };

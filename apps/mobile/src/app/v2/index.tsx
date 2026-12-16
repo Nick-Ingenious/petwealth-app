@@ -4,8 +4,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus } from "lucide-react-native";
-import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
+import { ArrowLeftRight, ArrowRight, BadgeCheck, Gift, Package, Plus } from "lucide-react-native";
+import { REFERRAL_HEADLINE, REFERRAL_REWARD_CENTS, COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2Pet, type V2PetLog, type V2ShopItem } from "@/lib/api";
 import { KIT_IMAGES } from "@/components/v2/kit-images";
@@ -203,6 +203,9 @@ export default function V2HomeScreen() {
         ) : null}
         <RegisterCard />
         <HomeShop pet={pet} />
+        <View style={{ marginTop: 8 }}>
+          <RowCard Icon={Gift} title={REFERRAL_HEADLINE} body={`Share your code. You get ${dollars(REFERRAL_REWARD_CENTS)} when a friend's first order ships.`} onPress={() => go("/refer")} />
+        </View>
         <PawpCard style={{ marginTop: 8 }} />
       </View>
     </Page>

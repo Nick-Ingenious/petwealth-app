@@ -1,6 +1,14 @@
 import { timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { alertTeamOfShopifyCancels, deliverQueuedEmails, deliverQueuedPushes, deliverQueuedTexts, queueMailSampleReminders } from "@petwealth/api";
+import {
+  alertTeamOfShopifyCancels,
+  deliverQueuedEmails,
+  deliverQueuedPushes,
+  deliverQueuedTexts,
+  issueReferralRewards,
+  queueMailSampleReminders,
+  storeOptionsFromEnv,
+} from "@petwealth/api";
 import { getEmailSender, type EmailSender } from "@petwealth/integrations/email";
 import { getPushSender } from "@petwealth/integrations/push";
 import { getSmsSender } from "@petwealth/integrations/sms";
@@ -11,7 +19,9 @@ import { getSmsSender } from "@petwealth/integrations/sms";
  * kit status emails and texts (on the way, at the lab, results ready) go
  * out, and where ones that hit a provider outage are retried. It also emails
  * the team (SHOPIFY_CANCEL_ALERT_TO, default support@petwealth.com) about
- * Shopify subscriptions to cancel after a customer deleted their account.
+ * Shopify subscriptions to cancel after a customer deleted their account, and
+ * issues refer-a-friend rewards (a $20 Shopify code, emailed and pushed) once a
+ * referred friend's order has shipped.
  *
  * Email (Resend) and texts (Twilio) are independent: either can be
  * configured without the other.
@@ -44,6 +54,19 @@ async function alertTeamOfCancels(sender: EmailSender, adminUrl: string): Promis
   }
 }
 
+/** Referral rewards, kept apart so a Shopify failure never holds up the rest. Runs before pushes go out. */
+async function issueRewards(sender: EmailSender | null): Promise<number | null> {
+  try {
+    const run = await issueReferralRewards({ store: storeOptionsFromEnv(), sender });
+    for (const f of run.failed) console.error(`[cron:notifications] referral reward ${f.referralId} failed (will retry): ${f.error}`);
+    if (run.skipped) console.warn(`[cron:notifications] referral rewards skipped: ${run.skipped}`);
+    return run.issued;
+  } catch (e) {
+    console.error("[cron:notifications] referral rewards failed (will retry)", e);
+    return null;
+  }
+}
+
 export async function GET(req: NextRequest) {
   if (!authorized(req)) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   let email: EmailSender | null = null;
@@ -63,15 +86,17 @@ export async function GET(req: NextRequest) {
     const emails = email ? await deliverQueuedEmails({ sender: email, limit: 100 }) : null;
     const texts = sms ? await deliverQueuedTexts({ sender: sms, limit: 100 }) : null;
     const cancelAlerts = email ? await alertTeamOfCancels(email, adminUrl(req)) : null;
+    const referralRewards = await issueRewards(email);
     const pushes = await deliverQueuedPushes({ sender: push, limit: 100 });
     console.info(
       `[cron:notifications] reminders=${reminders.queued}` +
         (emails ? ` email sent=${emails.sent} waiting=${emails.waiting} retrying=${emails.retrying} failed=${emails.failed} skipped=${emails.skipped}` : " email=off") +
         (cancelAlerts != null ? ` cancelAlerts=${cancelAlerts}` : "") +
+        (referralRewards != null ? ` referralRewards=${referralRewards}` : "") +
         (texts ? ` sms sent=${texts.sent} waiting=${texts.waiting} retrying=${texts.retrying} failed=${texts.failed} skipped=${texts.skipped}` : " sms=off") +
         ` push(${push.name}) sent=${pushes.sent} waiting=${pushes.waiting} retrying=${pushes.retrying} failed=${pushes.failed} skipped=${pushes.skipped}`,
     );
-    return NextResponse.json({ ok: true, remindersQueued: reminders.queued, email: emails, cancelAlerts, sms: texts, push: pushes });
+    return NextResponse.json({ ok: true, remindersQueued: reminders.queued, email: emails, cancelAlerts, referralRewards, sms: texts, push: pushes });
   } catch (e) {
     console.error("[cron:notifications] failed", e);
     return NextResponse.json({ error: "failed" }, { status: 500 });

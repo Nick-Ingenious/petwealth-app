@@ -3,8 +3,8 @@ import { ActivityIndicator, Linking, Pressable, View } from "react-native";
 import Constants from "expo-constants";
 import { router, useFocusEffect, type Href } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, BellOff, ChevronRight, CircleHelp, LogOut, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react-native";
-import { MEMBERSHIP_PLAN_INFO, dollars } from "@petwealth/domain";
+import { Bell, BellOff, ChevronRight, CircleHelp, Gift, LogOut, Pencil, Plus, ScanLine, ShoppingBag, Sparkles, UserRound, type LucideIcon } from "lucide-react-native";
+import { MEMBERSHIP_PLAN_INFO, REFERRAL_HEADLINE, dollars } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Account } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -179,6 +179,7 @@ export default function V2AccountScreen() {
         )}
         <Row first={pets.length === 0} Icon={ScanLine} title="Register a kit" sub="Scan the tube to link it to your pet" onPress={() => open("/register")} />
         <Row Icon={ShoppingBag} title="Shop tests" sub="Fecal, oral, respiratory or all three" onPress={() => go("/shop")} />
+        <Row Icon={Gift} title="Refer a friend" sub={REFERRAL_HEADLINE} onPress={() => go("/refer")} />
       </List>
 
       <SectionTitle style={{ marginTop: 28 }}>Settings</SectionTitle>

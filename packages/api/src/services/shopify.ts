@@ -48,6 +48,7 @@ import { requirePermission, type StaffContext } from "../context";
 import { invalid } from "../errors";
 import { changeKitStatus } from "./kits";
 import { applySubscriptionContract, endMembershipsForOrder, recordMembershipLines, type ContractResult, type MembershipChange } from "./memberships";
+import { markReferralEarned, recordReferralFromOrder, voidReferralForOrder } from "./referrals";
 
 export interface ShopifyIntakeOptions {
   /** Shopify test orders (bogus gateway) are ignored unless this is true. */
@@ -281,6 +282,7 @@ export async function ingestShopifyOrder(order: NormalizedOrder, opts: ShopifyIn
       });
     }
     const memberships = await recordMembershipLines(tx, order, { orderId: row!.id, customerId: customer.id });
+    await recordReferralFromOrder(tx, order, { orderId: row!.id, customerId: customer.id });
     return { status: "created", orderId: row!.id, orderNumber: row!.number!, kitCount, unmapped, ...(memberships.length ? { memberships } : {}) };
   });
 }
@@ -321,6 +323,7 @@ export async function cancelShopifyOrder(order: NormalizedOrder): Promise<Intake
       .set({ status: "cancelled", cancelledAt: order.cancelledAt ?? new Date(), cancelReason: order.cancelReason })
       .where(eq(s.orders.id, existing.id));
     await endMembershipsForOrder(tx, order.shopifyOrderId, `Order cancelled in Shopify${order.cancelReason ? ` (${order.cancelReason})` : ""}`);
+    await voidReferralForOrder(tx, existing.id, "Order cancelled before it shipped");
     await recordEvent(tx, {
       entityType: "order",
       entityId: existing.id,
@@ -361,6 +364,7 @@ export async function refundShopifyOrder(order: NormalizedOrder): Promise<Intake
     }
     await tx.update(s.orders).set({ status: "refunded" }).where(eq(s.orders.id, existing.id));
     await endMembershipsForOrder(tx, order.shopifyOrderId, "Order refunded in Shopify");
+    await voidReferralForOrder(tx, existing.id, "Order refunded before it shipped");
     await recordEvent(tx, {
       entityType: "order",
       entityId: existing.id,
@@ -548,6 +552,9 @@ export async function syncShopifyFulfillment(f: NormalizedFulfillment): Promise<
         payload: { reason: `Shopify fulfilment ${f.name ?? f.shopifyFulfillmentId} was ${f.state}. Check the kits' status by hand.` },
       });
     }
+
+    // A referred friend's order on its way earns the referrer their reward.
+    if (f.state === "shipped" || f.state === "delivered") await markReferralEarned(tx, order.id, f.occurredAt);
 
     // The order is fulfilled once nothing is left waiting to ship.
     if (order.status === "open") {

@@ -52,6 +52,8 @@ export const shopifyOrderPayloadSchema = z.object({
   total_tax: money,
   total_price: money,
   total_shipping_price_set: moneySet,
+  /** Codes the buyer entered (a referral code, a promo). */
+  discount_codes: z.array(z.object({ code: z.string() })).nullish(),
   /** Comma-separated, e.g. "Wholesale, Faire". */
   tags: z.string().nullish(),
   /** The sales channel that created the order ("web", "faire", "shopify_draft_order"). */
@@ -106,6 +108,8 @@ export interface NormalizedOrder {
   currency: string;
   subtotalCents: number;
   discountCents: number;
+  /** Discount codes used, upper-cased. */
+  discountCodes: string[];
   shippingCents: number;
   taxCents: number;
   totalCents: number;
@@ -180,6 +184,7 @@ export function normalizeShopifyOrder(payload: unknown): NormalizedOrder {
     currency: o.currency,
     subtotalCents: o.subtotal_price,
     discountCents: o.total_discounts,
+    discountCodes: [...new Set((o.discount_codes ?? []).map((d) => d.code.trim().toUpperCase()).filter(Boolean))],
     shippingCents: o.total_shipping_price_set?.shop_money.amount ?? 0,
     taxCents: o.total_tax,
     totalCents: o.total_price,
