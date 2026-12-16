@@ -89,10 +89,13 @@ const chip = (on: boolean) =>
     on ? "border-[#0E4655] bg-[#0E4655] text-white" : "border-[#19242B]/15 bg-white text-[#19242B] hover:border-[#19242B]/35"
   }`;
 
+/** The pet's full log, behind "See all" on the log card. */
+const logHref = (petId: string) => `/v2/plan/log?pet=${petId}` as never;
+
 /**
  * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" logs today in one tap; a symptom
- * opens a note and a save button. Plan lists the entries (`full`); Home shows the latest one and
- * links to the rest.
+ * opens a note and a save button. Plan lists the newest few entries (`full`) and Home the latest
+ * one; both link to the full log, so a long log never pushes the rest of the screen down.
  */
 export function LogCard({ log, petName, full = false }: { log: PetLog; petName: string; full?: boolean }) {
   const { petId, today } = log;
@@ -109,6 +112,9 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
   const day = brushed === log.brush.brushedToday ? log.brush.current : brushed ? log.brush.current + 1 : Math.max(0, log.brush.current - 1);
   const symptoms = more ? PET_SYMPTOMS : PET_SYMPTOMS.slice(0, 3);
   const latest = entries[0];
+  // Deleting here takes the entry off the total straight away too.
+  const total = log.count - (log.entries.length - entries.length);
+  const shown = entries.length;
 
   const brush = () =>
     start(async () => {
@@ -142,7 +148,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[19px] font-bold">Log for {petName}</h2>
         {!full && log.count ? (
-          <Link href={`/v2/plan?pet=${petId}`} className="shrink-0 text-[14.5px] font-semibold text-[#0E4655] underline-offset-4 hover:underline">
+          <Link href={logHref(petId)} className="shrink-0 text-[14.5px] font-semibold text-[#0E4655] underline-offset-4 hover:underline">
             See all
           </Link>
         ) : null}
@@ -203,37 +209,97 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
       {full && entries.length ? (
         <ul className="mt-5 border-t border-[#19242B]/[0.07]">
           {entries.map((l) => (
-            <li key={l.id} className="flex items-start gap-3 border-b border-[#19242B]/[0.07] py-3 last:border-b-0">
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px]">
-                  <span className="font-semibold">{l.label}</span>
-                  <span className="text-[#4A5565]"> · {relativeDay(l.day, today)}</span>
-                </span>
-                {l.note ? <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">{l.note}</span> : null}
-              </span>
-              <button
-                type="button"
-                onClick={() => del(l.id)}
-                aria-label={`Remove ${l.label}, ${relativeDay(l.day, today)}`}
-                className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#4A5565] hover:bg-[#19242B]/5"
-              >
-                <Trash2 className="size-[18px]" />
-              </button>
-            </li>
+            <EntryRow key={l.id} entry={l} when={relativeDay(l.day, today)} onRemove={() => del(l.id)} />
           ))}
         </ul>
       ) : null}
+      {full && shown < total ? (
+        <Link
+          href={logHref(petId)}
+          className="mt-1 flex min-h-11 items-center gap-2 border-t border-[#19242B]/[0.07] pt-3 text-[14.5px] font-semibold text-[#0E4655] underline-offset-4 hover:underline"
+        >
+          See all {total} entries <ArrowRight className="size-4" />
+        </Link>
+      ) : null}
       {!full && latest ? (
-        <Link href={`/v2/plan?pet=${petId}`} className="mt-4 flex items-center gap-3 border-t border-[#19242B]/[0.07] pt-4 text-[14.5px]">
+        <Link href={logHref(petId)} className="mt-4 flex items-center gap-3 border-t border-[#19242B]/[0.07] pt-4 text-[14.5px]">
           <span className="min-w-0 flex-1">
             <span className="text-[#4A5565]">Latest: </span>
             <span className="font-semibold">{latest.label}</span>
             <span className="text-[#4A5565]"> · {relativeDay(latest.day, today)}</span>
           </span>
-          <span className="shrink-0 text-[13.5px] text-[#4A5565]">{log.count} logged</span>
+          <span className="shrink-0 text-[13.5px] text-[#4A5565]">{total} logged</span>
           <ArrowRight className="size-4 shrink-0 text-[#4A5565]" />
         </Link>
       ) : null}
+    </section>
+  );
+}
+
+function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][number]; when: string; onRemove: () => void }) {
+  return (
+    <li className="flex items-start gap-3 border-b border-[#19242B]/[0.07] py-3 last:border-b-0">
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px]">
+          <span className="font-semibold">{l.label}</span>
+          {when ? <span className="text-[#4A5565]"> · {when}</span> : null}
+        </span>
+        {l.note ? <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">{l.note}</span> : null}
+      </span>
+      <button
+        type="button"
+        onClick={onRemove}
+        aria-label={`Remove ${l.label}${when ? `, ${when}` : ""}`}
+        className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#4A5565] hover:bg-[#19242B]/5"
+      >
+        <Trash2 className="size-[18px]" />
+      </button>
+    </li>
+  );
+}
+
+/** Every entry in the pet's log, newest first, under a heading per day. Entries can be removed here too. */
+export function LogHistory({ log }: { log: PetLog }) {
+  const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
+  const [error, setError] = useState<string | null>(null);
+  const [, start] = useTransition();
+
+  const del = (id: string) =>
+    start(async () => {
+      setError(null);
+      remove(id);
+      const res = await deletePetLogAction(id);
+      if (!res.ok) setError(res.error);
+    });
+
+  const days: { day: string; items: PetLog["entries"] }[] = [];
+  for (const e of entries) {
+    const last = days.at(-1);
+    if (last?.day === e.day) last.items.push(e);
+    else days.push({ day: e.day, items: [e] });
+  }
+
+  return (
+    <section className="mt-6 rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
+      {error ? (
+        <p role="alert" className="mb-3 text-[14px] text-[#B4440F]">
+          {error}
+        </p>
+      ) : null}
+      {days.length ? (
+        days.map((d, n) => (
+          <div key={d.day} className={n ? "mt-5" : ""}>
+            <h2 className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">{relativeDay(d.day, log.today)}</h2>
+            <ul className="mt-1 border-t border-[#19242B]/[0.07]">
+              {d.items.map((l) => (
+                <EntryRow key={l.id} entry={l} when="" onRemove={() => del(l.id)} />
+              ))}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Symptoms and notes you log show up here.</p>
+      )}
     </section>
   );
 }

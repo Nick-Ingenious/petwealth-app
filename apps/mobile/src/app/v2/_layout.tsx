@@ -12,6 +12,7 @@ export default function V2Layout() {
         <Stack.Screen name="index" options={{ animation: "none", statusBarStyle: "light" }} />
         <Stack.Screen name="results/index" options={{ animation: "none", statusBarStyle: "dark" }} />
         <Stack.Screen name="plan/index" options={{ animation: "none", statusBarStyle: "light" }} />
+        <Stack.Screen name="plan/log" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="account" options={{ animation: "none", statusBarStyle: "dark" }} />
         <Stack.Screen name="results/[code]" options={{ statusBarStyle: "light" }} />
         <Stack.Screen name="kits/[code]" options={{ statusBarStyle: "dark" }} />

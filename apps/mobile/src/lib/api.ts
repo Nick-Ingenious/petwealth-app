@@ -12,6 +12,7 @@ import type {
   getReferralSummary,
   getAppV2Plan,
   getPetLog,
+  getPetLogHistory,
   getMyKit,
   getMyPickupDays,
   getMyLabReport,
@@ -77,6 +78,7 @@ export type RenewingMemberships = Res<typeof myRenewingMemberships>;
 /** The log card on Plan and Home: today's brush and recent entries. */
 export type V2Plan = Res<typeof getAppV2Plan>;
 export type V2PetLog = Res<typeof getPetLog>;
+export type V2PetLogHistory = Res<typeof getPetLogHistory>;
 export type V2Notifications = Res<typeof getAppV2Notifications>;
 export type V2Referral = Res<typeof getReferralSummary>;
 export interface V2PlanCheckout {

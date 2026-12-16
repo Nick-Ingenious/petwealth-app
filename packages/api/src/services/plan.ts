@@ -99,8 +99,10 @@ export interface AppV2Plan {
 
 /** How far back a brush, symptom or note can be logged. */
 const LOG_BACKFILL_DAYS = 7;
-/** How many entries the log card carries. */
-const LOG_ENTRIES = 20;
+/** How many entries the log card carries (the full log has the rest). */
+const LOG_ENTRIES = 3;
+/** How many entries the full log carries: years of daily logging. */
+const LOG_HISTORY_ENTRIES = 1000;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -293,12 +295,12 @@ export async function getAppV2Plan(ctx: CustomerContext, petId?: string | null, 
   };
 }
 
-async function petLog(petId: string, today: string): Promise<PetLog> {
+async function petLog(petId: string, today: string, limit = LOG_ENTRIES): Promise<PetLog> {
   const db = getDb();
   const notBrush = and(eq(s.petLogs.petId, petId), ne(s.petLogs.kind, "brush"));
   const [brushDays, rows, [total]] = await Promise.all([
     db.select({ day: s.petLogs.day }).from(s.petLogs).where(and(eq(s.petLogs.petId, petId), eq(s.petLogs.kind, "brush"))).orderBy(desc(s.petLogs.day)).limit(400),
-    db.select().from(s.petLogs).where(notBrush).orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt)).limit(LOG_ENTRIES),
+    db.select().from(s.petLogs).where(notBrush).orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt)).limit(limit),
     db.select({ n: count() }).from(s.petLogs).where(notBrush),
   ]);
   const { current, brushedToday } = brushStreak(brushDays.map((b) => b.day), today);
@@ -322,6 +324,12 @@ async function petLog(petId: string, today: string): Promise<PetLog> {
 export async function getPetLog(ctx: CustomerContext, petId: unknown, now = new Date()): Promise<PetLog> {
   const pet = await ownPet(ctx.customerId, petId);
   return petLog(pet.id, planDay(now));
+}
+
+/** A pet's whole log, newest first: the "See all" screen behind the log card. */
+export async function getPetLogHistory(ctx: CustomerContext, petId: unknown, now = new Date()): Promise<PetLog & { petName: string }> {
+  const pet = await ownPet(ctx.customerId, petId);
+  return { ...(await petLog(pet.id, planDay(now), LOG_HISTORY_ENTRIES)), petName: pet.name };
 }
 
 // ── Write ──────────────────────────────────────────────────────────────
