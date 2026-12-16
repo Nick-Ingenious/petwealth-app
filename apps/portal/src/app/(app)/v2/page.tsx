@@ -1,11 +1,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus, ScanLine } from "lucide-react";
-import { getAppV2Home, getPetLog, myMemberships, petStatusFrom, type MyMembership } from "@petwealth/api";
-import { MEMBERSHIP_PLAN_INFO, V2_LAB_FOOTNOTE, dollars, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline } from "@petwealth/domain";
+import { getAppV2Home, getPetLog, myMemberships, petStatusFrom, shopOffer, storeOptionsFromEnv, type MyMembership } from "@petwealth/api";
+import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, V2_LAB_FOOTNOTE, type Species, dollars, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline } from "@petwealth/domain";
 import { PetPicker } from "@/components/v2/pet-picker";
 import { LogCard } from "@/components/v2/plan";
-import { PANEL_WORD, aKit, monthYear } from "@/components/v2/shop-copy";
+import { PANEL_WORD, aKit, monthYear, productImage } from "@/components/v2/shop-copy";
 import { Avatar, Card, Display, Eyebrow, FindingsBar, HeroBackdrop, PawpCard, ShopCard, Shell, StatusDot, href, resultColor } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
@@ -142,13 +142,52 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
             <LogCard log={await getPetLog(ctx, pet.id)} petName={pet.name} />
             <MembershipCard pet={pet} membership={membership} />
             <RegisterCard />
-            <ShopCard pet={pet.id} />
+            <HomeShop pet={pet} />
           </div>
         </div>
 
         <PawpCard className="mt-9" />
       </div>
     </Shell>
+  );
+}
+
+/**
+ * "Test one area anytime": the one-off kits for this pet's species as a row of cards, each opening
+ * the Shop. If the store can't be read, it's the plain "Test something new" card.
+ */
+async function HomeShop({ pet }: { pet: { id: string; species: Species } }) {
+  const items = await shopOffer(pet.species, storeOptionsFromEnv()).catch((e: unknown) => {
+    console.error("home shop failed", e instanceof Error ? e.message : e);
+    return [];
+  });
+  if (!items.length) return <ShopCard pet={pet.id} />;
+  const shop = href(`/shop?pet=${pet.id}`);
+  return (
+    <section className="pt-2">
+      <div className="flex items-baseline justify-between">
+        <h2 className="text-[19px] font-bold tracking-[-0.01em]">Test one area anytime</h2>
+        <Link href={shop} className="text-[14px] font-semibold text-[#0E4655]">
+          Shop all
+        </Link>
+      </div>
+      <p className="mb-3 mt-1 text-[14px] text-[#4A5565]">One kit at a time, no membership needed.</p>
+      <div className="-mx-5 flex gap-3 overflow-x-auto px-5 pb-3 lg:mx-0 lg:px-0">
+        {items.map((it) => {
+          const name = it.testType === "complete" ? "Complete Health Kit" : `${PANEL_LABEL[it.testType]} Health Kit`;
+          return (
+            <Link key={it.testType} href={shop} aria-label={`${name}, ${dollars(it.priceCents)}`} className="w-[156px] shrink-0 rounded-[24px] bg-white p-3 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
+              <span className="relative block aspect-[4/3] rounded-[16px] bg-[#EFE7DC]">
+                <Image src={productImage(pet.species, it.testType)} alt="" fill sizes="156px" className="object-contain p-2" />
+              </span>
+              <span className="mt-2.5 block text-[14.5px] font-bold leading-[18px]">{name}</span>
+              <span className="mt-0.5 block text-[14px] text-[#4A5565]">{dollars(it.priceCents)}</span>
+              {it.testType === "complete" ? <span className="mt-0.5 block text-[12.5px] font-semibold text-[#0E4655]">Save {dollars(COMPLETE_KIT_SAVE_CENTS)}</span> : null}
+            </Link>
+          );
+        })}
+      </div>
+    </section>
   );
 }
 

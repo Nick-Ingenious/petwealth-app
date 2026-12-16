@@ -5,21 +5,11 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react-native";
-import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, productBlurb, productName, productStat, type Species, type TestType } from "@petwealth/domain";
+import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, productBlurb, productName, productStat, type Species } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2ShopItem } from "@/lib/api";
+import { KIT_IMAGES } from "@/components/v2/kit-images";
 import { Avatar, Back, Display, Eyebrow, Page, PageLoading, darkGradient, go, openCheckout, softShadow, v2 } from "@/components/v2/ui";
-
-const IMAGES: Record<`${Species}-${TestType}`, number> = {
-  "dog-fecal": require("../../../assets/kits/dog-fecal.webp"),
-  "dog-oral": require("../../../assets/kits/dog-oral.webp"),
-  "dog-respiratory": require("../../../assets/kits/dog-respiratory.webp"),
-  "dog-complete": require("../../../assets/home/explore-box.png"),
-  "cat-fecal": require("../../../assets/kits/cat-fecal.webp"),
-  "cat-oral": require("../../../assets/kits/cat-oral.webp"),
-  "cat-respiratory": require("../../../assets/kits/cat-respiratory.webp"),
-  "cat-complete": require("../../../assets/home/explore-box.png"),
-};
 
 /** One-off kits (the Complete Health Kit first), checked out on the store. */
 export default function V2ShopScreen() {
@@ -98,7 +88,7 @@ export default function V2ShopScreen() {
           {shop.data.items.map((it) => (
             <View key={it.testType} style={{ overflow: "hidden", borderRadius: 28, backgroundColor: "#FFFFFF", ...softShadow }}>
               <View style={{ aspectRatio: 4 / 3, backgroundColor: "#EFE7DC" }}>
-                <Image source={IMAGES[`${species}-${it.testType}`]} style={{ flex: 1, margin: 16 }} contentFit="contain" accessibilityIgnoresInvertColors />
+                <Image source={KIT_IMAGES[`${species}-${it.testType}`]} style={{ flex: 1, margin: 16 }} contentFit="contain" accessibilityIgnoresInvertColors />
                 {it.testType === "complete" ? (
                   <View style={{ position: "absolute", left: 16, top: 16, borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 12, paddingVertical: 4 }}>
                     <T weight="bold" size={13}>{`Save ${dollars(COMPLETE_KIT_SAVE_CENTS)}`}</T>
