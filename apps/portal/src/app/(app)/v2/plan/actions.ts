@@ -12,6 +12,7 @@ async function v2<T>(fn: (ctx: CustomerContext) => Promise<T>): Promise<ActionRe
   });
   if (result.ok) {
     revalidatePath("/v2/plan");
+    revalidatePath("/v2/plan/log");
     revalidatePath("/v2"); // Home's log card
   }
   return result;

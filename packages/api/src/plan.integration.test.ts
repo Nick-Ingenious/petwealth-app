@@ -9,7 +9,7 @@ import { and, eq, getDb, schema as s } from "@petwealth/db";
 import { addDays, planDay, type Panel, type TargetResult } from "@petwealth/domain";
 import { TestPushSender } from "@petwealth/integrations/push";
 import type { CustomerContext } from "./context";
-import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, myResultNextSteps, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
+import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, getPetLogHistory, myResultNextSteps, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
 import { deliverQueuedPushes } from "./services/push";
 import { freshKitCode } from "./test-kit-codes";
 
@@ -175,6 +175,22 @@ describe.skipIf(!run)("v2 plan", () => {
 
     await expect(setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, -7), brushed: true }, NOW)).rejects.toMatchObject({ status: 422 });
     await expect(setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, 1), brushed: true }, NOW)).rejects.toMatchObject({ status: 422 });
+  });
+
+  it("keeps the log card short and the full log whole", async () => {
+    const { ctx, pet } = await customerWithPet();
+    for (let i = 0; i < 5; i++) await addPetLog(ctx, { petId: pet.id, kind: "note", note: `Note ${i}`, day: addDays(TODAY, -i) }, NOW);
+
+    const card = await getPetLog(ctx, pet.id, NOW);
+    expect(card.count).toBe(5);
+    expect(card.entries.map((e) => e.note)).toEqual(["Note 0", "Note 1", "Note 2"]);
+
+    const all = await getPetLogHistory(ctx, pet.id, NOW);
+    expect(all).toMatchObject({ petId: pet.id, petName: "Kaia", count: 5 });
+    expect(all.entries.map((e) => e.note)).toEqual(["Note 0", "Note 1", "Note 2", "Note 3", "Note 4"]);
+
+    const other = await customerWithPet("Milo");
+    await expect(getPetLogHistory(other.ctx, pet.id, NOW)).rejects.toMatchObject({ status: 404 });
   });
 
   it("logs symptoms and notes, newest first, and deletes them", async () => {

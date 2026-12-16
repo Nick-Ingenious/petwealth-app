@@ -7,6 +7,7 @@ import {
   deletePetLog,
   getAppV2Plan,
   getPetLog,
+  getPetLogHistory,
   setBrushed,
   setPlanItemChecked,
   canSeeAppV2,
@@ -147,6 +148,10 @@ const handler = createMobileApi([
   route("GET", "v2/plan/:petId/log", async (ctx, { params }) => {
     await requireAppV2Api(ctx);
     return getPetLog(ctx, params.petId);
+  }),
+  route("GET", "v2/plan/:petId/history", async (ctx, { params }) => {
+    await requireAppV2Api(ctx);
+    return getPetLogHistory(ctx, params.petId);
   }),
   route("POST", "v2/plan/:petId/items", async (ctx, { params, body }) => {
     await requireAppV2Api(ctx);

@@ -26,6 +26,7 @@ describe("plan days", () => {
     expect(relativeDay("2026-12-14", "2026-12-14")).toBe("Today");
     expect(relativeDay("2026-12-13", "2026-12-14")).toBe("Yesterday");
     expect(relativeDay("2026-12-09", "2026-12-14")).toBe("Dec 9");
+    expect(relativeDay("2026-12-09", "2027-01-04")).toBe("Dec 9, 2026");
   });
 });
 

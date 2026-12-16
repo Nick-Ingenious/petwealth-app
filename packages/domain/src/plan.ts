@@ -70,7 +70,9 @@ export function planMonth(day: string): string {
 export function relativeDay(day: string, today: string): string {
   if (day === today) return "Today";
   if (day === addDays(today, -1)) return "Yesterday";
-  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
+  // A day from an earlier year carries the year, so a long log never mixes up two Decembers.
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : "numeric";
+  return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year, timeZone: "UTC" }).format(new Date(`${day}T12:00:00Z`));
 }
 
 // ── Streak ─────────────────────────────────────────────────────────────

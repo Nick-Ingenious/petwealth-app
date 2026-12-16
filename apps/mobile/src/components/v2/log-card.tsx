@@ -8,10 +8,14 @@ import { errorMessage, useApi, type V2PetLog } from "@/lib/api";
 import { fonts } from "@/lib/theme";
 import { go, softShadow, v2 } from "./ui";
 
+/** The pet's full log, behind "See all" on the log card. */
+export const logHref = (petId: string) => `/plan/log?pet=${petId}`;
+
 /**
  * "Log for Kaia", the same card on Plan and Home (as on the portal): "Brushed teeth" logs today in
- * one tap; a symptom opens a note and a save button. Plan lists the entries (`full`); Home shows
- * the latest one and links to the rest. Every change refreshes both screens.
+ * one tap; a symptom opens a note and a save button. Plan lists the newest few entries (`full`)
+ * and Home the latest one; both link to the full log, so a long log never pushes the rest of the
+ * screen down. Every change refreshes both screens.
  */
 export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName: string; full?: boolean }) {
   const api = useApi();
@@ -40,6 +44,8 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
   const day = brushed === log.brush.brushedToday ? log.brush.current : brushed ? log.brush.current + 1 : Math.max(0, log.brush.current - 1);
   const entries = log.entries.filter((e) => !removed.includes(e.id));
   const latest = entries[0];
+  // Deleting here takes the entry off the total straight away too.
+  const total = log.count - (log.entries.length - entries.length);
   const symptoms = more ? PET_SYMPTOMS : PET_SYMPTOMS.slice(0, 3);
 
   const brush = () => {
@@ -71,7 +77,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
         <T weight="bold" size={19} accessibilityRole="header" style={{ flexShrink: 1 }}>{`Log for ${petName}`}</T>
         {!full && log.count ? (
-          <Pressable accessibilityRole="link" hitSlop={10} onPress={() => go(`/plan?pet=${petId}`)}>
+          <Pressable accessibilityRole="link" hitSlop={10} onPress={() => go(logHref(petId))}>
             <T weight="semibold" size={14.5} color={v2.teal}>
               See all
             </T>
@@ -135,36 +141,24 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
       {full && entries.length ? (
         <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: v2.line }}>
           {entries.map((l, n) => (
-            <View key={l.id} style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: n ? 1 : 0, borderTopColor: v2.line }}>
-              <View style={{ flex: 1 }}>
-                <T size={15}>
-                  <T weight="semibold" size={15}>
-                    {l.label}
-                  </T>
-                  <T size={15} color={v2.body}>{` · ${relativeDay(l.day, today)}`}</T>
-                </T>
-                {l.note ? (
-                  <T size={14} color={v2.body} style={{ marginTop: 2, lineHeight: 21 }}>
-                    {l.note}
-                  </T>
-                ) : null}
-              </View>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Remove ${l.label}, ${relativeDay(l.day, today)}`}
-                onPress={() => remove(l.id)}
-                style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginTop: -10 }}
-              >
-                <Trash2 size={18} color={v2.body} />
-              </Pressable>
-            </View>
+            <EntryRow key={l.id} entry={l} when={relativeDay(l.day, today)} first={!n} onRemove={() => remove(l.id)} />
           ))}
         </View>
+      ) : null}
+      {full && entries.length < total ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => go(logHref(petId))}
+          style={{ marginTop: 4, minHeight: 44, paddingTop: 8, borderTopWidth: 1, borderTopColor: v2.line, flexDirection: "row", alignItems: "center", gap: 8 }}
+        >
+          <T weight="semibold" size={14.5} color={v2.teal}>{`See all ${total} entries`}</T>
+          <ArrowRight size={16} color={v2.teal} />
+        </Pressable>
       ) : null}
       {!full && latest ? (
         <Pressable
           accessibilityRole="link"
-          onPress={() => go(`/plan?pet=${petId}`)}
+          onPress={() => go(logHref(petId))}
           style={{ marginTop: 16, paddingTop: 16, borderTopWidth: 1, borderTopColor: v2.line, flexDirection: "row", alignItems: "center", gap: 12 }}
         >
           <T size={14.5} style={{ flex: 1 }}>
@@ -176,7 +170,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
             </T>
             <T size={14.5} color={v2.body}>{` · ${relativeDay(latest.day, today)}`}</T>
           </T>
-          <T size={13.5} color={v2.body}>{`${log.count} logged`}</T>
+          <T size={13.5} color={v2.body}>{`${total} logged`}</T>
           <ArrowRight size={16} color={v2.body} />
         </Pressable>
       ) : null}
@@ -197,5 +191,34 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
         {label}
       </T>
     </Pressable>
+  );
+}
+
+/** One symptom or note, with its remove button. `when` is left out under a day heading. */
+export function EntryRow({ entry: l, when, first, onRemove }: { entry: V2PetLog["entries"][number]; when?: string; first?: boolean; onRemove: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: first ? 0 : 1, borderTopColor: v2.line }}>
+      <View style={{ flex: 1 }}>
+        <T size={15}>
+          <T weight="semibold" size={15}>
+            {l.label}
+          </T>
+          {when ? <T size={15} color={v2.body}>{` · ${when}`}</T> : null}
+        </T>
+        {l.note ? (
+          <T size={14} color={v2.body} style={{ marginTop: 2, lineHeight: 21 }}>
+            {l.note}
+          </T>
+        ) : null}
+      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Remove ${l.label}${when ? `, ${when}` : ""}`}
+        onPress={onRemove}
+        style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginTop: -10 }}
+      >
+        <Trash2 size={18} color={v2.body} />
+      </Pressable>
+    </View>
   );
 }
