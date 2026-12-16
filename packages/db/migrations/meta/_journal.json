@@ -218,6 +218,13 @@
       "when": 1797357568840,
       "tag": "0030_membership_cancel_pending",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797378980201,
+      "tag": "0031_membership_cancel_alerted",
+      "breakpoints": true
     }
   ]
 }

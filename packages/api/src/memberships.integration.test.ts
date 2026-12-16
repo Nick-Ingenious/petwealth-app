@@ -11,7 +11,9 @@ import type { Panel, TargetResult } from "@petwealth/domain";
 import type { ShopifyTopic } from "@petwealth/integrations/shopify";
 import type { CustomerContext } from "./context";
 import { freshKitCode } from "./test-kit-codes";
+import { TestEmailSender, type EmailMessage, type EmailSender } from "@petwealth/integrations/email";
 import {
+  alertTeamOfShopifyCancels,
   checkoutFormFor,
   checkoutPath,
   clearStoreCatalogCache,
@@ -282,6 +284,27 @@ describe.skipIf(!run)("memberships (db)", () => {
       .from(s.events)
       .where(and(eq(s.events.entityId, mine!.id), eq(s.events.type, "order.needs_attention")));
     expect(flags).toHaveLength(1);
+
+    // The team gets one email for it; a failed send leaves it for the next cron run.
+    const adminUrl = "https://admin.example.test";
+    const failing: EmailSender = { name: "test", send: async (_: EmailMessage) => Promise.reject(new Error("Resend is down")) };
+    await expect(alertTeamOfShopifyCancels({ sender: failing, adminUrl })).rejects.toThrow("Resend is down");
+    const [stillDue] = await getDb().select().from(s.memberships).where(eq(s.memberships.id, m!.id));
+    expect(stillDue!.shopifyCancelAlertedAt).toBeNull();
+
+    const sender = new TestEmailSender();
+    const alert = await alertTeamOfShopifyCancels({ sender, adminUrl });
+    expect(alert.alerted).toBeGreaterThanOrEqual(1);
+    expect(sender.sent).toHaveLength(1);
+    expect(sender.sent[0]!.to).toBe("support@petwealth.com");
+    expect(sender.sent[0]!.subject).toMatch(/^\d+ Shopify subscriptions? to cancel$/);
+    expect(sender.sent[0]!.text).toContain(`Complete membership (dog), order ${order.name}, contract `);
+    expect(sender.sent[0]!.html).toContain(`href="${adminUrl}/orders/${mine!.id}"`);
+    const [alerted] = await getDb().select().from(s.memberships).where(eq(s.memberships.id, m!.id));
+    expect(alerted!.shopifyCancelAlertedAt).toBeInstanceOf(Date);
+    const again = new TestEmailSender();
+    await alertTeamOfShopifyCancels({ sender: again, adminUrl, to: "ops@example.test" });
+    expect(again.sent.every((e) => !e.text.includes(String(order.name)))).toBe(true);
 
     // The team cancels it in Shopify: it leaves the list.
     const out = await deliver({ id: contractId, status: "CANCELLED", origin_order_id: order.id }, "subscription_contracts/cancel");
