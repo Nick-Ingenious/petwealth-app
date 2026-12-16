@@ -1,13 +1,14 @@
-import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from "react-native";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowLeftRight, ArrowRight, BadgeCheck, Package, Plus } from "lucide-react-native";
-import { MEMBERSHIP_PLAN_INFO, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
+import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, aKit, dollars, longDate, monthYear, V2_LAB_FOOTNOTE, V2_MAX_PET_CHIPS, V2_PANEL_NAME, v2Counts, v2Date, v2Headline, v2PetStatus } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
-import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2PetLog } from "@/lib/api";
+import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2Pet, type V2PetLog, type V2ShopItem } from "@/lib/api";
+import { KIT_IMAGES } from "@/components/v2/kit-images";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { LogCard } from "@/components/v2/log-card";
 import { PetPicker } from "@/components/v2/pet-picker";
@@ -24,10 +25,12 @@ import {
   PawpCard,
   RegisterCard,
   RowCard,
+  SectionTitle,
   ShopCard,
   StatusDot,
   go,
   resultColor,
+  softShadow,
   v2,
 } from "@/components/v2/ui";
 
@@ -199,10 +202,64 @@ export default function V2HomeScreen() {
           <RowCard Icon={BadgeCheck} title="Make it a membership" body={`Test ${pet.name} twice a year and save up to ${dollars(MEMBERSHIP_PLAN_INFO.complete.saveCents)}.`} onPress={() => go(`/membership?pet=${pet.id}`)} />
         ) : null}
         <RegisterCard />
-        <ShopCard pet={pet.id} />
+        <HomeShop pet={pet} />
         <PawpCard style={{ marginTop: 8 }} />
       </View>
     </Page>
+  );
+}
+
+/**
+ * "Test one area anytime": the one-off kits for this pet's species as a row of cards, each opening
+ * the Shop. Like the log, it waits for its own read; until then (or if the shop is down) it's the
+ * plain "Test something new" card.
+ */
+function HomeShop({ pet }: { pet: Pick<V2Pet, "id" | "species"> }) {
+  const api = useApi();
+  const shop = useQuery({ queryKey: keys.v2Shop(pet.species), queryFn: () => api.get<{ items: V2ShopItem[] }>(`v2/shop?species=${pet.species}`) });
+  const items = shop.data?.items ?? [];
+  if (!items.length) return <ShopCard pet={pet.id} />;
+  return (
+    <View style={{ marginTop: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" }}>
+        <SectionTitle>Test one area anytime</SectionTitle>
+        <Pressable accessibilityRole="link" hitSlop={12} onPress={() => go(`/shop?pet=${pet.id}`)}>
+          <T weight="semibold" size={14} color={v2.teal}>
+            Shop all
+          </T>
+        </Pressable>
+      </View>
+      <T size={14} color={v2.body} style={{ marginTop: -6, marginBottom: 12 }}>
+        One kit at a time, no membership needed.
+      </T>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -20 }} contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 12, gap: 12 }}>
+        {items.map((it) => {
+          const name = it.testType === "complete" ? "Complete Health Kit" : `${PANEL_LABEL[it.testType]} Health Kit`;
+          return (
+            <Pressable
+              key={it.testType}
+              accessibilityRole="link"
+              accessibilityLabel={`${name}, ${dollars(it.priceCents)}`}
+              onPress={() => go(`/shop?pet=${pet.id}`)}
+              style={{ width: 156, borderRadius: 24, backgroundColor: "#FFFFFF", padding: 12, ...softShadow }}
+            >
+              <View style={{ aspectRatio: 4 / 3, borderRadius: 16, backgroundColor: "#EFE7DC", padding: 8 }}>
+                <Image source={KIT_IMAGES[`${pet.species}-${it.testType}`]} style={{ flex: 1 }} contentFit="contain" accessibilityIgnoresInvertColors />
+              </View>
+              <T weight="bold" size={14.5} style={{ marginTop: 10, lineHeight: 18 }}>
+                {name}
+              </T>
+              <T size={14} color={v2.body} style={{ marginTop: 2 }}>
+                {dollars(it.priceCents)}
+              </T>
+              {it.testType === "complete" ? (
+                <T weight="semibold" size={12.5} color={v2.teal} style={{ marginTop: 2 }}>{`Save ${dollars(COMPLETE_KIT_SAVE_CENTS)}`}</T>
+              ) : null}
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+    </View>
   );
 }
 
