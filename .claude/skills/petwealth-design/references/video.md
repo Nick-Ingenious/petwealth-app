@@ -42,7 +42,7 @@ Recurring overlays:
 ## Audio
 
 - Native sound plus first-person voiceover (real or AI voice). Generated R&B or lo-fi music; foley (thuds, paper swish) on product moments.
-- **Voiceover at 1.0x by default.** Don't speed voices up unless Anya asks for it.
+- **Voiceover at 1.0x by default.** Don't speed voices up unless the person you're working with asks for it.
 - Commercial-safe generated or licensed music only. Never trending songs in paid ads.
 
 ## Editing rules

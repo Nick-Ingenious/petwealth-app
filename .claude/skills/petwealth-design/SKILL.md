@@ -56,7 +56,7 @@ Petwealth makes premium at-home health testing for dogs and cats: vet-grade PCR 
 - **Check your own work visually before showing it.** Screenshot every frame you touched, compare against the original design or reference at the same size (desktop and mobile for web/email), and fix spacing, alignment and sizing yourself first.
 - **Report briefly.** Lead with what changed, include a screenshot or link, and end with the one question that needs an answer. Don't publish, send, schedule or go live in any platform (Klaviyo, Shopify, Meta) without the owner's OK.
 
-**Approvals:** Anya signs off on everything (ads, emails, video, web and PDP changes, decks, sales materials, social) before it exports, launches, sends or goes live. Everything follows the six checkpoints: brand voice, scientific review, copy review, design review, final check, approval. If a claim or stat feels uncertain, review it internally before it goes live.
+**Approvals:** The person who asked for the work signs off on it (ads, emails, video, web and PDP changes, decks, sales materials, social) before it exports, launches, sends or goes live. Don't route work to anyone else for approval unless they ask. Everything follows the six checkpoints: brand voice, scientific review, copy review, design review, final check, approval. If a claim or stat feels uncertain, review it internally before it goes live.
 
 ## Fonts at a glance
 
