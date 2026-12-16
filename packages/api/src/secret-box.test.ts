@@ -17,7 +17,8 @@ describe("secret box", () => {
     const sealed = sealSecret("x", key);
     expect(() => openSecret(sealed, randomBytes(32))).toThrow();
     const parts = sealed.split(".");
-    parts[3] = Buffer.from("y").toString("base64url");
+    // Flip every bit, so the tampered value always differs (a fixed "y" matched 1 time in 256).
+    parts[3] = Buffer.from(Buffer.from(parts[3]!, "base64url").map((b) => b ^ 0xff)).toString("base64url");
     expect(() => openSecret(parts.join("."), key)).toThrow();
   });
 
