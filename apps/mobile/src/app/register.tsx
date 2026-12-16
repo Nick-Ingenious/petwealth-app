@@ -3,7 +3,19 @@ import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, TextInput
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Check, Lightbulb, Plus, ScanLine, Trash2 } from "lucide-react-native";
-import { MAX_KITS_PER_MAILER, PANEL_LABEL, SPECIES_LABEL, kitCodeFromQr, normalizeKitCode, type Panel, type Species } from "@petwealth/domain";
+import {
+  MAX_KITS_PER_MAILER,
+  PANEL_LABEL,
+  SPECIES_LABEL,
+  kitCodeFromQr,
+  normalizeKitCode,
+  parseRegisterParams,
+  petForCheckedKit,
+  registerReturnPath,
+  type Panel,
+  type RegisterDraftRow,
+  type Species,
+} from "@petwealth/domain";
 import { Button, ErrorBanner, Header, KitImage, LoadError, Loading, PetAvatar, Screen, T } from "@/components/ui";
 import { Scanner } from "@/components/kit/scanner";
 import { AddressFields, emptyAddress, type AddressValues } from "@/components/forms/fields";
@@ -12,6 +24,8 @@ import { errorMessage, keys, useApi, type Home, type KitCheck, type Profile } fr
 import { colors, fonts } from "@/lib/theme";
 
 interface Row {
+  /** Stable for the row's life, so a slow check or a removed row never lands on another kit. */
+  key: number;
   code: string;
   state: "empty" | "checking" | "ok" | "error";
   species?: Species;
@@ -20,25 +34,19 @@ interface Row {
   petId: string;
 }
 
-const emptyRow = (): Row => ({ code: "", state: "empty", petId: "" });
-
-/** `?kit=A`, `?kits=A,B` or `?code=A` (repeated or comma separated), deduplicated, at most 10. */
-function codesFrom(params: Record<string, string | string[] | undefined>): string[] {
-  const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(","));
-  return [...new Set([...list(params.kits), ...list(params.kit), ...list(params.code)])].filter(Boolean).slice(0, 10);
-}
+const emptyRow = (key: number): Row => ({ key, code: "", state: "empty", petId: "" });
 
 /**
  * Kit activation. The tube's QR code can deep-link here as /register?kit=FRES-001-937;
- * ?kits=A,B keeps scanned codes when returning from Add Pet, which appends ?pet=<new id>.
+ * ?kits=A:petId,B&for=B keeps each kit and its pet when returning from Add Pet, which appends ?pet=<new id>.
  */
 export default function RegisterScreen() {
-  const params = useLocalSearchParams<{ kit?: string | string[]; kits?: string | string[]; code?: string | string[]; pet?: string | string[] }>();
+  const params = useLocalSearchParams<{ kit?: string | string[]; kits?: string | string[]; code?: string | string[]; pet?: string | string[]; for?: string | string[] }>();
   const api = useApi();
   const home = useQuery({ queryKey: keys.home, queryFn: () => api.get<Home>("home") });
   // No address on file means no FedEx label: the form asks for one instead of failing at the end.
   const profile = useQuery({ queryKey: keys.profile, queryFn: () => api.get<Profile>("profile") });
-  const newPetId = (Array.isArray(params.pet) ? params.pet.at(-1) : params.pet) ?? null;
+  const { rows: initialRows, newPetId, newPetFor } = parseRegisterParams(params);
 
   // Coming back from Add Pet: make sure the new pet is in the list.
   const refetchHome = home.refetch;
@@ -65,16 +73,29 @@ export default function RegisterScreen() {
       <T size={19} color={colors.zinc500} style={{ marginTop: 16, marginBottom: 32 }}>
         Each tube you scan shows up here. Tell us which pet each kit is for; no tracking number needed, your shipping label is made for you.
       </T>
-      <RegisterForm pets={home.data.pets} initialCodes={codesFrom(params)} newPetId={newPetId} needsAddress={profile.data.addresses.length === 0} />
+      <RegisterForm pets={home.data.pets} initialRows={initialRows} newPetId={newPetId} newPetFor={newPetFor} needsAddress={profile.data.addresses.length === 0} />
       </Screen>
     </KeyboardAvoidingView>
   );
 }
 
-function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Home["pets"]; initialCodes: string[]; newPetId: string | null; needsAddress: boolean }) {
+function RegisterForm({
+  pets,
+  initialRows,
+  newPetId,
+  newPetFor,
+  needsAddress,
+}: {
+  pets: Home["pets"];
+  initialRows: RegisterDraftRow[];
+  newPetId: string | null;
+  newPetFor: string | null;
+  needsAddress: boolean;
+}) {
   const api = useApi();
   const qc = useQueryClient();
-  const [rows, setRows] = useState<Row[]>(initialCodes.length ? initialCodes.map((code) => ({ ...emptyRow(), code })) : [emptyRow()]);
+  const [rows, setRows] = useState<Row[]>(initialRows.length ? initialRows.map((r, i) => ({ ...emptyRow(i), code: r.code, petId: r.petId })) : [emptyRow(0)]);
+  const nextKey = useRef(Math.max(initialRows.length, 1));
   const [scanFor, setScanFor] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [address, setAddress] = useState<AddressValues>(emptyAddress);
@@ -84,44 +105,33 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
   const petsRef = useRef(pets);
   petsRef.current = pets;
 
-  const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+  // Every change names its row by key and touches that row only.
+  const update = (key: number, patch: Partial<Row>) => setRows((r) => r.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
   const check = useCallback(
-    async (i: number, raw: string) => {
+    async (key: number, raw: string) => {
       const code = normalizeKitCode(raw);
-      if (!code) return update(i, { state: "empty" });
-      update(i, { code, state: "checking" });
+      if (!code) return update(key, { state: "empty" });
+      update(key, { code, state: "checking" });
       let d: KitCheck;
       try {
         d = await api.post<KitCheck>("kits/check", { code });
       } catch (e) {
-        return update(i, { state: "error", message: errorMessage(e) });
+        return update(key, { state: "error", message: errorMessage(e) });
       }
-      if (!d.ok) return update(i, { state: "error", message: d.message });
+      if (!d.ok) return update(key, { state: "error", message: d.message });
       setRows((all) => {
-        if (all.some((r, j) => j !== i && r.code === d.code && r.state === "ok")) {
-          return all.map((r, j) => (j === i ? { ...r, state: "error", message: "You've already added this kit." } : r));
+        if (all.some((r) => r.key !== key && r.code === d.code && r.state === "ok")) {
+          return all.map((r) => (r.key === key ? { ...r, state: "error", message: "You've already added this kit." } : r));
         }
-        const list = petsRef.current;
-        return all.map((r, j) => {
-          if (j !== i) return r;
-          const matching = list.filter((p) => p.species === d.species);
-          const keep = list.find((p) => p.id === r.petId)?.species === d.species;
-          // A pet just added from this screen wins; otherwise auto-pick when there's only one match.
-          const fresh = newPetId ? matching.find((p) => p.id === newPetId) : undefined;
-          return {
-            ...r,
-            code: d.code,
-            state: "ok" as const,
-            species: d.species,
-            panel: d.panel,
-            message: undefined,
-            petId: keep ? r.petId : fresh ? fresh.id : matching.length === 1 ? matching[0]!.id : "",
-          };
+        return all.map((r) => {
+          if (r.key !== key) return r;
+          const petId = petForCheckedKit({ code: d.code, species: d.species, currentPetId: r.petId, pets: petsRef.current, newPetId, newPetFor });
+          return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId };
         });
       });
     },
-    [api, newPetId],
+    [api, newPetId, newPetFor],
   );
 
   // Validate codes that arrived via the QR link (?kit=…) or after adding a pet.
@@ -129,7 +139,7 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
   useEffect(() => {
     if (checkedInitial.current) return;
     checkedInitial.current = true;
-    rows.forEach((r, i) => r.code && r.state === "empty" && check(i, r.code));
+    rows.forEach((r) => r.code && r.state === "empty" && check(r.key, r.code));
   }, [rows, check]);
 
   const ready = rows.filter((r) => r.state === "ok" && r.petId);
@@ -152,10 +162,10 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
     }
   };
 
-  const addPet = (species?: Species) => {
-    const kits = rows.map((r) => r.code).filter(Boolean).join(",");
-    const back = `/register${kits ? `?kits=${encodeURIComponent(kits)}` : ""}`;
-    router.push({ pathname: "/pets/new", params: { ...(species ? { species } : {}), returnTo: back } });
+  // The way back carries every kit's pet, and which kit the new pet is for.
+  const addPet = (forRow: Row) => {
+    const back = registerReturnPath(rows, forRow.code);
+    router.push({ pathname: "/pets/new", params: { ...(forRow.species ? { species: forRow.species } : {}), returnTo: back } });
   };
 
   return (
@@ -163,13 +173,13 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
       {rows.map((row, i) => {
         const choices = row.species ? pets.filter((p) => p.species === row.species) : [];
         return (
-          <View key={i} style={{ borderRadius: 24, backgroundColor: colors.paper, padding: 20, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
+          <View key={row.key} style={{ borderRadius: 24, backgroundColor: colors.paper, padding: 20, shadowColor: "#000", shadowOpacity: 0.05, shadowRadius: 3, shadowOffset: { width: 0, height: 1 }, elevation: 1 }}>
             <View style={{ marginBottom: 16, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
               <T weight="semibold" size={23} accessibilityRole="header">
                 Kit #{i + 1}
               </T>
               {rows.length > 1 ? (
-                <Pressable accessibilityRole="button" accessibilityLabel={`Remove kit ${i + 1}`} hitSlop={8} onPress={() => setRows((r) => r.filter((_, j) => j !== i))} style={{ padding: 8 }}>
+                <Pressable accessibilityRole="button" accessibilityLabel={`Remove kit ${i + 1}`} hitSlop={8} onPress={() => setRows((r) => r.filter((x) => x.key !== row.key))} style={{ padding: 8 }}>
                   <Trash2 size={20} color="#A1A1AA" />
                 </Pressable>
               ) : null}
@@ -184,9 +194,9 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
               </T>
               <TextInput
                 value={row.code}
-                onChangeText={(t) => update(i, { code: t.toUpperCase(), state: "empty", message: undefined })}
-                onEndEditing={(e) => check(i, e.nativeEvent.text)}
-                onSubmitEditing={(e) => check(i, e.nativeEvent.text)}
+                onChangeText={(t) => update(row.key, { code: t.toUpperCase(), state: "empty", message: undefined })}
+                onEndEditing={(e) => check(row.key, e.nativeEvent.text)}
+                onSubmitEditing={(e) => check(row.key, e.nativeEvent.text)}
                 placeholder="FRES-001-937"
                 placeholderTextColor={colors.faint}
                 autoCapitalize="characters"
@@ -214,7 +224,7 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel="Scan the QR code on the tube"
-                    onPress={() => setScanFor(i)}
+                    onPress={() => setScanFor(row.key)}
                     style={{ height: 40, flexDirection: "row", alignItems: "center", gap: 6, borderRadius: 999, backgroundColor: colors.lilac100, paddingHorizontal: 14 }}
                   >
                     <ScanLine size={20} color={colors.ink} />
@@ -259,7 +269,7 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
                         accessibilityRole="radio"
                         accessibilityState={{ selected: on }}
                         accessibilityLabel={p.name}
-                        onPress={() => update(i, { petId: p.id })}
+                        onPress={() => update(row.key, { petId: p.id })}
                         style={{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 24, borderWidth: 2, borderColor: on ? "#6366F1" : colors.zinc100, backgroundColor: on ? "rgba(238,242,255,0.6)" : colors.paper, padding: 16 }}
                       >
                         <PetAvatar name={p.name} photoUrl={p.photoUrl} species={p.species} size={56} />
@@ -278,7 +288,7 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
                 <Button
                   title={choices.length ? "Add another pet" : "Add Pet to Kit"}
                   variant={choices.length ? "outline" : "lilac"}
-                  onPress={() => addPet(row.species)}
+                  onPress={() => addPet(row)}
                   icon={<Plus size={20} color={colors.ink} />}
                   style={{ marginTop: 12 }}
                 />
@@ -292,7 +302,7 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
         <T weight="semibold" size={28} style={{ marginBottom: 12 }}>
           Have another test kit?
         </T>
-        <Button title="Enter Kit ID" variant="outline" disabled={rows.length >= MAX_KITS_PER_MAILER} onPress={() => setRows((r) => [...r, emptyRow()])} />
+        <Button title="Enter Kit ID" variant="outline" disabled={rows.length >= MAX_KITS_PER_MAILER} onPress={() => setRows((r) => [...r, emptyRow(nextKey.current++)])} />
       </View>
 
       <View style={{ flexDirection: "row", gap: 12, borderRadius: 24, backgroundColor: colors.sun50, padding: 20 }}>
@@ -329,9 +339,9 @@ function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Ho
         visible={scanFor !== null}
         onClose={() => setScanFor(null)}
         onResult={(value) => {
-          const i = scanFor;
+          const key = scanFor;
           setScanFor(null);
-          if (i !== null) check(i, kitCodeFromQr(value));
+          if (key !== null) check(key, kitCodeFromQr(value));
         }}
       />
     </View>

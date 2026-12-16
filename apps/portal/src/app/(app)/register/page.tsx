@@ -1,4 +1,5 @@
 import { getProfile, listMyPets } from "@petwealth/api";
+import { parseRegisterParams, registerReturnPath } from "@petwealth/domain";
 import { Header, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
 import { RegisterForm } from "./register-form";
@@ -7,14 +8,12 @@ export const metadata = { title: "Activate your kits" };
 
 /**
  * Kit activation. The tube's QR code can deep-link here as /register?kit=FRES-001-937;
- * ?kits=A,B is used to keep scanned codes when returning from Add Pet.
+ * ?kits=A:petId,B&for=B keeps each kit and its pet when returning from Add Pet, which appends ?pet=<new id>.
  */
 export default async function RegisterPage({ searchParams }: PageProps<"/register">) {
   const sp = await searchParams;
-  const list = (v: string | string[] | undefined) => (Array.isArray(v) ? v : v ? [v] : []).flatMap((x) => x.split(","));
-  const initialCodes = [...new Set([...list(sp.kits), ...list(sp.kit), ...list(sp.code)])].filter(Boolean).slice(0, 10);
-  const ctx = await requireCustomer({ next: `/register${initialCodes.length ? `?kits=${encodeURIComponent(initialCodes.join(","))}` : ""}` });
-  const newPetId = list(sp.pet).at(-1) ?? null;
+  const { rows: initialRows, newPetId, newPetFor } = parseRegisterParams(sp);
+  const ctx = await requireCustomer({ next: registerReturnPath(initialRows, null) });
   const [pets, profile] = await Promise.all([listMyPets(ctx), getProfile(ctx)]);
   return (
     <Screen>
@@ -28,8 +27,9 @@ export default async function RegisterPage({ searchParams }: PageProps<"/registe
       </p>
       <RegisterForm
         pets={pets.map((p) => ({ id: p.id, name: p.name, species: p.species, breed: p.breed, sex: p.sex, weightLbs: p.weightLbs }))}
-        initialCodes={initialCodes}
+        initialRows={initialRows}
         newPetId={newPetId}
+        newPetFor={newPetFor}
         needsAddress={profile.addresses.length === 0}
       />
     </Screen>

@@ -2,9 +2,20 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState, useTransition, type ChangeEvent } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition, type ChangeEvent } from "react";
 import { ArrowRight, Check, Lightbulb, Loader2, Plus, ScanLine, Trash2 } from "lucide-react";
-import { MAX_KITS_PER_MAILER, PANEL_LABEL, SPECIES_LABEL, kitCodeFromQr, normalizeKitCode, type Panel, type Species } from "@petwealth/domain";
+import {
+  MAX_KITS_PER_MAILER,
+  PANEL_LABEL,
+  SPECIES_LABEL,
+  kitCodeFromQr,
+  normalizeKitCode,
+  petForCheckedKit,
+  registerReturnPath,
+  type Panel,
+  type RegisterDraftRow,
+  type Species,
+} from "@petwealth/domain";
 import { cn } from "@petwealth/ui";
 import { KitImage } from "@/components/brand";
 import { PrimaryButton, TextField } from "@/components/fields";
@@ -20,6 +31,8 @@ interface Pet {
   weightLbs: number | null;
 }
 interface Row {
+  /** Stable for the row's life, so a slow check or a removed row never lands on another kit. */
+  key: number;
   code: string;
   state: "empty" | "checking" | "ok" | "error";
   species?: Species;
@@ -28,12 +41,25 @@ interface Row {
   petId: string;
 }
 
-const emptyRow = (): Row => ({ code: "", state: "empty", petId: "" });
+const emptyRow = (key: number): Row => ({ key, code: "", state: "empty", petId: "" });
 const emptyAddress: AddressInput = { line1: "", line2: "", city: "", region: "", postalCode: "" };
 
-export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { pets: Pet[]; initialCodes: string[]; newPetId: string | null; needsAddress: boolean }) {
+export function RegisterForm({
+  pets,
+  initialRows,
+  newPetId,
+  newPetFor,
+  needsAddress,
+}: {
+  pets: Pet[];
+  initialRows: RegisterDraftRow[];
+  newPetId: string | null;
+  newPetFor: string | null;
+  needsAddress: boolean;
+}) {
   const router = useRouter();
-  const [rows, setRows] = useState<Row[]>(initialCodes.length ? initialCodes.map((code) => ({ ...emptyRow(), code })) : [emptyRow()]);
+  const [rows, setRows] = useState<Row[]>(initialRows.length ? initialRows.map((r, i) => ({ ...emptyRow(i), code: r.code, petId: r.petId })) : [emptyRow(0)]);
+  const nextKey = useRef(Math.max(initialRows.length, 1));
   const [scanFor, setScanFor] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   // No address on file means no FedEx label: ask for it here instead of failing at the end.
@@ -44,34 +70,32 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
   const [scannable, setScannable] = useState(false);
   useEffect(() => setScannable(canScanInApp()), []);
 
-  const update = (i: number, patch: Partial<Row>) => setRows((r) => r.map((row, j) => (j === i ? { ...row, ...patch } : row)));
+  // Every change names its row by key and touches that row only.
+  const update = (key: number, patch: Partial<Row>) => setRows((r) => r.map((row) => (row.key === key ? { ...row, ...patch } : row)));
 
-  const check = useCallback(async (i: number, raw: string) => {
+  const check = useCallback(async (key: number, raw: string) => {
     const code = normalizeKitCode(raw);
-    if (!code) return update(i, { state: "empty" });
-    update(i, { code, state: "checking" });
+    if (!code) return update(key, { state: "empty" });
+    update(key, { code, state: "checking" });
     const res = await checkKitAction(code);
-    if (!res.ok) return update(i, { state: "error", message: res.error });
-    if (!res.data.ok) return update(i, { state: "error", message: res.data.message });
+    if (!res.ok) return update(key, { state: "error", message: res.error });
+    if (!res.data.ok) return update(key, { state: "error", message: res.data.message });
     const d = res.data; // narrowed: a valid, available kit code
     setRows((all) => {
-      if (all.some((r, j) => j !== i && r.code === d.code && r.state === "ok")) {
-        return all.map((r, j) => (j === i ? { ...r, state: "error", message: "You've already added this kit." } : r));
+      if (all.some((r) => r.key !== key && r.code === d.code && r.state === "ok")) {
+        return all.map((r) => (r.key === key ? { ...r, state: "error", message: "You've already added this kit." } : r));
       }
-      return all.map((r, j) => {
-        if (j !== i) return r;
-        const matching = pets.filter((p) => p.species === d.species);
-        const keep = pets.find((p) => p.id === r.petId)?.species === d.species;
-        // A pet just added from this screen wins; otherwise auto-pick when there's only one match.
-        const fresh = newPetId && matching.find((p) => p.id === newPetId);
-        return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId: keep ? r.petId : fresh ? fresh.id : matching.length === 1 ? matching[0]!.id : "" };
+      return all.map((r) => {
+        if (r.key !== key) return r;
+        const petId = petForCheckedKit({ code: d.code, species: d.species, currentPetId: r.petId, pets, newPetId, newPetFor });
+        return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId };
       });
     });
-  }, [pets, newPetId]);
+  }, [pets, newPetId, newPetFor]);
 
   // Validate codes that arrived via the QR link (?kit=…) or after adding a pet.
   useEffect(() => {
-    rows.forEach((r, i) => r.code && r.state === "empty" && check(i, r.code));
+    rows.forEach((r) => r.code && r.state === "empty" && check(r.key, r.code));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -93,10 +117,10 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
       router.push(`/kits/${res.data.firstCode}?registered=1` as never);
     });
 
-  const addPetHref = (species?: Species) => {
-    const kits = rows.map((r) => r.code).filter(Boolean).join(",");
-    const back = `/register${kits ? `?kits=${encodeURIComponent(kits)}` : ""}`;
-    return `/pets/new?${species ? `species=${species}&` : ""}returnTo=${encodeURIComponent(back)}`;
+  // The way back carries every kit's pet, and which kit the new pet is for.
+  const addPetHref = (forRow: Row) => {
+    const back = registerReturnPath(rows, forRow.code);
+    return `/pets/new?${forRow.species ? `species=${forRow.species}&` : ""}returnTo=${encodeURIComponent(back)}`;
   };
 
   return (
@@ -104,11 +128,11 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
       {rows.map((row, i) => {
         const choices = row.species ? pets.filter((p) => p.species === row.species) : [];
         return (
-          <section key={i} className="rounded-3xl bg-white p-5 shadow-sm">
+          <section key={row.key} className="rounded-3xl bg-white p-5 shadow-sm">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-2xl font-semibold">Kit #{i + 1}</h2>
               {rows.length > 1 ? (
-                <button type="button" onClick={() => setRows((r) => r.filter((_, j) => j !== i))} aria-label={`Remove kit ${i + 1}`} className="p-2 text-zinc-400">
+                <button type="button" onClick={() => setRows((r) => r.filter((x) => x.key !== row.key))} aria-label={`Remove kit ${i + 1}`} className="p-2 text-zinc-400">
                   <Trash2 className="size-5" />
                 </button>
               ) : null}
@@ -119,9 +143,9 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
               </span>
               <input
                 value={row.code}
-                onChange={(e) => update(i, { code: e.target.value.toUpperCase(), state: "empty", message: undefined })}
-                onBlur={(e) => check(i, e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), check(i, (e.target as HTMLInputElement).value))}
+                onChange={(e) => update(row.key, { code: e.target.value.toUpperCase(), state: "empty", message: undefined })}
+                onBlur={(e) => check(row.key, e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), check(row.key, (e.target as HTMLInputElement).value))}
                 placeholder="FRES-001-937"
                 autoCapitalize="characters"
                 autoComplete="off"
@@ -133,7 +157,7 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
                 {scannable && row.state !== "ok" && row.state !== "checking" ? (
                   <button
                     type="button"
-                    onClick={() => setScanFor(i)}
+                    onClick={() => setScanFor(row.key)}
                     className="flex h-10 items-center gap-1.5 rounded-full bg-lilac-100 px-3.5 text-base font-semibold text-ink"
                     aria-label="Scan the QR code on the tube"
                   >
@@ -160,7 +184,7 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
                 <div className="space-y-2">
                   {choices.map((p) => (
                     <label key={p.id} className={cn("flex cursor-pointer items-center gap-4 rounded-3xl border-2 p-4", row.petId === p.id ? "border-indigo-500 bg-indigo-50/60" : "border-zinc-100")}>
-                      <input type="radio" name={`pet-${i}`} className="sr-only" checked={row.petId === p.id} onChange={() => update(i, { petId: p.id })} />
+                      <input type="radio" name={`pet-${row.key}`} className="sr-only" checked={row.petId === p.id} onChange={() => update(row.key, { petId: p.id })} />
                       <span className="grid size-14 shrink-0 place-items-center rounded-full bg-lilac-100 text-2xl" aria-hidden>{p.species === "dog" ? "🐶" : "🐱"}</span>
                       <span>
                         <span className="block text-xl font-semibold">{p.name}</span>
@@ -169,7 +193,7 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
                     </label>
                   ))}
                 </div>
-                <Link href={addPetHref(row.species) as never} className={cn("mt-3 flex h-14 items-center justify-center gap-2 rounded-full text-lg font-semibold", choices.length ? "border border-zinc-200 bg-white" : "bg-lilac-300")}>
+                <Link href={addPetHref(row) as never} className={cn("mt-3 flex h-14 items-center justify-center gap-2 rounded-full text-lg font-semibold", choices.length ? "border border-zinc-200 bg-white" : "bg-lilac-300")}>
                   <Plus className="size-5" /> {choices.length ? "Add another pet" : "Add Pet to Kit"}
                 </Link>
               </div>
@@ -183,7 +207,7 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
         <button
           type="button"
           disabled={rows.length >= MAX_KITS_PER_MAILER}
-          onClick={() => setRows((r) => [...r, emptyRow()])}
+          onClick={() => setRows((r) => [...r, emptyRow(nextKey.current++)])}
           className="flex h-14 w-full items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold disabled:opacity-50"
         >
           Enter Kit ID
@@ -220,9 +244,9 @@ export function RegisterForm({ pets, initialCodes, newPetId, needsAddress }: { p
         <Scanner
           onClose={() => setScanFor(null)}
           onResult={(value) => {
-            const i = scanFor;
+            const key = scanFor;
             setScanFor(null);
-            check(i, kitCodeFromQr(value));
+            check(key, kitCodeFromQr(value));
           }}
         />
       ) : null}
