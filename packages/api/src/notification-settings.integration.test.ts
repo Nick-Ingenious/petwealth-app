@@ -23,7 +23,7 @@ async function customerWithApp(name = "Kaia") {
   const email = `notify.${randomInt(1e9)}@example.com`;
   const [c] = await db.insert(s.customers).values({ email, firstName: "Sam" }).returning();
   const [pet] = await db.insert(s.pets).values({ customerId: c!.id, name, species: "dog" }).returning();
-  await db.insert(s.pushTokens).values({ customerId: c!.id, token: `ExponentPushToken[notify${randomInt(1e9)}]`, platform: "ios" });
+  await db.insert(s.pushTokens).values({ customerId: c!.id, token: `ExponentPushToken[notify${randomInt(1e9)}]`, platform: "ios", appVersion: "1.0.2" });
   const ctx: CustomerContext = { kind: "customer", customerId: c!.id, email, needsOnboarding: false };
   return { ctx, pet: pet! };
 }

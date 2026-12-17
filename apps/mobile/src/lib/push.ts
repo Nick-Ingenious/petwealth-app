@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppState, Platform } from "react-native";
+import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
@@ -46,7 +47,8 @@ export async function registerDevice(post: (path: string, body: unknown) => Prom
   try {
     const token = await getPushToken();
     if (!token || registeredToken) return;
-    await post("push-tokens", { token, platform: Platform.OS });
+    // The version tells the portal this phone has the v2 screens, so v2 pushes (log reminders) can reach it.
+    await post("push-tokens", { token, platform: Platform.OS, appVersion: Application.nativeApplicationVersion });
     registeredToken = token;
   } catch (e) {
     console.warn("[push] registration failed", e instanceof Error ? e.message : e);

@@ -137,7 +137,12 @@ describe.skipIf(!run)("refer a friend (db)", () => {
     const shop = fakeShopify();
     const { code } = await ensureReferralCode(referrer.id, shop.store);
     const db = getDb();
-    await db.insert(s.pushTokens).values({ customerId: referrer.id, token: `ExponentPushToken[${randomUUID()}]`, platform: "ios" });
+    const newPhone = `ExponentPushToken[${randomUUID()}]`;
+    await db.insert(s.pushTokens).values([
+      { customerId: referrer.id, token: newPhone, platform: "ios", appVersion: "1.0.2" },
+      // An older app has no Refer a friend screen, so the push skips it.
+      { customerId: referrer.id, token: `ExponentPushToken[${randomUUID()}]`, platform: "ios", appVersion: null },
+    ]);
 
     // Typed in lower case at checkout: still theirs.
     const order = friendOrder([code.toLowerCase()]);
@@ -179,7 +184,7 @@ describe.skipIf(!run)("refer a friend (db)", () => {
     const push: PushSender = { name: "test", send: async (m) => (pushes.push(m), m.to.map((token) => ({ token, ok: true as const, id: randomUUID() }))) };
     await deliverQueuedPushes({ sender: push, ids: [queued!.id], now: () => Date.now() + 10 * 60_000 });
     expect(pushes).toEqual([
-      expect.objectContaining({ title: "You earned $20", body: "Your friend's order is on its way. Your $20 code is in the app.", data: { path: "/v2/refer" } }),
+      expect.objectContaining({ to: [newPhone], title: "You earned $20", body: "Your friend's order is on its way. Your $20 code is in the app.", data: { path: "/v2/refer" } }),
     ]);
 
     // Running again issues nothing more.

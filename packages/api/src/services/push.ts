@@ -12,7 +12,7 @@
  * (kits that change together share one push), and dropped after a day.
  */
 import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
-import { REFERRAL_REWARD_CENTS, dollars, pushAllowed } from "@petwealth/domain";
+import { REFERRAL_REWARD_CENTS, appVersionHasV2, dollars, pushAllowed } from "@petwealth/domain";
 import { PushError, isExpoPushToken, type PushSender } from "@petwealth/integrations/push";
 import { type CustomerContext } from "../context";
 import { invalid } from "../errors";
@@ -28,6 +28,8 @@ export const PUSH_SETTLE_MS = 2 * 60 * 1000;
 export const PUSH_STALE_MS = 24 * 60 * 60 * 1000;
 
 const STATUS_PUSHES: PushTemplate[] = ["kit_in_transit", "kit_received", "results_ready"];
+/** Pushes that open v2 screens: only sent to devices on an app version that has them. */
+export const V2_PUSHES: PushTemplate[] = ["log_reminder", "referral_reward"];
 const STILL_IN: Partial<Record<PushTemplate, string[]>> = {
   kit_in_transit: ["in_transit"],
   results_ready: ["completed"],
@@ -38,14 +40,22 @@ const isTemplate = (t: string): t is PushTemplate => (PUSH_TEMPLATES as readonly
 // ── Devices ─────────────────────────────────────────────────────────────
 
 /** The app registers its push token after sign-in. A token moves to whoever signed in on the device last. */
-export async function savePushToken(ctx: CustomerContext, input: { token?: unknown; platform?: unknown }) {
+export async function savePushToken(ctx: CustomerContext, input: { token?: unknown; platform?: unknown; appVersion?: unknown }) {
   if (!isExpoPushToken(input.token)) throw invalid("That isn't a push token.");
   const platform = input.platform === "ios" || input.platform === "android" ? input.platform : "unknown";
+  // Sent from 1.0.2 on; older builds leave it out, so their devices only get pushes the old app can open.
+  const appVersion = typeof input.appVersion === "string" && /^[\d.]{1,20}$/.test(input.appVersion) ? input.appVersion : null;
   await getDb()
     .insert(s.pushTokens)
-    .values({ customerId: ctx.customerId, token: input.token, platform })
-    .onConflictDoUpdate({ target: s.pushTokens.token, set: { customerId: ctx.customerId, platform, lastSeenAt: new Date() } });
+    .values({ customerId: ctx.customerId, token: input.token, platform, appVersion })
+    .onConflictDoUpdate({ target: s.pushTokens.token, set: { customerId: ctx.customerId, platform, appVersion, lastSeenAt: new Date() } });
   return { ok: true as const };
+}
+
+/** Whether the customer has the app on a device that can open v2 screens (1.0.2 or later). */
+export async function hasV2Device(customerId: string, db: DbOrTx = getDb()): Promise<boolean> {
+  const devices = await db.select({ appVersion: s.pushTokens.appVersion }).from(s.pushTokens).where(eq(s.pushTokens.customerId, customerId));
+  return devices.some((d) => appVersionHasV2(d.appVersion));
 }
 
 /** Sign-out: stop sending to this device. */
@@ -200,9 +210,15 @@ export async function deliverQueuedPushes(opts: { sender: PushSender; ids?: stri
       await skip("Turned off in notification settings");
       continue;
     }
-    const devices = await db.select().from(s.pushTokens).where(eq(s.pushTokens.customerId, customer.id));
-    if (!devices.length) {
+    const all = await db.select().from(s.pushTokens).where(eq(s.pushTokens.customerId, customer.id));
+    if (!all.length) {
       await skip("No devices with the app");
+      continue;
+    }
+    // A push that opens a v2 screen skips devices on an older app, which doesn't have it.
+    const devices = V2_PUSHES.includes(first.template as PushTemplate) ? all.filter((d) => appVersionHasV2(d.appVersion)) : all;
+    if (!devices.length) {
+      await skip("No devices on an app version with this screen");
       continue;
     }
 
