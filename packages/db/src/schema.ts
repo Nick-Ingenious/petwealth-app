@@ -839,6 +839,8 @@ export const pushTokens = pgTable(
     /** Expo push token, e.g. ExponentPushToken[xxxxxxxx]. */
     token: text().notNull().unique(),
     platform: text().notNull(),
+    /** The app's version ("1.0.2") when it last registered; null for builds before 1.0.2 sent it. */
+    appVersion: text(),
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     ...timestamps,
   },

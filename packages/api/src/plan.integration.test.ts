@@ -230,9 +230,9 @@ describe.skipIf(!run)("v2 plan", () => {
     const env = { APP_V2: "all" };
     const now = new Date(); // queueing and delivery read the clock
     const today = planDay(now);
-    const withApp = async (name: string) => {
+    const withApp = async (name: string, appVersion: string | null = "1.0.2") => {
       const c = await customerWithPet(name);
-      await getDb().insert(s.pushTokens).values({ customerId: c.ctx.customerId, token: `ExponentPushToken[plan${randomInt(1e9)}]`, platform: "ios" });
+      await getDb().insert(s.pushTokens).values({ customerId: c.ctx.customerId, token: `ExponentPushToken[plan${randomInt(1e9)}]`, platform: "ios", appVersion });
       return c;
     };
     const { ctx, pet } = await withApp("Kaia");
@@ -276,5 +276,11 @@ describe.skipIf(!run)("v2 plan", () => {
     await addPetLog(noApp.ctx, { petId: noApp.pet.id, kind: "note", note: "hi", day: addDays(today, -1) }, now);
     await queueLogReminders({ now, env });
     expect(await mine(noApp.ctx.customerId)).toHaveLength(0);
+
+    // Only an older app (1.0.1, no Plan screen): no reminder.
+    const oldApp = await withApp("Ziggy", "1.0.1");
+    await addPetLog(oldApp.ctx, { petId: oldApp.pet.id, kind: "note", note: "from the web", day: addDays(today, -1) }, now);
+    await queueLogReminders({ now, env });
+    expect(await mine(oldApp.ctx.customerId)).toHaveLength(0);
   });
 });

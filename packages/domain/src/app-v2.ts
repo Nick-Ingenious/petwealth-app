@@ -147,3 +147,23 @@ export const V2_MAX_PET_CHIPS = 4;
 export function v2Date(iso: string, withYear = true): string {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}), timeZone: "America/New_York" }).format(new Date(iso));
 }
+
+/** The first app version with the v2 screens (Plan, log, Refer a friend). */
+export const APP_V2_MIN_VERSION = "1.0.2";
+
+/**
+ * Whether an app version ("1.0.2") has the v2 screens. A missing or odd version (builds before
+ * 1.0.2 didn't send one) counts as no, so pushes that open v2 screens never reach an older app.
+ */
+export function appVersionHasV2(version: string | null | undefined): boolean {
+  const parse = (v: string) => (/^\d+(\.\d+){0,2}$/.test(v) ? v.split(".").map(Number) : null);
+  const have = version ? parse(version.trim()) : null;
+  const need = parse(APP_V2_MIN_VERSION)!;
+  if (!have) return false;
+  for (let i = 0; i < 3; i++) {
+    const a = have[i] ?? 0;
+    const b = need[i] ?? 0;
+    if (a !== b) return a > b;
+  }
+  return true;
+}
