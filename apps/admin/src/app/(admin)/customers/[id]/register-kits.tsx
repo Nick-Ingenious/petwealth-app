@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { MAX_KITS_PER_MAILER, SPECIES_LABEL, normalizeKitCode, parseKitCode, type Species } from "@petwealth/domain";
+import { MAX_KITS_PER_MAILER, SPECIES_LABEL, clearAutoPicked, normalizeKitCode, parseKitCode, type Species } from "@petwealth/domain";
 import { Button, Input, Select } from "@petwealth/ui";
 import { registerKitsAction } from "./kit-actions";
 
@@ -12,12 +12,15 @@ interface Pet {
   species: Species;
 }
 
+/** `autoPicked`: we chose the pet because it's the only one that fits, so it's cleared once there's a second kit. */
+const emptyRow = { kitCode: "", petId: "", autoPicked: false };
+
 /**
  * Staff version of the customer "Activate your kits" screen: scan tubes, pick
  * the pet for each, and everything registered together gets one return mailer.
  */
 export function RegisterKits({ customerId, pets }: { customerId: string; pets: Pet[] }) {
-  const [rows, setRows] = useState([{ kitCode: "", petId: "" }]);
+  const [rows, setRows] = useState([emptyRow]);
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -35,7 +38,7 @@ export function RegisterKits({ customerId, pets }: { customerId: string; pets: P
         return;
       }
       const d = res.data;
-      setRows([{ kitCode: "", petId: "" }]);
+      setRows([emptyRow]);
       setMessage(
         d.label.status === "label_created"
           ? { ok: true, text: `Registered ${d.kits.length} kit${d.kits.length > 1 ? "s" : ""}. Return mailer ${d.rmaNumber} is ready.` }
@@ -59,7 +62,8 @@ export function RegisterKits({ customerId, pets }: { customerId: string; pets: P
                   const p = parseKitCode(e.target.value);
                   const keep = p && pets.find((x) => x.id === row.petId)?.species === p.species;
                   const only = p ? pets.filter((x) => x.species === p.species) : [];
-                  update(i, { kitCode: e.target.value, petId: keep ? row.petId : only.length === 1 ? only[0]!.id : "" });
+                  const auto = !keep && rows.length === 1 && only.length === 1;
+                  update(i, { kitCode: e.target.value, petId: keep ? row.petId : auto ? only[0]!.id : "", autoPicked: auto || (Boolean(keep) && row.autoPicked) });
                 }}
                 className="font-mono"
                 autoComplete="off"
@@ -67,7 +71,7 @@ export function RegisterKits({ customerId, pets }: { customerId: string; pets: P
               {row.kitCode && !parsed ? <p className="mt-1 text-xs text-red-600">Not a valid kit ID</p> : null}
               {parsed ? <p className="mt-1 text-xs text-ink-subtle">{SPECIES_LABEL[parsed.species].adjective} {parsed.panel} kit</p> : null}
             </div>
-            <Select aria-label={`Pet for kit ${i + 1}`} value={row.petId} onChange={(e) => update(i, { petId: e.target.value })}>
+            <Select aria-label={`Pet for kit ${i + 1}`} value={row.petId} onChange={(e) => update(i, { petId: e.target.value, autoPicked: false })}>
               <option value="">Which pet?</option>
               {choices.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -82,7 +86,7 @@ export function RegisterKits({ customerId, pets }: { customerId: string; pets: P
         );
       })}
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="secondary" size="sm" disabled={rows.length >= MAX_KITS_PER_MAILER} onClick={() => setRows((r) => [...r, { kitCode: "", petId: "" }])}>
+        <Button variant="secondary" size="sm" disabled={rows.length >= MAX_KITS_PER_MAILER} onClick={() => setRows((r) => [...clearAutoPicked(r), emptyRow])}>
           <Plus className="size-4" /> Add another kit
         </Button>
         <Button size="sm" disabled={pending || !rows.some((r) => r.kitCode && r.petId)} onClick={submit}>

@@ -2,7 +2,7 @@ import type { Route } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
-import { AppError, can, getKit, listKitMessages } from "@petwealth/api";
+import { AppError, can, getKit, listKitMessages, petChoicesFor } from "@petwealth/api";
 import { CLOSABLE_STATUSES, KIT_CLOSE_REASON_META, allowedNextStatuses, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { MessageList } from "@/components/message-list";
@@ -11,6 +11,7 @@ import { Timeline } from "@/components/timeline";
 import { CustomerReportFrame } from "@/components/customer-report-frame";
 import { requireStaff } from "@/lib/auth";
 import { formatDateTime, fullName, kitName, orderRef } from "@/lib/format";
+import { ChangePetForm } from "./change-pet-form";
 import { CloseOutForm } from "./close-out-form";
 import { DeleteKitButton } from "./delete-kit-button";
 import { StatusForm } from "./status-form";
@@ -44,7 +45,9 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   // Freeing the kit ID is for test or mistaken registrations; never once the lab has reported.
   // A closed-out kit is kept for the record (reason, replacement link).
   const canDelete = can(staff, "kits.manage") && kit.labResults.length === 0 && kit.status !== "closed";
-  const messages = await listKitMessages(staff, kit.id);
+  const canChangePet = can(staff, "kits.manage") && Boolean(kit.petId) && kit.status !== "cancelled";
+  const [messages, pets] = await Promise.all([listKitMessages(staff, kit.id), canChangePet ? petChoicesFor(kit) : []]);
+  const otherPets = pets.filter((p) => p.id !== kit.petId);
 
   return (
     <>
@@ -173,6 +176,18 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
             <Card>
               <CardHeader title="Change status" description="Only valid next steps are offered." />
               <CardBody><StatusForm kitCode={kit.code!} next={next} /></CardBody>
+            </Card>
+          ) : null}
+          {canChangePet ? (
+            <Card>
+              <CardHeader title="Change pet" description={`Registered to ${kit.pet?.name ?? "a pet"}. Use this when the kit was registered to the wrong pet.`} />
+              <CardBody>
+                {otherPets.length ? (
+                  <ChangePetForm kitCode={kit.code!} choices={otherPets} hasResults={kit.labResults.length > 0} />
+                ) : (
+                  <p className="text-sm text-ink-muted">This customer has no other {kit.species}. Add the pet first.</p>
+                )}
+              </CardBody>
             </Card>
           ) : null}
           {canCloseOut ? (

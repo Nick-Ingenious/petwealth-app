@@ -8,9 +8,11 @@ import { runAction, type ActionResult } from "@/lib/action";
 /** Only allow returning to our own register/home pages after adding a pet. */
 function safeReturn(raw: FormDataEntryValue | null, petId: string): string {
   const v = typeof raw === "string" ? raw : "";
-  if (!v.startsWith("/register") && v !== "/" && v !== "/pets") return "/";
+  // A kit page ("Wrong pet?") gets the new pet too, picked but not saved.
+  const kitPage = /^\/(v2\/)?kits\/[A-Za-z0-9-]+(\?|$)/.test(v);
+  if (!v.startsWith("/register") && !kitPage && v !== "/" && v !== "/pets") return "/";
   const url = new URL(v, "http://x");
-  if (url.pathname === "/register") url.searchParams.append("pet", petId);
+  if (url.pathname === "/register" || kitPage) url.searchParams.append("pet", petId);
   return url.pathname + url.search;
 }
 

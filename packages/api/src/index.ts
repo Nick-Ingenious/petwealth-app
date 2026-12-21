@@ -14,6 +14,7 @@ export * from "./services/profit";
 export * from "./services/ad-connections";
 export * from "./secret-box";
 export * from "./services/kits";
+export * from "./services/kit-pets";
 export * from "./services/kit-batches";
 export * from "./services/lab";
 export * from "./services/lab-review";

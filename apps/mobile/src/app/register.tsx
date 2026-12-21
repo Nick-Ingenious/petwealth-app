@@ -7,6 +7,7 @@ import {
   MAX_KITS_PER_MAILER,
   PANEL_LABEL,
   SPECIES_LABEL,
+  clearAutoPicked,
   kitCodeFromQr,
   normalizeKitCode,
   parseRegisterParams,
@@ -17,6 +18,7 @@ import {
   type Species,
 } from "@petwealth/domain";
 import { Button, ErrorBanner, Header, KitImage, LoadError, Loading, PetAvatar, Screen, T } from "@/components/ui";
+import { ConfirmPets } from "@/components/kit/confirm-pets";
 import { Scanner } from "@/components/kit/scanner";
 import { AddressFields, emptyAddress, type AddressValues } from "@/components/forms/fields";
 import { formErrors } from "@/components/forms/errors";
@@ -32,9 +34,11 @@ interface Row {
   panel?: Panel;
   message?: string;
   petId: string;
+  /** We picked the pet (the only one that fits), not the customer. */
+  autoPicked: boolean;
 }
 
-const emptyRow = (key: number): Row => ({ key, code: "", state: "empty", petId: "" });
+const emptyRow = (key: number): Row => ({ key, code: "", state: "empty", petId: "", autoPicked: false });
 
 /**
  * Kit activation. The tube's QR code can deep-link here as /register?kit=FRES-001-937;
@@ -126,8 +130,8 @@ function RegisterForm({
         }
         return all.map((r) => {
           if (r.key !== key) return r;
-          const petId = petForCheckedKit({ code: d.code, species: d.species, currentPetId: r.petId, pets: petsRef.current, newPetId, newPetFor });
-          return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId };
+          const pick = petForCheckedKit({ code: d.code, species: d.species, currentPetId: r.petId, pets: petsRef.current, newPetId, newPetFor, kitCount: all.length });
+          return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId: pick.petId, autoPicked: pick.autoPicked || (r.autoPicked && r.petId === pick.petId) };
         });
       });
     },
@@ -141,6 +145,12 @@ function RegisterForm({
     checkedInitial.current = true;
     rows.forEach((r) => r.code && r.state === "empty" && check(r.key, r.code));
   }, [rows, check]);
+
+  const [confirming, setConfirming] = useState(false);
+  const addKit = () => {
+    const key = nextKey.current++;
+    setRows((r) => [...clearAutoPicked(r), emptyRow(key)]);
+  };
 
   const ready = rows.filter((r) => r.state === "ok" && r.petId);
   const blocked = rows.some((r) => r.code && (r.state !== "ok" || !r.petId));
@@ -260,6 +270,11 @@ function RegisterForm({
                 <T size={20} style={{ marginBottom: 12 }}>
                   Who is this kit for?
                 </T>
+                {choices.length && !row.petId ? (
+                  <T size={16} color={colors.zinc500} style={{ marginTop: -4, marginBottom: 12 }}>
+                    Choose a pet to continue.
+                  </T>
+                ) : null}
                 <View style={{ gap: 8 }} accessibilityRole="radiogroup" accessibilityLabel="Who is this kit for?">
                   {choices.map((p) => {
                     const on = row.petId === p.id;
@@ -269,7 +284,7 @@ function RegisterForm({
                         accessibilityRole="radio"
                         accessibilityState={{ selected: on }}
                         accessibilityLabel={p.name}
-                        onPress={() => update(row.key, { petId: p.id })}
+                        onPress={() => update(row.key, { petId: p.id, autoPicked: false })}
                         style={{ flexDirection: "row", alignItems: "center", gap: 16, borderRadius: 24, borderWidth: 2, borderColor: on ? "#6366F1" : colors.zinc100, backgroundColor: on ? "rgba(238,242,255,0.6)" : colors.paper, padding: 16 }}
                       >
                         <PetAvatar name={p.name} photoUrl={p.photoUrl} species={p.species} size={56} />
@@ -302,7 +317,7 @@ function RegisterForm({
         <T weight="semibold" size={28} style={{ marginBottom: 12 }}>
           Have another test kit?
         </T>
-        <Button title="Enter Kit ID" variant="outline" disabled={rows.length >= MAX_KITS_PER_MAILER} onPress={() => setRows((r) => [...r, emptyRow(nextKey.current++)])} />
+        <Button title="Enter Kit ID" variant="outline" disabled={rows.length >= MAX_KITS_PER_MAILER} onPress={() => addKit()} />
       </View>
 
       <View style={{ flexDirection: "row", gap: 12, borderRadius: 24, backgroundColor: colors.sun50, padding: 20 }}>
@@ -328,12 +343,23 @@ function RegisterForm({
       <Button
         title={pending ? "Registering…" : `Register ${ready.length || ""} kit${ready.length === 1 ? "" : "s"}`.replace("  ", " ")}
         disabled={pending || !ready.length || blocked}
-        onPress={submit}
+        onPress={() => setConfirming(true)}
         icon={<ArrowRight size={20} color="#FFFFFF" />}
       />
       <T size={16} color={colors.zinc500} style={{ textAlign: "center" }}>
         You&apos;ll get your FedEx shipping code on the next screen and by email.
       </T>
+
+      {confirming ? (
+        <ConfirmPets
+          kits={ready.map((r) => ({ code: r.code, panel: r.panel, petId: r.petId, petName: pets.find((p) => p.id === r.petId)?.name ?? "your pet" }))}
+          onBack={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            void submit();
+          }}
+        />
+      ) : null}
 
       <Scanner
         visible={scanFor !== null}

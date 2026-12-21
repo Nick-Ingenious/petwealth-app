@@ -22,7 +22,7 @@ export default function AddPetScreen() {
 
   async function submit(body: PetBody) {
     const pet = await api.post<Pet>("pets", body);
-    await Promise.all([qc.invalidateQueries({ queryKey: keys.pets }), qc.invalidateQueries({ queryKey: keys.home })]);
+    await Promise.all([qc.invalidateQueries({ queryKey: keys.pets }), qc.invalidateQueries({ queryKey: keys.home }), qc.invalidateQueries({ queryKey: ["kits"] }), qc.invalidateQueries({ queryKey: ["v2", "kits"] })]);
     const to = returnPath(params.returnTo, pet.id);
     if (to) router.replace(to);
     else if (router.canGoBack()) router.back();

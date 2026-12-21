@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cancelMyPickup, getMyPickupDays, markSampleCollected, scheduleMyPickup, switchMyMailerToPrintedLabel } from "@petwealth/api";
+import { cancelMyPickup, changeMyKitPet, getMyPickupDays, markSampleCollected, scheduleMyPickup, switchMyMailerToPrintedLabel } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 /** The kit page, live and v2 (behind the APP_V2 flag), shows the change on its next render. */
@@ -13,6 +13,16 @@ function refreshKit(code: string) {
 export async function sampleCollectedAction(code: string): Promise<ActionResult> {
   const r = await runAction(async (ctx) => {
     await markSampleCollected(ctx, code);
+    return undefined;
+  });
+  if (r.ok) refreshKit(code);
+  return r;
+}
+
+/** "Wrong pet?": moves the kit to another of the customer's pets, until the lab has the sample. */
+export async function changePetAction(code: string, petId: string): Promise<ActionResult> {
+  const r = await runAction(async (ctx) => {
+    await changeMyKitPet(ctx, code, petId);
     return undefined;
   });
   if (r.ok) refreshKit(code);

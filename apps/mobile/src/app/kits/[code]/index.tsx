@@ -8,6 +8,7 @@ import { ArrowRight, Info, TestTube2 } from "lucide-react-native";
 import { PANEL_LABEL } from "@petwealth/domain";
 import { Button, Header, KitImage, LoadError, Loading, T } from "@/components/ui";
 import { COLLECT, PACK, Rows } from "@/components/kit/instructions";
+import { ChangePet } from "@/components/kit/change-pet";
 import { ShipDetails } from "@/components/kit/ship-details";
 import { BookletRef, Locked, NextStep, Step, Tip, type StepState } from "@/components/kit/steps";
 import { ApiError, errorMessage, keys, useApi, type Kit } from "@/lib/api";
@@ -182,6 +183,7 @@ export default function KitScreen() {
                   ({PANEL_LABEL[kit.panel]})
                 </T>
               </View>
+              <ChangePet kit={kit} />
             </Step>
 
             <Step n={2} title="Collect sample" state={state("collect")}>

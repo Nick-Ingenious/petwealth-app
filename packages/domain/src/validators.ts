@@ -94,6 +94,13 @@ export const kitTransitionSchema = z.object({
   note: trimmed(500).optional(),
 });
 
+/** Changing which pet a registered kit is for (staff or customer). */
+export const kitPetChangeSchema = z.object({
+  kitCode: kitCodeSchema,
+  petId: z.uuid("Choose a pet"),
+  note: trimmed(500).optional(),
+});
+
 /** Staff "Close out kit": a final state for a kit that can't be completed normally. */
 export const kitCloseOutSchema = z.object({
   kitCode: kitCodeSchema,

@@ -26,6 +26,7 @@ import {
   getAppV2Account,
   getAppV2Home,
   getAppV2Kit,
+  changeMyKitPet,
   checkKitCode,
   fedexPickupsEnabled,
   getMyPickupDays,
@@ -246,6 +247,8 @@ const handler = createMobileApi([
     await markSampleCollected(ctx, params.code!);
     return { ok: true };
   }),
+  // "Wrong pet?": allowed until the lab has the sample.
+  route("POST", "kits/:code/pet", (ctx, { params, body }) => changeMyKitPet(ctx, params.code!, obj(body).petId)),
   route("GET", "kits/:code/report", async (ctx, { params }) => {
     const report = await getMyLabReport(ctx, params.code!);
     if (!report) throw new AppError(404, "not_found", "Results not found.");

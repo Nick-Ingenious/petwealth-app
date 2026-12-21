@@ -8,6 +8,7 @@ import { Back, Card, Display, Eyebrow, NextPill, SectionTitle, Shell, href } fro
 import { requireAppV2 } from "@/lib/app-v2";
 import { SUPPORT_EMAIL } from "@/lib/support";
 import { COLLECT, PACK, type InstructionRow } from "../../../kits/[code]/instructions";
+import { ChangePet } from "../../../kits/[code]/change-pet";
 import { PickupBooked, SchedulePickup } from "../../../kits/[code]/pickup";
 import { PrintableLabelButton } from "../../../kits/[code]/printable-label-button";
 import { SaveLabelButton } from "../../../kits/[code]/save-label-button";
@@ -33,7 +34,7 @@ const tip = "mt-4 flex gap-3 rounded-[20px] bg-[#FDF6E3] p-4 text-[14px] leading
  * status times until results. Packing and shipping are one kit status; ?step=ship moves from the
  * packing steps to the code, as the live page's pack gate does.
  */
-export default async function V2Kit({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ step?: string }> }) {
+export default async function V2Kit({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ step?: string; pet?: string | string[] }> }) {
   const [{ code: raw }, sp] = await Promise.all([params, searchParams]);
   const code = decodeURIComponent(raw);
   const ctx = await requireAppV2(`/v2/kits/${encodeURIComponent(code)}`);
@@ -105,6 +106,11 @@ export default async function V2Kit({ params, searchParams }: { params: Promise<
       </Eyebrow>
       <Display className="mt-1 text-balance text-[44px] lg:text-[56px]">{kit.status === "completed" ? `${Pet}'s results are ready` : TITLE[step]}</Display>
       <CodeChip code={kit.code} />
+      {kit.pet && kit.petChoices ? (
+        <div>
+          <ChangePet key={kit.pet.id} code={kit.code} species={kit.species} petId={kit.pet.id} choices={kit.petChoices} newPetId={typeof sp.pet === "string" ? sp.pet : undefined} returnTo={`/v2${base}${step === "ship" ? "?step=ship" : ""}`} />
+        </div>
+      ) : null}
 
       {step === "activate" ? (
         <>

@@ -74,6 +74,12 @@ export function describeEvent(e: EventRow): string {
     const what = e.type === "kit.code_corrected" ? "Kit ID corrected" : "Replacement kit ID corrected";
     return from && to ? `${what} from ${from} to ${to}` : what;
   }
+  if (e.type === "kit.pet_changed" || e.type === "kit.pet_corrected") {
+    const from = typeof e.payload.from === "string" ? e.payload.from : null;
+    const to = typeof e.payload.to === "string" ? e.payload.to : null;
+    const review = e.payload.summariesUnapproved ? ". Summary needs review again" : "";
+    return `${from && to ? `Pet changed from ${from} to ${to}` : "Pet changed"}${review}`;
+  }
   if (e.type === "kit.status_changed" && isStatus(e.payload.to)) {
     const pet = typeof e.payload.petName === "string" ? ` (${e.payload.petName})` : "";
     return `${KIT_STATUS_META[e.payload.to].label}${pet}`;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRegisterParams, petForCheckedKit, registerReturnPath, type RegisterDraftRow } from "./kit-registration";
+import { clearAutoPicked, parseRegisterParams, petForCheckedKit, registerReturnPath, repeatedPets, type RegisterDraftRow } from "./kit-registration";
 import type { Species } from "./catalog";
 
 const KITTEN_A = "11111111-1111-4111-8111-111111111111";
@@ -20,7 +20,7 @@ function addPetAndComeBack(rows: RegisterDraftRow[], forCode: string, newPet: { 
   const all = [...pets, newPet];
   return parsed.rows.map((r) => ({
     code: r.code,
-    petId: petForCheckedKit({ code: r.code, species: "cat", currentPetId: r.petId, pets: all, newPetId: parsed.newPetId, newPetFor: parsed.newPetFor }),
+    petId: petForCheckedKit({ code: r.code, species: "cat", currentPetId: r.petId, pets: all, newPetId: parsed.newPetId, newPetFor: parsed.newPetFor, kitCount: parsed.rows.length }).petId,
   }));
 }
 
@@ -102,7 +102,7 @@ describe("parseRegisterParams", () => {
       { id: KITTEN_A, species: "cat" as const },
       { id: KITTEN_B, species: "cat" as const },
     ];
-    expect(petForCheckedKit({ code: "FFEC-002-001", species: "cat", currentPetId: "", pets, newPetId: p.newPetId, newPetFor: p.newPetFor })).toBe("");
+    expect(petForCheckedKit({ code: "FFEC-002-001", species: "cat", currentPetId: "", pets, newPetId: p.newPetId, newPetFor: p.newPetFor, kitCount: 2 }).petId).toBe("");
   });
 });
 
@@ -111,11 +111,18 @@ describe("petForCheckedKit", () => {
     { id: KITTEN_A, species: "cat" as const },
     { id: DOG, species: "dog" as const },
   ];
-  it("auto-picks the only pet of the kit's species", () => {
-    expect(petForCheckedKit({ code: "FFEC-002-001", species: "cat", currentPetId: "", pets, newPetId: null, newPetFor: null })).toBe(KITTEN_A);
+  const base = { code: "FFEC-002-001", species: "cat" as const, currentPetId: "", pets, newPetId: null, newPetFor: null, kitCount: 1 };
+  it("auto-picks the only pet of the kit's species when there is one kit", () => {
+    expect(petForCheckedKit(base)).toEqual({ petId: KITTEN_A, autoPicked: true });
+  });
+  it("leaves the pet for the customer to choose when there are several kits (Support, 2026-12-21)", () => {
+    expect(petForCheckedKit({ ...base, kitCount: 2 })).toEqual({ petId: "", autoPicked: false });
+  });
+  it("never falls back to the old pet while the pet just added is still loading", () => {
+    expect(petForCheckedKit({ ...base, newPetId: KITTEN_B, newPetFor: base.code }).petId).toBe("");
   });
   it("drops a pet of the wrong species", () => {
-    expect(petForCheckedKit({ code: "FFEC-002-001", species: "cat", currentPetId: DOG, pets, newPetId: null, newPetFor: null })).toBe(KITTEN_A);
+    expect(petForCheckedKit({ code: "FFEC-002-001", species: "cat", currentPetId: DOG, pets, newPetId: null, newPetFor: null, kitCount: 1 }).petId).toBe(KITTEN_A);
   });
 });
 
@@ -128,5 +135,30 @@ describe("a breeder with a big litter", () => {
     expect(after).toEqual([...rows, { code: "FFEC-002-200", petId: kitten.id }]);
     // Ten kits with pets still fit comfortably in the return URL.
     expect(registerReturnPath(after, null).length).toBeLessThan(600);
+  });
+});
+
+describe("adding a pet for a kit that already had one picked", () => {
+  const cats = [{ id: KITTEN_A, species: "cat" as const }];
+  it("gives the kit the new pet, not the one picked before", () => {
+    const rows = addPetAndComeBack([{ code: "FRES-002-001", petId: KITTEN_A }], "FRES-002-001", { id: KITTEN_B, species: "cat" }, cats);
+    expect(rows).toEqual([{ code: "FRES-002-001", petId: KITTEN_B }]);
+  });
+  it("still keeps a pet picked by hand afterwards", () => {
+    const pets = [...cats, { id: KITTEN_B, species: "cat" as const }];
+    expect(petForCheckedKit({ code: "FRES-002-001", species: "cat", currentPetId: KITTEN_A, pets, newPetId: KITTEN_B, newPetFor: "FRES-002-001", kitCount: 1 }).petId).toBe(KITTEN_A);
+  });
+});
+
+describe("a second kit on the form", () => {
+  it("clears a pet we picked, and keeps one the customer picked", () => {
+    expect(clearAutoPicked([{ petId: KITTEN_A, autoPicked: true }, { petId: KITTEN_B, autoPicked: false }])).toEqual([
+      { petId: "", autoPicked: false },
+      { petId: KITTEN_B, autoPicked: false },
+    ]);
+  });
+  it("flags one pet with two kits for the same test, not two different tests", () => {
+    expect(repeatedPets([{ petId: KITTEN_A, panel: "respiratory" }, { petId: KITTEN_A, panel: "respiratory" }])).toEqual([KITTEN_A]);
+    expect(repeatedPets([{ petId: KITTEN_A, panel: "respiratory" }, { petId: KITTEN_A, panel: "fecal" }])).toEqual([]);
   });
 });
