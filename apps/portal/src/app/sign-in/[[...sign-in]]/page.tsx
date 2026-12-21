@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SignIn } from "@clerk/nextjs";
 import { authAppearance } from "@/components/auth-appearance";
@@ -23,6 +24,12 @@ export default function SignInPage() {
       </p>
       {/* withSignUp: an email with no login yet goes straight on to creating one, instead of "account not found". */}
       <SignIn withSignUp signUpUrl="/sign-up" appearance={authAppearance} />
+      {/* Clerk only offers "Forgot password?" after the email step; show it up front too. */}
+      <p className="mt-6 text-center text-lg text-zinc-500">
+        <Link href="/forgot-password" className="font-semibold text-ink underline underline-offset-4">
+          Forgot password?
+        </Link>
+      </p>
     </Screen>
   );
 }
