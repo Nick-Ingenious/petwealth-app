@@ -109,6 +109,9 @@ const BASE_TRANSITIONS: Record<KitStatus, readonly KitStatus[]> = {
 /** Statuses a kit can be closed out from: every open one (not completed, cancelled or closed). */
 export const CLOSABLE_STATUSES: readonly KitStatus[] = KIT_STATUSES.filter((s) => !["completed", "cancelled", "closed"].includes(s));
 
+/** While a kit is in one of these, its customer can change which pet it is for. After that the lab has the sample, so staff do it. */
+export const CUSTOMER_PET_CHANGE_STATUSES: readonly KitStatus[] = ["assigned", "sample_collected", "in_transit"];
+
 /** Any open kit can also be closed out (see `KIT_CLOSE_REASONS`); a closed kit is final. */
 const TRANSITIONS = Object.fromEntries(
   KIT_STATUSES.map((s) => [s, CLOSABLE_STATUSES.includes(s) ? [...BASE_TRANSITIONS[s], "closed"] : BASE_TRANSITIONS[s]]),

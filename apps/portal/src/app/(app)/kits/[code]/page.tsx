@@ -7,6 +7,7 @@ import { DROP_OFF_WITHIN_DAYS, PANEL_LABEL } from "@petwealth/domain";
 import { Header, KitImage, Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
 import { SUPPORT_EMAIL } from "@/lib/support";
+import { ChangePet } from "./change-pet";
 import { CollectedButton, ScrollToHere } from "./collected-button";
 import { PackGate } from "./pack-gate";
 import { Locked, Step, type StepState } from "./steps";
@@ -53,7 +54,7 @@ function Rows({ rows }: { rows: InstructionRow[] }) {
 export default async function KitPage({ params, searchParams }: PageProps<"/kits/[code]">) {
   const { code } = await params;
   const ctx = await requireCustomer({ next: `/kits/${encodeURIComponent(code)}` });
-  const { registered } = await searchParams;
+  const { registered, pet: newPetId } = await searchParams;
   const kit = await getMyKit(ctx, decodeURIComponent(code)).catch((e) => {
     if (e instanceof AppError && e.status === 404) notFound();
     throw e;
@@ -214,6 +215,9 @@ export default async function KitPage({ params, searchParams }: PageProps<"/kits
                 <p className="mt-2 inline-flex flex-wrap items-center gap-x-2 rounded-xl bg-lilac-100 px-3 py-1.5 font-mono text-lg">
                   <TestTube2 className="size-4 text-violet-500" aria-hidden /> <span className="whitespace-nowrap">ID: {kit.code}</span> <span className="font-sans text-zinc-500">({PANEL_LABEL[kit.panel]})</span>
                 </p>
+                {kit.pet && kit.petChoices ? (
+                  <ChangePet key={kit.pet.id} code={kit.code} species={kit.species} petId={kit.pet.id} choices={kit.petChoices} newPetId={typeof newPetId === "string" ? newPetId : undefined} returnTo={`/kits/${kit.code}`} />
+                ) : null}
               </Step>
 
               <Step n={2} title="Collect sample" state={state("collect")}>

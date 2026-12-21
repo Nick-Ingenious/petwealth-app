@@ -8,6 +8,7 @@ import { ArrowRight, Bell, Check, Info, Lightbulb, Package, TestTube2 } from "lu
 import { DROP_OFF_WITHIN_DAYS, V2_LAB_FOOTNOTE, V2_PANEL_NAME, v2Date } from "@petwealth/domain";
 import { ErrorBanner, LoadError, T } from "@/components/ui";
 import { COLLECT, IFU, PACK, type InstructionRow } from "@/components/kit/instructions";
+import { ChangePet } from "@/components/kit/change-pet";
 import { ShipDetails, SUPPORT_EMAIL } from "@/components/kit/ship-details";
 import { ApiError, errorMessage, keys, useApi, type V2Kit } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
@@ -131,6 +132,7 @@ export default function V2KitScreen() {
         {kit.status === "completed" ? `${Pet}'s results are ready` : TITLE[step]}
       </Display>
       <CodeChip code={kit.code} />
+      <ChangePet kit={kit} />
 
       {step === "activate" ? (
         <>

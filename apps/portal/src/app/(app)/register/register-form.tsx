@@ -8,6 +8,7 @@ import {
   MAX_KITS_PER_MAILER,
   PANEL_LABEL,
   SPECIES_LABEL,
+  clearAutoPicked,
   kitCodeFromQr,
   normalizeKitCode,
   petForCheckedKit,
@@ -19,6 +20,7 @@ import {
 import { cn } from "@petwealth/ui";
 import { KitImage } from "@/components/brand";
 import { PrimaryButton, TextField } from "@/components/fields";
+import { ConfirmPets } from "./confirm-pets";
 import { checkKitAction, registerKitsAction, type AddressInput } from "./actions";
 import { Scanner, canScanInApp } from "./scanner";
 
@@ -39,9 +41,11 @@ interface Row {
   panel?: Panel;
   message?: string;
   petId: string;
+  /** We picked the pet (the only one that fits), not the customer. */
+  autoPicked: boolean;
 }
 
-const emptyRow = (key: number): Row => ({ key, code: "", state: "empty", petId: "" });
+const emptyRow = (key: number): Row => ({ key, code: "", state: "empty", petId: "", autoPicked: false });
 const emptyAddress: AddressInput = { line1: "", line2: "", city: "", region: "", postalCode: "" };
 
 export function RegisterForm({
@@ -87,8 +91,8 @@ export function RegisterForm({
       }
       return all.map((r) => {
         if (r.key !== key) return r;
-        const petId = petForCheckedKit({ code: d.code, species: d.species, currentPetId: r.petId, pets, newPetId, newPetFor });
-        return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId };
+        const pick = petForCheckedKit({ code: d.code, species: d.species, currentPetId: r.petId, pets, newPetId, newPetFor, kitCount: all.length });
+        return { ...r, code: d.code, state: "ok" as const, species: d.species, panel: d.panel, message: undefined, petId: pick.petId, autoPicked: pick.autoPicked || (r.autoPicked && r.petId === pick.petId) };
       });
     });
   }, [pets, newPetId, newPetFor]);
@@ -98,6 +102,12 @@ export function RegisterForm({
     rows.forEach((r) => r.code && r.state === "empty" && check(r.key, r.code));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const [confirming, setConfirming] = useState(false);
+  const addKit = () => {
+    const key = nextKey.current++;
+    setRows((r) => [...clearAutoPicked(r), emptyRow(key)]);
+  };
 
   const ready = rows.filter((r) => r.state === "ok" && r.petId);
   const blocked = rows.some((r) => r.code && (r.state !== "ok" || !r.petId));
@@ -181,10 +191,11 @@ export function RegisterForm({
             {row.state === "ok" ? (
               <div className="mt-5">
                 <h3 className="mb-3 text-xl">Who is this kit for?</h3>
+                {choices.length && !row.petId ? <p className="-mt-2 mb-3 text-zinc-500">Choose a pet to continue.</p> : null}
                 <div className="space-y-2">
                   {choices.map((p) => (
                     <label key={p.id} className={cn("flex cursor-pointer items-center gap-4 rounded-3xl border-2 p-4", row.petId === p.id ? "border-indigo-500 bg-indigo-50/60" : "border-zinc-100")}>
-                      <input type="radio" name={`pet-${row.key}`} className="sr-only" checked={row.petId === p.id} onChange={() => update(row.key, { petId: p.id })} />
+                      <input type="radio" name={`pet-${row.key}`} className="sr-only" checked={row.petId === p.id} onChange={() => update(row.key, { petId: p.id, autoPicked: false })} />
                       <span className="grid size-14 shrink-0 place-items-center rounded-full bg-lilac-100 text-2xl" aria-hidden>{p.species === "dog" ? "🐶" : "🐱"}</span>
                       <span>
                         <span className="block text-xl font-semibold">{p.name}</span>
@@ -207,7 +218,7 @@ export function RegisterForm({
         <button
           type="button"
           disabled={rows.length >= MAX_KITS_PER_MAILER}
-          onClick={() => setRows((r) => [...r, emptyRow(nextKey.current++)])}
+          onClick={() => addKit()}
           className="flex h-14 w-full items-center justify-center rounded-full border border-zinc-200 bg-white text-lg font-semibold disabled:opacity-50"
         >
           Enter Kit ID
@@ -235,10 +246,21 @@ export function RegisterForm({
       ) : null}
 
       {error ? <p role="alert" className="text-center text-red-600">{error}</p> : null}
-      <PrimaryButton type="button" disabled={pending || !ready.length || blocked} onClick={submit}>
+      <PrimaryButton type="button" disabled={pending || !ready.length || blocked} onClick={() => setConfirming(true)}>
         {pending ? "Registering…" : `Register ${ready.length || ""} kit${ready.length === 1 ? "" : "s"}`} <ArrowRight className="size-5" aria-hidden />
       </PrimaryButton>
       <p className="text-center text-zinc-500">You&apos;ll get your FedEx shipping code on the next screen and by email.</p>
+
+      {confirming ? (
+        <ConfirmPets
+          kits={ready.map((r) => ({ code: r.code, panel: r.panel, petId: r.petId, petName: pets.find((p) => p.id === r.petId)?.name ?? "your pet" }))}
+          onBack={() => setConfirming(false)}
+          onConfirm={() => {
+            setConfirming(false);
+            submit();
+          }}
+        />
+      ) : null}
 
       {scanFor !== null ? (
         <Scanner

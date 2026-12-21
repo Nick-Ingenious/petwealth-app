@@ -21,6 +21,7 @@ import { BreedAvatarError } from "@petwealth/integrations/ai";
 import { breedAvatarRequestSchema, ensureBreedAvatar, syncPetAvatar, type BreedAvatarOptions } from "./breed-avatars";
 import { changeKitStatus } from "./kits";
 import { endMembershipsForDeletedAccount } from "./memberships";
+import { customerCanChangePet, petChoicesFor } from "./kit-pets";
 import { canRegisterKit, registerKitsForCustomer, type ReturnOptions } from "./returns";
 
 // ── Identity ───────────────────────────────────────────────────────────
@@ -469,7 +470,9 @@ export async function getMyKit(ctx: CustomerContext, rawCode: string) {
           .where(and(eq(s.shipmentKits.shipmentId, kit.mailer.id), eq(s.kits.customerId, ctx.customerId)))
       ).filter((x) => x.code !== kit.code)
     : [];
-  return { ...kit, mailerKits: siblings, email: home.profile.email };
+  // Pets this kit could be moved to, or null once only support can change it. Older app builds ignore it.
+  const petChoices = kit.pet && (await customerCanChangePet(getDb(), kit)) ? await petChoicesFor({ customerId: ctx.customerId, species: kit.species }) : null;
+  return { ...kit, mailerKits: siblings, email: home.profile.email, petChoices };
 }
 
 /** Customer taps "{pet}'s sample is collected". */

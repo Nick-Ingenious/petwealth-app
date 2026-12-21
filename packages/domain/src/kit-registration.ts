@@ -1,4 +1,4 @@
-import type { Species } from "./catalog";
+import type { Panel, Species } from "./catalog";
 
 /**
  * Register a Kit with several kits, and the Add Pet round trip.
@@ -44,18 +44,22 @@ export function parseRegisterParams(params: { kits?: Param; kit?: Param; code?: 
     if (!code || rows.some((r) => r.code === code)) continue;
     rows.push({ code, petId: UUID.test(petId) ? petId : "" });
   }
-  const newPetId = list(params.pet).at(-1) ?? null;
-  return {
-    rows: rows.slice(0, MAX_ROWS),
-    newPetId: newPetId && UUID.test(newPetId) ? newPetId : null,
-    newPetFor: list(params.for).at(-1) || null,
-  };
+  const rawPetId = list(params.pet).at(-1) ?? null;
+  const newPetId = rawPetId && UUID.test(rawPetId) ? rawPetId : null;
+  const newPetFor = list(params.for).at(-1) || null;
+  // The pet just added replaces whatever its kit had. Clearing it here, once, means a pet the
+  // customer picks afterwards still sticks when the code is checked again.
+  const target = newPetId && newPetFor ? rows.find((r) => r.code === newPetFor) : undefined;
+  if (target) target.petId = "";
+  return { rows: rows.slice(0, MAX_ROWS), newPetId, newPetFor };
 }
 
 /**
  * Which pet a kit row links to once its code checks out. Only ever about this one row:
- * keep its own pet if it fits, take the pet just added if it was added for this kit,
- * else auto-pick when the customer has exactly one pet of the kit's species.
+ * keep its own pet if it fits, take the pet just added if it was added for this kit, else
+ * auto-pick the only pet of the kit's species, but only when this is the only kit. With several
+ * kits the customer says who each one is for: a breeder with one cat on file was getting every
+ * kit linked to that cat (Support, 2026-12-21).
  */
 export function petForCheckedKit(opts: {
   code: string;
@@ -64,9 +68,31 @@ export function petForCheckedKit(opts: {
   pets: { id: string; species: Species }[];
   newPetId: string | null;
   newPetFor: string | null;
-}): string {
+  /** Kits on the form, this one included. */
+  kitCount: number;
+}): { petId: string; autoPicked: boolean } {
+  const picked = (petId: string) => ({ petId, autoPicked: false });
   const matching = opts.pets.filter((p) => p.species === opts.species);
-  if (matching.some((p) => p.id === opts.currentPetId)) return opts.currentPetId;
-  if (opts.newPetId && opts.newPetFor === opts.code && matching.some((p) => p.id === opts.newPetId)) return opts.newPetId;
-  return matching.length === 1 ? matching[0]!.id : "";
+  if (matching.some((p) => p.id === opts.currentPetId)) return picked(opts.currentPetId);
+  if (opts.newPetId && opts.newPetFor === opts.code) return picked(matching.some((p) => p.id === opts.newPetId) ? opts.newPetId : "");
+  if (opts.kitCount === 1 && matching.length === 1) return { petId: matching[0]!.id, autoPicked: true };
+  return picked("");
+}
+
+/** Adding another kit: a pet we picked for the first one is no longer a safe guess, so the customer picks. */
+export function clearAutoPicked<R extends { petId: string; autoPicked: boolean }>(rows: R[]): R[] {
+  return rows.map((r) => (r.autoPicked ? { ...r, petId: "", autoPicked: false } : r));
+}
+
+/** Pets with two or more kits for the same test: allowed, but worth a second look before registering. */
+export function repeatedPets(rows: { petId: string; panel?: Panel }[]): string[] {
+  const seen = new Set<string>();
+  const repeated = new Set<string>();
+  for (const r of rows) {
+    if (!r.petId || !r.panel) continue;
+    const key = `${r.petId}:${r.panel}`;
+    if (seen.has(key)) repeated.add(r.petId);
+    seen.add(key);
+  }
+  return [...repeated];
 }

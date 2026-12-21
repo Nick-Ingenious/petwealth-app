@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { closeOutKit, deleteKit, transitionKit, type DeleteKitResult } from "@petwealth/api";
+import { changeKitPet, closeOutKit, deleteKit, transitionKit, type DeleteKitResult } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 /** Staff-initiated status change from the kit detail page. */
@@ -16,6 +16,21 @@ export async function changeKitStatusAction(_prev: ActionResult | null, form: Fo
   if (!result.ok) return result;
   revalidatePath("/", "layout");
   return { ok: true, data: undefined, message: "Status updated." };
+}
+
+/** Staff "Change pet": the kit and its results move to another of the customer's pets (see changeKitPet). */
+export async function changeKitPetAction(_prev: ActionResult | null, form: FormData): Promise<ActionResult> {
+  const result = await runAction((staff) =>
+    changeKitPet(staff, {
+      kitCode: String(form.get("kitCode") ?? ""),
+      petId: String(form.get("petId") ?? ""),
+      note: String(form.get("note") ?? "") || undefined,
+    }),
+  );
+  if (!result.ok) return result;
+  revalidatePath("/", "layout");
+  const review = result.data.summariesToReview ? " Its result summary needs review again before the customer sees it." : "";
+  return { ok: true, data: undefined, message: `This kit is now for ${result.data.petName}.${review}` };
 }
 
 /** Staff "Close out kit": damaged or lost in transit, or no valid result (see closeOutKit). */
