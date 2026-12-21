@@ -8,16 +8,22 @@ import { PrimaryButton, TextField } from "@/components/fields";
 
 type Step = "email" | "code" | "password";
 
+type ClerkErr = { code?: string; longMessage?: string; message?: string; errors?: { code?: string; longMessage?: string; message?: string }[] };
+
 function clerkMessage(error: unknown): string | null {
   if (!error) return null;
-  const e = error as { longMessage?: string; message?: string; errors?: { longMessage?: string; message?: string }[] };
+  const e = error as ClerkErr;
+  // No login yet for this email: usually a customer from before December 1 who hasn't signed in to the new app.
+  if ((e.errors?.[0]?.code ?? e.code) === "form_identifier_not_found") return NO_LOGIN;
   return e.errors?.[0]?.longMessage ?? e.errors?.[0]?.message ?? e.longMessage ?? e.message ?? "Something went wrong. Please try again.";
 }
+
+const NO_LOGIN = "We couldn't find a login for that email. If you used Petwealth before December 1, go to Sign in, enter this email and create a new password.";
 
 /** Reset a forgotten password with a code sent by email, then sign straight in. Same flow as the mobile app. */
 export function ResetForm({ initialEmail }: { initialEmail: string }) {
   const router = useRouter();
-  const { signIn, errors, fetchStatus } = useSignIn();
+  const { signIn, fetchStatus } = useSignIn();
   const [step, setStep] = useState<Step>("email");
   const [email, setEmail] = useState(initialEmail);
   const [code, setCode] = useState("");
@@ -72,13 +78,13 @@ export function ResetForm({ initialEmail }: { initialEmail: string }) {
         <form onSubmit={sendCode} className="space-y-6">
           <TextField
             label="Email"
+            placeholder="you@email.com"
             type="email"
             autoComplete="email"
             required
             showLabel
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            error={errors.fields.identifier?.message}
           />
           <PrimaryButton type="submit" disabled={busy || !email.trim()}>
             {busy ? "Sending…" : "Send code"}
@@ -89,6 +95,7 @@ export function ResetForm({ initialEmail }: { initialEmail: string }) {
           <p className="text-lg text-zinc-600">Enter the 6-digit code we sent to {email.trim()}.</p>
           <TextField
             label="Code"
+            placeholder="6-digit code"
             inputMode="numeric"
             autoComplete="one-time-code"
             maxLength={6}
@@ -96,7 +103,6 @@ export function ResetForm({ initialEmail }: { initialEmail: string }) {
             showLabel
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            error={errors.fields.code?.message}
           />
           <PrimaryButton type="submit" disabled={busy || code.trim().length < 6}>
             Continue
@@ -116,7 +122,6 @@ export function ResetForm({ initialEmail }: { initialEmail: string }) {
             showLabel
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            error={errors.fields.password?.message}
           />
           <p className="-mt-4 text-sm text-zinc-500">At least 8 characters.</p>
           <PrimaryButton type="submit" disabled={busy || password.length < 8}>
