@@ -50,7 +50,7 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Petwealth uses the camera to scan the QR code on your test kit.",
+          "cameraPermission": "Petwealth uses the camera to scan the QR code on your test kit and to take photos of your pet or for your pet's log.",
           "microphonePermission": false,
           "recordAudioAndroid": false
         }
@@ -58,8 +58,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Petwealth uses your photos so you can add a picture of your pet.",
-          "cameraPermission": "Petwealth uses the camera so you can take a picture of your pet.",
+          "photosPermission": "Petwealth uses your photos so you can add a picture of your pet, or a photo to your pet's log.",
+          "cameraPermission": "Petwealth uses the camera to scan the QR code on your test kit and to take photos of your pet or for your pet's log.",
           "microphonePermission": false
         }
       ],

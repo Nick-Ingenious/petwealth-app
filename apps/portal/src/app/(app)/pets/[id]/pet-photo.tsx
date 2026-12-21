@@ -3,21 +3,10 @@
 import { useRef, useState, useTransition } from "react";
 import { Loader2, Plus } from "lucide-react";
 import { cn } from "@petwealth/ui";
+import { resizePhoto } from "@/lib/resize-photo";
 import { removePetPhotoAction, setPetPhotoAction } from "./actions";
 
 const MAX_SIDE = 600;
-
-/** Shrink to at most 600px on the long side and re-encode as JPEG, so uploads stay small. */
-async function resize(file: File): Promise<string> {
-  const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return canvas.toDataURL("image/jpeg", 0.8);
-}
 
 /**
  * 90px pet avatar at the top of the pet form. Shows, in order: the photo the
@@ -64,12 +53,12 @@ export function PetPhoto({
     start(async () => {
       try {
         if (!petId) {
-          const dataUrl = await resize(file);
+          const dataUrl = await resizePhoto(file, MAX_SIDE);
           onCustomChange(dataUrl);
           onNewPhoto?.(dataUrl);
           return;
         }
-        const res = await setPetPhotoAction(petId, await resize(file));
+        const res = await setPetPhotoAction(petId, await resizePhoto(file, MAX_SIDE));
         if (res.ok) onCustomChange(res.data.photoUrl);
         else setError(res.error);
       } catch {

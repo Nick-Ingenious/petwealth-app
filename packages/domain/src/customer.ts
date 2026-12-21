@@ -64,7 +64,7 @@ export const profileUpdateSchema = z.object({
 });
 export type ProfileUpdate = z.infer<typeof profileUpdateSchema>;
 
-/** Pet photos arrive already resized in the browser (about 600px JPEG). */
+/** Pet photos arrive already resized (about 600px JPEG), and so do photos on a log entry (about 1200px). */
 export const PET_PHOTO_MAX_BYTES = 750_000;
 export const petPhotoSchema = z
   .string()

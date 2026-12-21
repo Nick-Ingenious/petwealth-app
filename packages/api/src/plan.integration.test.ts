@@ -9,7 +9,7 @@ import { and, eq, getDb, schema as s } from "@petwealth/db";
 import { addDays, planDay, type Panel, type TargetResult } from "@petwealth/domain";
 import { TestPushSender } from "@petwealth/integrations/push";
 import type { CustomerContext } from "./context";
-import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, getPetLogHistory, myResultNextSteps, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
+import { addPetLog, deletePetLog, getAppV2Plan, getPetLog, getPetLogHistory, getPetLogPhoto, myResultNextSteps, queueLogReminders, setBrushed, setPlanItemChecked } from "./services/plan";
 import { deliverQueuedPushes } from "./services/push";
 import { freshKitCode } from "./test-kit-codes";
 
@@ -212,6 +212,29 @@ describe.skipIf(!run)("v2 plan", () => {
     await deletePetLog(ctx, id);
     expect((await getPetLog(ctx, pet.id, NOW)).entries).toHaveLength(1);
     await expect(deletePetLog(ctx, id)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it("keeps a photo with a log entry, for its owner only, until the entry is removed", async () => {
+    const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+    const { ctx, pet } = await customerWithPet();
+    const other = await customerWithPet("Miso");
+    const { id } = await addPetLog(ctx, { petId: pet.id, kind: "symptom", symptom: "bleeding_gums", photo: png }, NOW);
+    await addPetLog(ctx, { petId: pet.id, kind: "symptom", symptom: "bad_breath", photo: "", day: addDays(TODAY, -1) }, NOW);
+
+    const card = await getPetLog(ctx, pet.id, NOW);
+    expect(card.entries.map((e) => e.photoUrl)).toEqual([`/api/pet-logs/${id}/photo`, null]);
+    const photo = await getPetLogPhoto(ctx, id);
+    expect(photo.mimeType).toBe("image/png");
+    expect(photo.content.toString("base64")).toBe(png.split(",")[1]);
+    await expect(getPetLogPhoto(other.ctx, id)).rejects.toMatchObject({ status: 404 });
+    await expect(getPetLogPhoto(ctx, "nope")).rejects.toMatchObject({ status: 404 });
+
+    // A file that isn't a photo saves nothing.
+    await expect(addPetLog(ctx, { petId: pet.id, kind: "symptom", symptom: "vomiting", photo: "data:text/html;base64,PGgxPg==" }, NOW)).rejects.toThrow();
+    expect((await getPetLog(ctx, pet.id, NOW)).count).toBe(2);
+
+    await deletePetLog(ctx, id);
+    expect(await getDb().select().from(s.petLogPhotos).where(eq(s.petLogPhotos.logId, id))).toHaveLength(0);
   });
 
   it("keeps each customer to their own pets", async () => {

@@ -27,7 +27,7 @@ export async function setBrushedAction(petId: string, brushed: boolean) {
   return v2((ctx) => setBrushed(ctx, { petId, brushed }));
 }
 
-export async function addPetLogAction(petId: string, input: { kind: "symptom" | "note"; symptom?: string; note?: string; day?: string }) {
+export async function addPetLogAction(petId: string, input: { kind: "symptom" | "note"; symptom?: string; note?: string; day?: string; photo?: string }) {
   return v2((ctx) => addPetLog(ctx, { petId, ...input }));
 }
 

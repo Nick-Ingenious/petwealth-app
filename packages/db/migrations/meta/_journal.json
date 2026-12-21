@@ -239,6 +239,13 @@
       "when": 1797530588242,
       "tag": "0033_thin_silver_fox",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797893698570,
+      "tag": "0034_pet_log_photos",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { Pressable, TextInput, View } from "react-native";
+import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Check, Trash2 } from "lucide-react-native";
-import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, relativeDay } from "@petwealth/domain";
-import { T } from "@/components/ui";
+import { ArrowRight, Camera, Check, Trash2, X } from "lucide-react-native";
+import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, petPhotoSchema, relativeDay } from "@petwealth/domain";
+import { AuthedImage, T } from "@/components/ui";
 import { errorMessage, useApi, type V2PetLog } from "@/lib/api";
+import { choosePhotoSource, pickPhoto, resizePhoto, type PhotoSource } from "@/lib/photo";
 import { fonts } from "@/lib/theme";
 import { go, softShadow, v2 } from "./ui";
 
@@ -13,7 +16,7 @@ export const logHref = (petId: string) => `/plan/log?pet=${petId}`;
 
 /**
  * "Log for Kaia", the same card on Plan and Home (as on the portal): "Brushed teeth" logs today in
- * one tap; a symptom opens a note and a save button. Plan lists the newest few entries (`full`)
+ * one tap; a symptom opens a note, a photo and a save button. Plan lists the newest few entries (`full`)
  * and Home the latest one; both link to the full log, so a long log never pushes the rest of the
  * screen down. Every change refreshes both screens.
  */
@@ -27,6 +30,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
   const [symptom, setSymptom] = useState<string | null>(null);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -58,9 +62,10 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
     setError(null);
     setSaved(false);
     try {
-      await save.mutateAsync({ path: `v2/plan/${petId}/logs`, body: { kind: "symptom", symptom, note } });
+      await save.mutateAsync({ path: `v2/plan/${petId}/logs`, body: { kind: "symptom", symptom, note, ...(photo ? { photo } : {}) } });
       setSymptom(null);
       setNote("");
+      setPhoto(null);
       setSaved(true);
     } catch {
       // Shown by onError.
@@ -119,6 +124,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
             accessibilityLabel="Add a note (optional)"
             style={{ marginTop: 6, minHeight: 72, borderRadius: 20, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: v2.ink, fontFamily: fonts.regular, textAlignVertical: "top" }}
           />
+          <PhotoField photo={photo} onChange={setPhoto} />
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ disabled: save.isPending }}
@@ -194,7 +200,93 @@ function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () 
   );
 }
 
-/** One symptom or note, with its remove button. `when` is left out under a day heading. */
+/** Big enough for a vet to make out the detail, small enough to upload in a moment. */
+const PHOTO_SIDE = 1200;
+
+/** Take or choose one photo for the entry. It's held here and saved with the entry. */
+function PhotoField({ photo, onChange }: { photo: string | null; onChange: (dataUrl: string | null) => void }) {
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const choose = async (source: PhotoSource) => {
+    setFailed(false);
+    try {
+      const asset = await pickPhoto(source, { why: "add a photo to the log" });
+      if (!asset) return;
+      setWorking(true);
+      let dataUrl = await resizePhoto(asset, PHOTO_SIDE, 0.75);
+      // A very detailed picture can still be over the limit: go smaller rather than fail.
+      if (!petPhotoSchema.safeParse(dataUrl).success) dataUrl = await resizePhoto(asset, PHOTO_SIDE / 2, 0.7);
+      onChange(dataUrl);
+    } catch {
+      setFailed(true);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <>
+      {photo ? (
+        <View style={{ marginTop: 12, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", padding: 8 }}>
+          <Image source={{ uri: photo }} style={{ width: 56, height: 56, borderRadius: 14 }} contentFit="cover" accessibilityLabel="Your photo" />
+          <T weight="semibold" size={14.5} style={{ flex: 1 }}>
+            Photo added
+          </T>
+          <Pressable accessibilityRole="button" accessibilityLabel="Remove photo" onPress={() => onChange(null)} style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center" }}>
+            <X size={20} color={v2.body} />
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy: working }}
+          disabled={working}
+          onPress={() => choosePhotoSource(choose)}
+          style={{ marginTop: 12, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, borderRadius: 20, borderWidth: 1, borderStyle: "dashed", borderColor: "rgba(25,36,43,0.3)" }}
+        >
+          {working ? <ActivityIndicator size="small" color={v2.ink} /> : <Camera size={20} color={v2.ink} />}
+          <T weight="semibold" size={14.5}>
+            {working ? "Adding photo" : "Add a photo (optional)"}
+          </T>
+        </Pressable>
+      )}
+      {failed ? (
+        <T size={14} color="#B4440F" accessibilityRole="alert" style={{ marginTop: 8 }}>
+          We could not add that photo. Try another one.
+        </T>
+      ) : null}
+    </>
+  );
+}
+
+/** An entry's photo: a small square that opens full screen. */
+function EntryPhoto({ path, label }: { path: string; label: string }) {
+  const [open, setOpen] = useState(false);
+  const insets = useSafeAreaInsets();
+  return (
+    <>
+      <Pressable accessibilityRole="imagebutton" accessibilityLabel={`Open the photo for ${label}`} onPress={() => setOpen(true)} style={{ marginTop: 8, width: 72, height: 72, borderRadius: 14, overflow: "hidden" }}>
+        <AuthedImage path={path} style={StyleSheet.absoluteFill} />
+      </Pressable>
+      <Modal visible={open} animationType="fade" onRequestClose={() => setOpen(false)} statusBarTranslucent>
+        <View style={{ flex: 1, backgroundColor: "#19242B" }}>
+          <AuthedImage path={path} contentFit="contain" accessibilityLabel={`Photo for ${label}`} style={StyleSheet.absoluteFill} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close photo"
+            onPress={() => setOpen(false)}
+            style={{ position: "absolute", top: insets.top + 8, right: 16, width: 44, height: 44, borderRadius: 22, backgroundColor: "rgba(25,36,43,0.7)", alignItems: "center", justifyContent: "center" }}
+          >
+            <X size={22} color="#FFFFFF" />
+          </Pressable>
+        </View>
+      </Modal>
+    </>
+  );
+}
+
+/** One symptom or note, with its photo and remove button. `when` is left out under a day heading. */
 export function EntryRow({ entry: l, when, first, onRemove }: { entry: V2PetLog["entries"][number]; when?: string; first?: boolean; onRemove: () => void }) {
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: first ? 0 : 1, borderTopColor: v2.line }}>
@@ -210,6 +302,7 @@ export function EntryRow({ entry: l, when, first, onRemove }: { entry: V2PetLog[
             {l.note}
           </T>
         ) : null}
+        {l.photoUrl ? <EntryPhoto path={l.photoUrl} label={l.label} /> : null}
       </View>
       <Pressable
         accessibilityRole="button"
