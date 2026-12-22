@@ -1,7 +1,7 @@
-# App Store listing (iOS 1.0)
+# App Store listing (iOS)
 
 Copy for App Store Connect. Character limits are Apple's; counts are checked. Facts follow
-`.claude/skills/petwealth-design/references/copy-and-claims.md`. Anya signs off before submission.
+`.claude/skills/petwealth-design/references/copy-and-claims.md`. The requester signs off before submission.
 
 ## App Information
 
@@ -51,6 +51,18 @@ Petwealth kits are available at petwealth.com. Sign in with the same account you
 
 *Once your sample reaches our lab.
 
+## What's New (1.0.3)
+
+```text
+Meet the new Petwealth app.
+
+- A new home for each pet, with results and kits up front
+- Plan: your pet's health journey, test by test
+- A daily log for your pet, now with photos
+- Shop for kits and memberships right in the app
+- Check which pet a kit is for when you register it, and change it if you need to
+```
+
 ## App Review Information
 
 - Sign-in required: yes. Use the App Store review demo account (credentials go in App Store Connect only, never in this file).
@@ -66,14 +78,18 @@ Petwealth is the companion app for Petwealth's at-home pet health test kits. Dog
 
 3. HOW TO ACCESS THE MAIN FEATURES
 Sign in with the demo account in Sign-In Information (email and password; Sign in with Apple and Google are also offered). The account has a dog (Maple) and a cat (Juniper) with four released results.
-- Home: every kit and its status. Tap a kit with results to open the report; the download icon saves the PDF.
-- Menu (top right): My Information (profile, notification settings), Manage Pets, Register New Test Kit, Sign out, Delete account.
-- Register a kit: Menu > Register New Test Kit, then scan the QR code on a kit tube or type a kit ID. A spare kit ID for review: [SPARE KIT ID].
-- Delete account: Menu > Delete account, type DELETE, confirm. This deletes the login, the pets and their photos, and removes the name, email and phone number from our records.
-No purchases, subscriptions or paid features exist in the app. Kits are physical goods sold on petwealth.com.
+- Home: each pet, its latest result and any kit waiting. The + button (top right) registers a kit.
+- Results: every test. Tap one to open the report and save the PDF.
+- Plan: the pet's timeline and a daily log (symptoms, notes, optional photo).
+- Shop: test kits and yearly memberships.
+- Account: pets, membership, notifications, profile, Sign out, Delete account.
+- Register a kit: Home > +, then scan the QR code on a kit tube or type a kit ID. A spare kit ID for review: [SPARE KIT ID].
+- Delete account: Account > Delete account, type DELETE, confirm. This deletes the login, the pets and their photos, and removes the name, email and phone number from our records.
+New in 1.0.3: the app now sells our physical test kits, one at a time or as a yearly membership (Complete or Essentials). A membership is a set of physical kits mailed to the customer and tested at our lab. Everything sold is a physical good or a service used outside the app (guideline 3.1.3(e)), so checkout is our Shopify store at petwealth.com, opened in an in-app browser, not In-App Purchase. No app features or digital content are sold or unlocked. Please do not complete a purchase during review: orders are real and charge the card.
 Pet names and photos are private to the account and never shown to other users, so the app has no shared user content to report or block.
 
 4. EXTERNAL SERVICES
+- Shopify: checkout for kits and memberships (physical goods)
 - Clerk: sign-in, Sign in with Apple and Google, account deletion
 - Petwealth API on Vercel with a Postgres database: kits, pets and results
 - Expo push service and Apple Push Notification service: kit status notifications
@@ -96,22 +112,22 @@ Record on a physical iPhone on the latest iOS (Control Center > Screen Recording
 
 1. Start on the home screen, tap the Petwealth icon (the recording must begin at launch).
 2. Create an account: Create an account, enter the email, password and the code from the email, then the account setup steps.
-3. Register a kit: scan a real kit's QR code with the camera (or Menu > Register New Test Kit and type the ID), choose or add a pet, confirm.
+3. Register a kit: scan a real kit's QR code with the camera (or Home > + and type the ID), choose or add a pet, confirm.
 4. Open the kit: show the collection steps and the return label code.
-5. Sign out (Menu > Sign out), then sign in to the demo account.
+5. Sign out (Account > Sign out), then sign in to the demo account.
 6. Open a kit with results: scroll the report, open Care & Next Steps, tap the download icon for the PDF.
-7. Menu > Manage Pets: open a pet. Menu > My Information: show the notifications section.
-8. Sign out, sign in to the new account from step 2, then Menu > Delete account, type DELETE, confirm, and show the app back at the sign-in screen.
+7. Account: open a pet, then Notifications.
+8. Sign out, sign in to the new account from step 2, then Account > Delete account, type DELETE, confirm, and show the app back at the sign-in screen.
 
 ## App Privacy (data collected, all linked to the customer, none used for tracking)
 
 | Data type | Used for |
 |---|---|
 | Name, email address, phone number, physical address | App functionality (account, FedEx return codes, kit updates) |
-| Photos (pet photos the customer adds) | App functionality |
+| Photos (pet photos and log photos the customer adds) | App functionality |
 | User ID | App functionality |
 | Device ID (push notification token) | App functionality (kit updates) |
-| Other user content (pet name, species, breed, birthday) | App functionality |
+| Other user content (pet name, species, breed, birthday, log entries) | App functionality |
 
 Health data about people is not collected. Pet test results are stored for the service only.
 
@@ -122,13 +138,13 @@ Required slot: **iPhone with Dynamic Island (medium display)**, 1206 x 2622, fro
 `screenshots/ios-6.9/`. Both sets are RGB with no alpha channel (App Store Connect rejects
 transparency). Upload in this order:
 
-1. `01-home.png`: home with your pets and kits
-2. `02-confirm-kit.png`: scan a kit, confirm it
-3. `03-kit-steps.png`: collection steps
-4. `04-results.png`: results in plain language
-5. `05-pathogens.png`: every pathogen we tested for
+1. `01-home.png`: a pet's home, latest test and kit waiting
+2. `02-kit-steps.png`: collection steps
+3. `03-results.png`: results in plain language
+4. `04-plan.png`: the pet's health journey
+5. `05-shop.png`: kits in the shop
 
-Taken on the iPhone 18 Pro Max simulator with local demo data (status bar set to 9:41). Retake
+Taken on the iPhone 17 and iPhone 18 Pro Max simulators with local demo data (status bar set to 9:41). Retake
 any screen that changes before submission.
 
 ## Header and search results (optional)
