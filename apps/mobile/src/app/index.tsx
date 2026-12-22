@@ -8,9 +8,8 @@ import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ArrowRight, ArrowUpRight, ChevronRight, Menu, PencilLine, Search, X } from "lucide-react-native";
 import { kitDisplayName, type KitStatus } from "@petwealth/domain";
-import { Display, PetAvatar, T } from "@/components/ui";
-import { keys, useApi, type Home, type HomeKit } from "@/lib/api";
-import { setChoseClassic, useChoseClassic } from "@/lib/app-choice";
+import { Display, LoadError, PetAvatar, T } from "@/components/ui";
+import { errorMessage, keys, useApi, type Home, type HomeKit } from "@/lib/api";
 import { useOpenPendingKit } from "@/lib/pending-kit";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { colors, fonts, shadow } from "@/lib/theme";
@@ -206,12 +205,12 @@ export default function Dashboard() {
   const home = useQuery({ queryKey: keys.home, queryFn: () => api.get<Home>("home") });
   const pull = usePullRefresh(home.refetch);
   // A kit scanned with the phone's camera (see /activate): confirm it now that they're in.
-  useOpenPendingKit();
+  // Only when they stay on this Home; the v2 Home opens it otherwise.
+  useOpenPendingKit(Boolean(home.data && !home.data.profile.needsOnboarding && !home.data.features?.appV2));
   const [slide, setSlide] = useState(0);
   const [tab, setTab] = useState<Tab>("all");
   const [query, setQuery] = useState("");
   const track = useRef<ComponentRef<typeof ScrollView>>(null);
-  const choseClassic = useChoseClassic();
 
   const rows = useMemo(() => (home.data ? toRows(home.data) : []), [home.data]);
   const counts = useMemo(() => {
@@ -221,10 +220,16 @@ export default function Dashboard() {
   }, [rows]);
   // Still setting up their account (a new sign-up, or a Google/Apple login that opened the app here).
   if (home.data?.profile.needsOnboarding) return <Redirect href="/onboarding" />;
-  // The new app opens by default for anyone the APP_V2 flag lets in, unless they switched back.
-  if (home.data?.features?.appV2 && choseClassic === false) return <Redirect href="/v2" />;
-  // Still reading that choice (a moment, once per launch): don't flash today's Home first.
-  if (home.data?.features?.appV2 && choseClassic === undefined) return <View style={{ flex: 1, backgroundColor: colors.canvas }} />;
+  // Until we know which Home they get, don't flash this one.
+  if (!home.data) {
+    return home.isError ? (
+      <LoadError message={errorMessage(home.error)} onRetry={() => home.refetch()} />
+    ) : (
+      <View style={{ flex: 1, backgroundColor: colors.canvas }} />
+    );
+  }
+  // The v2 app is the app. This older Home only shows if the portal's APP_V2 flag is turned off.
+  if (home.data.features?.appV2) return <Redirect href="/v2" />;
   const q = query.trim().toLowerCase();
   const visible = rows.filter((r) => (tab === "all" || r.group === tab) && (!q || (r.petName ?? "").toLowerCase().includes(q)));
   const light = slide !== 0;
@@ -288,22 +293,6 @@ export default function Dashboard() {
 
       {/* Sheet */}
       <View style={{ marginTop: -25, borderTopLeftRadius: 18, borderTopRightRadius: 18, backgroundColor: colors.canvas, paddingHorizontal: 14, paddingTop: 12, gap: 14 }}>
-        {/* Anyone the portal's APP_V2 flag lets in who switched back; hidden for everyone else. */}
-        {home.data?.features?.appV2 ? (
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => {
-              setChoseClassic(false);
-              router.replace("/v2");
-            }}
-            style={{ minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 999, backgroundColor: colors.lilac, paddingHorizontal: 20 }}
-          >
-            <T weight="semibold" size={15} style={{ flex: 1 }}>
-              Try the new app (preview)
-            </T>
-            <ArrowRight size={18} color={colors.ink} />
-          </Pressable>
-        ) : null}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }} style={{ borderRadius: 999, backgroundColor: colors.tabTrack }}>
           <View accessibilityRole="tablist" style={{ flexDirection: "row", gap: 4, padding: 4, flexGrow: 1 }}>
             {TABS.map((t) => {

@@ -1,3 +1,4 @@
+import { redirect } from "next/navigation";
 import { getPortalHome } from "@petwealth/api";
 import { kitDisplayName, type KitStatus } from "@petwealth/domain";
 import { requireCustomer } from "@/lib/auth";
@@ -26,7 +27,9 @@ function greetingFor(firstName: string | null, now = new Date()): string {
 
 export default async function HomePage() {
   const ctx = await requireCustomer({ next: "/" });
-  const [home, appV2] = await Promise.all([getPortalHome(ctx), appV2For(ctx)]);
+  // The v2 app is the app. This older Home only shows if the APP_V2 flag is turned off.
+  if (await appV2For(ctx)) redirect("/v2");
+  const home = await getPortalHome(ctx);
 
   const rows: TestRow[] = [...home.activeKits, ...home.completedKits, ...home.closedKits]
     .map((k) => ({
@@ -45,5 +48,5 @@ export default async function HomePage() {
     .sort((a, b) => new Date(b.registeredAt).getTime() - new Date(a.registeredAt).getTime())
     .map(({ registeredAt, ...r }) => ({ ...r, date: dateFmt.format(new Date(registeredAt)) }));
 
-  return <Dashboard greeting={greetingFor(home.profile.firstName)} firstName={home.profile.firstName} rows={rows} clerk={CLERK_ENABLED} appV2={appV2} />;
+  return <Dashboard greeting={greetingFor(home.profile.firstName)} firstName={home.profile.firstName} rows={rows} clerk={CLERK_ENABLED} />;
 }

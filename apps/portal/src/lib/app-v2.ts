@@ -9,7 +9,7 @@ export const appV2For = cache((ctx: CustomerContext) => canSeeAppV2(ctx));
 
 /**
  * Gate for every /v2 page: the signed-in customer, or a 404 for anyone the APP_V2 flag doesn't
- * let in, so the new screens stay invisible until sign-off.
+ * let in. The flag is the v2 app's off switch: / shows the older Home when it's off.
  */
 export async function requireAppV2(next: string): Promise<CustomerContext> {
   const ctx = await requireCustomer({ next });

@@ -9,6 +9,7 @@ import { REFERRAL_HEADLINE, REFERRAL_REWARD_CENTS, COMPLETE_KIT_SAVE_CENTS, MEMB
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2Pet, type V2PetLog, type V2ShopItem } from "@/lib/api";
 import { KIT_IMAGES } from "@/components/v2/kit-images";
+import { useOpenPendingKit } from "@/lib/pending-kit";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { LogCard } from "@/components/v2/log-card";
 import { PetPicker } from "@/components/v2/pet-picker";
@@ -44,6 +45,8 @@ export default function V2HomeScreen() {
   const home = useQuery({ queryKey: keys.v2Home, queryFn: () => api.get<V2Home>("v2/home") });
   const mine = useQuery({ queryKey: keys.v2Memberships, queryFn: () => api.get<{ memberships: V2Membership[] }>("v2/memberships") });
   const pull = usePullRefresh(() => Promise.all([home.refetch(), mine.refetch()]));
+  // A kit scanned with the phone's camera (see /activate): confirm it now that they're in.
+  useOpenPendingKit();
 
   if (home.isPending) return <PageLoading />;
   if (home.isError) return <LoadError message={errorMessage(home.error)} onRetry={() => home.refetch()} />;
