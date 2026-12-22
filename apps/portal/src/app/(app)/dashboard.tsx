@@ -198,7 +198,7 @@ function Drawer({ name, onClose, clerk }: { name: string | null; onClose: () => 
 
 // ── Screen ───────────────────────────────────────────────────────────────
 
-export function Dashboard({ greeting, firstName, rows, clerk, appV2 = false }: { greeting: string; firstName: string | null; rows: TestRow[]; clerk: boolean; appV2?: boolean }) {
+export function Dashboard({ greeting, firstName, rows, clerk }: { greeting: string; firstName: string | null; rows: TestRow[]; clerk: boolean }) {
   const [slide, setSlide] = useState(0);
   const [tab, setTab] = useState<TestTab>("all");
   const [query, setQuery] = useState("");
@@ -267,13 +267,6 @@ export function Dashboard({ greeting, firstName, rows, clerk, appV2 = false }: {
         {/* Sheet */}
         <div className="lg:mt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start lg:gap-8">
           <main className="relative -mt-[25px] space-y-3.5 rounded-t-[18px] bg-[#FBF8F4] px-3.5 pb-12 pt-3 lg:mt-0 lg:px-0 lg:pt-0">
-            {/* Staff and invited testers only (APP_V2 flag): the way into the v2 app preview. */}
-            {appV2 ? (
-              <Link href="/v2" className="flex min-h-12 items-center justify-between gap-3 rounded-full bg-[#CAB3FF] px-5 text-[14.5px] font-semibold text-[#19242B]">
-                Try the new app (preview)
-                <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            ) : null}
             <div role="tablist" aria-label="Tests" className="flex h-12 gap-1 overflow-x-auto rounded-full bg-[#EFE9E1] p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {TABS.map((t) => {
                 const active = tab === t.key;

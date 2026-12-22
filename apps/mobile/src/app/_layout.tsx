@@ -110,7 +110,7 @@ function RootNavigator() {
         <Stack.Screen name="pets/[id]" />
         <Stack.Screen name="my-information" />
         <Stack.Screen name="delete-account" />
-        {/* v2 app preview: staff and invited testers only (the portal's APP_V2 flag). */}
+        {/* The v2 app (the portal's APP_V2 flag is its off switch). */}
         <Stack.Screen name="v2" />
       </Stack.Protected>
     </Stack>

@@ -2,8 +2,8 @@ import { Stack } from "expo-router";
 import { V2Gate } from "@/components/v2/ui";
 
 /**
- * v2 customer app preview (Home, Results, Plan, Account, Kits, Membership, Shop), for staff and invited testers only: the portal's
- * APP_V2 flag decides, and anyone else is sent back to today's app. Home and Results swap in place.
+ * The v2 customer app (Home, Results, Plan, Account, Kits, Membership, Shop). The portal's APP_V2
+ * flag is its off switch: anyone it doesn't let in gets the older Home. Home and Results swap in place.
  */
 export default function V2Layout() {
   return (

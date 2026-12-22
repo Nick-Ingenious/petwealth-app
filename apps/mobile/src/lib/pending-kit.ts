@@ -1,5 +1,5 @@
-import { useEffect, useSyncExternalStore } from "react";
-import { router } from "expo-router";
+import { useCallback, useSyncExternalStore } from "react";
+import { router, useFocusEffect } from "expo-router";
 import { normalizeKitCode } from "@petwealth/domain";
 
 /**
@@ -35,12 +35,17 @@ export function usePendingKit(): string | null {
   );
 }
 
-/** On the home screen: once the customer is in, open the kit they scanned. */
-export function useOpenPendingKit() {
+/**
+ * On the home screen: once the customer is in, open the kit they scanned. Waits until that screen
+ * is in front and `ready`, because a home about to redirect would replace the kit it just opened.
+ */
+export function useOpenPendingKit(ready = true) {
   const code = usePendingKit();
-  useEffect(() => {
-    if (!code) return;
-    set(null);
-    router.push({ pathname: "/kits/confirm", params: { code } });
-  }, [code]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!code || !ready) return;
+      set(null);
+      router.push({ pathname: "/kits/confirm", params: { code } });
+    }, [code, ready]),
+  );
 }

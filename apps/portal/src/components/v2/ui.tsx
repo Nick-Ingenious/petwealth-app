@@ -41,13 +41,12 @@ export function Shell({ tab, children, bleed, pet, dark }: { tab?: Tab; children
       <div className="lg:mx-auto lg:grid lg:max-w-[1180px] lg:grid-cols-[232px_1fr] lg:gap-10 lg:px-8">
         <Rail tab={tab} pet={pet} dark={dark} />
         <main
-          className={`mx-auto w-full ${bleed ? "max-w-[480px] lg:max-w-[860px] lg:pt-10" : "max-w-[480px] px-5 pt-11 lg:max-w-[860px] lg:px-0 lg:pt-10"} pb-32 lg:pb-16`}
+          className={`mx-auto w-full ${bleed ? "max-w-[480px] lg:max-w-[860px] lg:pt-10" : "max-w-[480px] px-5 pt-6 lg:max-w-[860px] lg:px-0 lg:pt-10"} pb-32 lg:pb-16`}
         >
           {children}
         </main>
       </div>
       {tab ? <TabBar tab={tab} pet={pet} /> : null}
-      <PreviewFlag />
     </div>
   );
 }
@@ -109,18 +108,6 @@ function TabBar({ tab, pet }: { tab: Tab; pet?: string }) {
         ))}
       </div>
     </nav>
-  );
-}
-
-/** Small top pill so testers know they're on the new app, with the way back to the current one. */
-function PreviewFlag() {
-  return (
-    <Link
-      href="/"
-      className="absolute left-1/2 top-1.5 z-30 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#CAB3FF] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.08em] text-[#19242B] shadow"
-    >
-      New app preview · Switch back
-    </Link>
   );
 }
 

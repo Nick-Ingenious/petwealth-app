@@ -10,7 +10,6 @@ import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, ScanLine, Shopping
 import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 import { AuthedImage, Display as BaseDisplay, T } from "@/components/ui";
 import { keys, useApi, type Home as HomeData, type V2Pet } from "@/lib/api";
-import { setChoseClassic } from "@/lib/app-choice";
 
 /**
  * v2 customer app: shared mobile pieces, mirroring the web kit at apps/portal/src/components/v2/ui.tsx.
@@ -49,8 +48,8 @@ export const go = (path = "") => router.push(href(path));
 // ── Flag ────────────────────────────────────────────────────────────────
 
 /**
- * The v2 screens are for staff and invited testers only (the portal's APP_V2 flag, sent with GET
- * home). Anyone else who lands here by a link goes back to today's app.
+ * The portal's APP_V2 flag (sent with GET home) is the v2 app's off switch: anyone it doesn't let
+ * in goes to the older Home.
  */
 export function useAppV2(): boolean | undefined {
   const api = useApi();
@@ -112,30 +111,8 @@ export function TabBar({ tab }: { tab: Tab }) {
   );
 }
 
-/** Small top flag so people know this is the new app, and can switch back to today's app (remembered on the device). */
-export function PreviewFlag() {
-  const insets = useSafeAreaInsets();
-  return (
-    <View pointerEvents="box-none" style={{ position: "absolute", left: 0, right: 0, top: insets.top + 2, alignItems: "center" }}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel="New app preview. Switch back to the current app"
-        onPress={() => {
-          setChoseClassic(true);
-          router.replace("/");
-        }}
-        style={{ borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 12, paddingVertical: 4, ...softShadow }}
-      >
-        <T weight="bold" size={10.5} style={{ letterSpacing: 0.9, textTransform: "uppercase", lineHeight: 14 }}>
-          New app preview · Switch back
-        </T>
-      </Pressable>
-    </View>
-  );
-}
-
 /**
- * A v2 page: scrolling content on the stone canvas, the preview flag, and the tab bar when `tab` is
+ * A v2 page: scrolling content on the stone canvas, and the tab bar when `tab` is
  * set. `bleed` drops the side padding and the top inset for dark or photo headers; `dark` puts
  * the whole page on the slate to deep teal surface (Plan).
  */
@@ -162,13 +139,12 @@ export function Page({
       <ScrollView
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={bleed ? { paddingBottom: bottom } : { paddingTop: insets.top + 36, paddingHorizontal: 20, paddingBottom: bottom }}
+        contentContainerStyle={bleed ? { paddingBottom: bottom } : { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: bottom }}
         refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={bleed || dark ? "#FFFFFF" : v2.ink} /> : undefined}
       >
         {children}
       </ScrollView>
       {tab ? <TabBar tab={tab} /> : null}
-      <PreviewFlag />
     </View>
   );
 }

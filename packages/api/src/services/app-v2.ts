@@ -1,5 +1,5 @@
 /**
- * The v2 customer app (Home, Results, Kits), behind the APP_V2 flag until sign-off.
+ * The v2 customer app (Home, Results, Kits), behind the APP_V2 flag, its off switch.
  *
  * Same rule as the rest of the portal services: every read is scoped to `ctx.customerId`.
  * The web pages and the mobile app both read through here, so they always show the same thing.
