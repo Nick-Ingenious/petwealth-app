@@ -1,54 +1,14 @@
 import { useState } from "react";
-import { ActivityIndicator, ActionSheetIOS, Alert, Platform, Pressable, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
 import { Image } from "expo-image";
-import * as ImagePicker from "expo-image-picker";
-import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
+import type { ImagePickerAsset } from "expo-image-picker";
 import { Plus } from "lucide-react-native";
 import { AuthedImage, T } from "@/components/ui";
 import { errorMessage, useApi, type PhotoResult } from "@/lib/api";
+import { choosePhotoSource, pickPhoto, resizePhoto, type PhotoSource } from "@/lib/photo";
 import { colors } from "@/lib/theme";
 
 const MAX_SIDE = 600;
-
-/** Shrink to at most 600px on the long side and re-encode as JPEG, so uploads stay small (as the portal does). */
-async function resize(asset: ImagePicker.ImagePickerAsset): Promise<string> {
-  const ctx = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > MAX_SIDE) {
-    ctx.resize(asset.width >= asset.height ? { width: MAX_SIDE } : { height: MAX_SIDE });
-  }
-  const ref = await ctx.renderAsync();
-  const out = await ref.saveAsync({ format: SaveFormat.JPEG, compress: 0.8, base64: true });
-  if (!out.base64) throw new Error("no image data");
-  return `data:image/jpeg;base64,${out.base64}`;
-}
-
-async function pick(source: "camera" | "library"): Promise<ImagePicker.ImagePickerAsset | null> {
-  const perm = source === "camera" ? await ImagePicker.requestCameraPermissionsAsync() : await ImagePicker.requestMediaLibraryPermissionsAsync();
-  if (!perm.granted) {
-    Alert.alert(
-      source === "camera" ? "Camera access is off" : "Photo access is off",
-      `Turn on ${source === "camera" ? "camera" : "photo"} access for Petwealth in Settings to add a picture of your pet.`,
-    );
-    return null;
-  }
-  const opts: ImagePicker.ImagePickerOptions = { mediaTypes: ["images"], allowsEditing: true, aspect: [1, 1], quality: 1 };
-  const res = source === "camera" ? await ImagePicker.launchCameraAsync(opts) : await ImagePicker.launchImageLibraryAsync(opts);
-  return res.canceled ? null : (res.assets[0] ?? null);
-}
-
-/** "Take photo" or "Choose from library". */
-function chooseSource(onPick: (s: "camera" | "library") => void) {
-  const options = ["Take Photo", "Choose from Library", "Cancel"];
-  if (Platform.OS === "ios") {
-    ActionSheetIOS.showActionSheetWithOptions({ options, cancelButtonIndex: 2 }, (i) => (i === 0 ? onPick("camera") : i === 1 ? onPick("library") : null));
-  } else {
-    Alert.alert("Add a photo", undefined, [
-      { text: "Take Photo", onPress: () => onPick("camera") },
-      { text: "Choose from Library", onPress: () => onPick("library") },
-      { text: "Cancel", style: "cancel" },
-    ]);
-  }
-}
 
 /**
  * 90px pet avatar at the top of the pet form. Shows, in order: the photo the customer chose,
@@ -90,11 +50,11 @@ export function PetPhoto({
   const busy = working !== null || (breedPending && !customUrl);
   const editable = Boolean(petId || onNewPhoto);
 
-  async function choose(source: "camera" | "library") {
+  async function choose(source: PhotoSource) {
     setError(null);
-    let asset: ImagePicker.ImagePickerAsset | null;
+    let asset: ImagePickerAsset | null;
     try {
-      asset = await pick(source);
+      asset = await pickPhoto(source, { square: true, why: "add a picture of your pet" });
     } catch {
       setError("We could not add that photo. Try another one.");
       return;
@@ -102,7 +62,7 @@ export function PetPhoto({
     if (!asset) return;
     setWorking("photo");
     try {
-      const dataUrl = await resize(asset);
+      const dataUrl = await resizePhoto(asset, MAX_SIDE);
       if (!petId) {
         onCustomChange(dataUrl);
         onNewPhoto?.(dataUrl);
@@ -180,7 +140,7 @@ export function PetPhoto({
           accessibilityRole="button"
           accessibilityLabel={customUrl ? `Change ${name || "your pet"}'s photo` : `Add a photo of ${name || "your pet"}`}
           disabled={working !== null}
-          onPress={() => chooseSource(choose)}
+          onPress={() => choosePhotoSource(choose)}
         >
           {circle}
         </Pressable>

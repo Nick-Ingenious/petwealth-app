@@ -167,7 +167,7 @@ const handler = createMobileApi([
   route("POST", "v2/plan/:petId/logs", async (ctx, { params, body }) => {
     await requireAppV2Api(ctx);
     const b = obj(body);
-    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day });
+    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day, photo: b.photo });
   }),
   route("DELETE", "v2/plan/logs/:id", async (ctx, { params }) => {
     await requireAppV2Api(ctx);

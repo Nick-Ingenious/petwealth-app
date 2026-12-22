@@ -5,6 +5,7 @@
  *   Home's log card ──► getPetLog
  *   tick an item ──► setPlanItemChecked (pet_plan_checks)
  *   brushed / symptom / note ──► setBrushed, addPetLog, deletePetLog (pet_logs)
+ *   photo on an entry ──► saved with it by addPetLog, read by getPetLogPhoto (pet_log_photos)
  *   cron, evening ──► queueLogReminders ──► push "Anything new with Kaia?"
  *
  * Every read and write is scoped to `ctx.customerId`. The web page and the mobile app both read
@@ -24,6 +25,7 @@ import {
   logReminderDue,
   monthYear,
   newestPerPanel,
+  petPhotoSchema,
   planDay,
   planItems,
   planMonth,
@@ -66,6 +68,8 @@ export interface PlanLogEntry {
   /** "Bleeding gums", or "Note" for a note. */
   label: string;
   note: string | null;
+  /** Where the entry's photo is served (owner only), when it has one. */
+  photoUrl: string | null;
 }
 
 /**
@@ -300,7 +304,13 @@ async function petLog(petId: string, today: string, limit = LOG_ENTRIES): Promis
   const notBrush = and(eq(s.petLogs.petId, petId), ne(s.petLogs.kind, "brush"));
   const [brushDays, rows, [total]] = await Promise.all([
     db.select({ day: s.petLogs.day }).from(s.petLogs).where(and(eq(s.petLogs.petId, petId), eq(s.petLogs.kind, "brush"))).orderBy(desc(s.petLogs.day)).limit(400),
-    db.select().from(s.petLogs).where(notBrush).orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt)).limit(limit),
+    db
+      .select({ log: s.petLogs, photoId: s.petLogPhotos.logId })
+      .from(s.petLogs)
+      .leftJoin(s.petLogPhotos, eq(s.petLogPhotos.logId, s.petLogs.id))
+      .where(notBrush)
+      .orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt))
+      .limit(limit),
     db.select({ n: count() }).from(s.petLogs).where(notBrush),
   ]);
   const { current, brushedToday } = brushStreak(brushDays.map((b) => b.day), today);
@@ -308,13 +318,14 @@ async function petLog(petId: string, today: string, limit = LOG_ENTRIES): Promis
     petId,
     today,
     brush: { current, brushedToday },
-    entries: rows.map((l) => ({
+    entries: rows.map(({ log: l, photoId }) => ({
       id: l.id,
       kind: l.kind as PlanLogEntry["kind"],
       day: l.day,
       symptom: l.symptom,
       label: l.kind === "symptom" ? symptomLabel(l.symptom ?? "other") : "Note",
       note: l.note,
+      photoUrl: photoId ? `/api/pet-logs/${l.id}/photo` : null,
     })),
     count: total?.n ?? 0,
   };
@@ -370,8 +381,8 @@ export async function setBrushed(ctx: CustomerContext, input: { petId?: unknown;
   return { ok: true as const };
 }
 
-/** Log a symptom (with an optional note) or a note, today or on one of the last 7 days. */
-export async function addPetLog(ctx: CustomerContext, input: { petId?: unknown; kind?: unknown; symptom?: unknown; note?: unknown; day?: unknown }, now = new Date()) {
+/** Log a symptom (with an optional note and photo) or a note, today or on one of the last 7 days. */
+export async function addPetLog(ctx: CustomerContext, input: { petId?: unknown; kind?: unknown; symptom?: unknown; note?: unknown; day?: unknown; photo?: unknown }, now = new Date()) {
   const pet = await ownPet(ctx.customerId, input.petId);
   const day = logDay(input.day, planDay(now));
   const note = typeof input.note === "string" ? input.note.trim() : "";
@@ -386,14 +397,37 @@ export async function addPetLog(ctx: CustomerContext, input: { petId?: unknown; 
   } else {
     throw invalid("Pick what to log.");
   }
-  const [saved] = await getDb()
-    .insert(s.petLogs)
-    .values({ customerId: ctx.customerId, petId: pet.id, day, ...row, note: note || null })
-    .returning({ id: s.petLogs.id });
-  return { id: saved!.id };
+  // A data URL, already resized on the phone or in the browser.
+  const photo = input.photo == null || input.photo === "" ? null : petPhotoSchema.parse(input.photo);
+  return getDb().transaction(async (tx) => {
+    const [saved] = await tx
+      .insert(s.petLogs)
+      .values({ customerId: ctx.customerId, petId: pet.id, day, ...row, note: note || null })
+      .returning({ id: s.petLogs.id });
+    if (photo) {
+      await tx.insert(s.petLogPhotos).values({
+        logId: saved!.id,
+        mimeType: photo.slice(5, photo.indexOf(";")),
+        contentBase64: photo.slice(photo.indexOf(",") + 1),
+      });
+    }
+    return { id: saved!.id };
+  });
 }
 
-/** Remove a symptom or note from the log (brushes are taken back with setBrushed). */
+/** The photo on a log entry, for the pet's owner only. */
+export async function getPetLogPhoto(ctx: CustomerContext, id: unknown) {
+  if (typeof id !== "string" || !UUID.test(id)) throw notFound("Photo");
+  const [photo] = await getDb()
+    .select({ mimeType: s.petLogPhotos.mimeType, contentBase64: s.petLogPhotos.contentBase64 })
+    .from(s.petLogPhotos)
+    .innerJoin(s.petLogs, eq(s.petLogs.id, s.petLogPhotos.logId))
+    .where(and(eq(s.petLogs.id, id), eq(s.petLogs.customerId, ctx.customerId)));
+  if (!photo) throw notFound("Photo");
+  return { mimeType: photo.mimeType, content: Buffer.from(photo.contentBase64, "base64") };
+}
+
+/** Remove a symptom or note, and its photo, from the log (brushes are taken back with setBrushed). */
 export async function deletePetLog(ctx: CustomerContext, id: unknown) {
   if (typeof id !== "string" || !UUID.test(id)) throw notFound("Log entry");
   const gone = await getDb()

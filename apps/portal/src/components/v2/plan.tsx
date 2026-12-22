@@ -1,11 +1,12 @@
 "use client";
 
-import { useOptimistic, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, Check, Trash2 } from "lucide-react";
+import { ArrowRight, Camera, Check, Loader2, Trash2, X } from "lucide-react";
 import type { AppV2Plan, PetLog } from "@petwealth/api";
-import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, relativeDay } from "@petwealth/domain";
+import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, petPhotoSchema, relativeDay } from "@petwealth/domain";
 import { addPetLogAction, checkPlanItemAction, deletePetLogAction, setBrushedAction } from "@/app/(app)/v2/plan/actions";
+import { resizePhoto } from "@/lib/resize-photo";
 
 /**
  * The interactive parts of the v2 Plan screen (the log card is on Home too). Each change shows
@@ -94,7 +95,7 @@ const logHref = (petId: string) => `/v2/plan/log?pet=${petId}` as never;
 
 /**
  * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" logs today in one tap; a symptom
- * opens a note and a save button. Plan lists the newest few entries (`full`) and Home the latest
+ * opens a note, a photo and a save button. Plan lists the newest few entries (`full`) and Home the latest
  * one; both link to the full log, so a long log never pushes the rest of the screen down.
  */
 export function LogCard({ log, petName, full = false }: { log: PetLog; petName: string; full?: boolean }) {
@@ -104,6 +105,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
   const [symptom, setSymptom] = useState<string | null>(null);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
+  const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
   const [pending, start] = useTransition();
@@ -129,10 +131,11 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
       if (!symptom) return;
       setError(null);
       setSaved(false);
-      const res = await addPetLogAction(petId, { kind: "symptom", symptom, note });
+      const res = await addPetLogAction(petId, { kind: "symptom", symptom, note, ...(photo ? { photo } : {}) });
       if (!res.ok) return setError(res.error);
       setSymptom(null);
       setNote("");
+      setPhoto(null);
       setSaved(true);
     });
 
@@ -186,6 +189,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
               className="mt-1.5 block w-full resize-none rounded-[20px] border border-[#19242B]/15 bg-white px-4 py-3 text-[15.5px] leading-[22px] placeholder:text-[#4A5565]/60 focus:border-[#0E4655] focus:outline-none"
             />
           </label>
+          <PhotoField photo={photo} onChange={setPhoto} />
           <button
             type="button"
             onClick={save}
@@ -236,6 +240,74 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
   );
 }
 
+/** Big enough for a vet to make out the detail, small enough to upload in a moment. */
+const PHOTO_SIDE = 1200;
+
+/** Take or choose one photo for the entry. It's held here and saved with the entry. */
+function PhotoField({ photo, onChange }: { photo: string | null; onChange: (dataUrl: string | null) => void }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  const choose = async (file: File | undefined) => {
+    if (!file) return;
+    setFailed(false);
+    setWorking(true);
+    try {
+      let dataUrl = await resizePhoto(file, PHOTO_SIDE, 0.75);
+      // A very detailed picture can still be over the limit: go smaller rather than fail.
+      if (!petPhotoSchema.safeParse(dataUrl).success) dataUrl = await resizePhoto(file, PHOTO_SIDE / 2, 0.7);
+      onChange(dataUrl);
+    } catch {
+      setFailed(true);
+    } finally {
+      setWorking(false);
+    }
+  };
+
+  return (
+    <>
+      <input
+        ref={input}
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        tabIndex={-1}
+        aria-hidden
+        onChange={(e) => {
+          void choose(e.target.files?.[0]);
+          e.target.value = ""; // so the same photo can be picked again
+        }}
+      />
+      {photo ? (
+        <div className="mt-3 flex items-center gap-3 rounded-[20px] border border-[#19242B]/15 p-2">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo} alt="Your photo" className="size-14 rounded-[14px] object-cover" />
+          <span className="flex-1 text-[14.5px] font-semibold">Photo added</span>
+          <button type="button" aria-label="Remove photo" onClick={() => onChange(null)} className="flex size-11 items-center justify-center rounded-full text-[#4A5565] hover:bg-[#19242B]/5">
+            <X className="size-5" />
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          disabled={working}
+          onClick={() => input.current?.click()}
+          className="mt-3 flex min-h-[52px] w-full items-center justify-center gap-2 rounded-[20px] border border-dashed border-[#19242B]/30 text-[14.5px] font-semibold hover:border-[#19242B]/50"
+        >
+          {working ? <Loader2 className="size-5 animate-spin" /> : <Camera className="size-5" />}
+          {working ? "Adding photo" : "Add a photo (optional)"}
+        </button>
+      )}
+      {failed ? (
+        <p role="alert" className="mt-2 text-[14px] text-[#B4440F]">
+          We could not add that photo. Try another one.
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][number]; when: string; onRemove: () => void }) {
   return (
     <li className="flex items-start gap-3 border-b border-[#19242B]/[0.07] py-3 last:border-b-0">
@@ -245,6 +317,12 @@ function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][numbe
           {when ? <span className="text-[#4A5565]"> · {when}</span> : null}
         </span>
         {l.note ? <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">{l.note}</span> : null}
+        {l.photoUrl ? (
+          <a href={l.photoUrl} target="_blank" rel="noreferrer" aria-label={`Open the photo for ${l.label}`} className="mt-2 block size-[72px] overflow-hidden rounded-[14px]">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={l.photoUrl} alt="" className="size-full object-cover" />
+          </a>
+        ) : null}
       </span>
       <button
         type="button"

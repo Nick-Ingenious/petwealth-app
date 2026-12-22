@@ -371,6 +371,19 @@ export const petLogs = pgTable(
   ],
 );
 
+/**
+ * The photo on a log entry, stored small (resized on the phone or in the browser) and served only
+ * to the pet's owner. Its own table, so reading the log never loads the pictures.
+ */
+export const petLogPhotos = pgTable("pet_log_photos", {
+  logId: uuid()
+    .primaryKey()
+    .references(() => petLogs.id, { onDelete: "cascade" }),
+  mimeType: text().notNull(),
+  contentBase64: text().notNull(),
+  ...timestamps,
+});
+
 export const products = pgTable("products", {
   id: id(),
   sku: text().notNull().unique(),
