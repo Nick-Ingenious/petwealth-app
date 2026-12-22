@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { ActivityIndicator, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View, type StyleProp, type TextProps, type TextStyle, type ViewStyle } from "react-native";
 import { Image } from "expo-image";
-import * as WebBrowser from "expo-web-browser";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
@@ -302,14 +301,6 @@ export function ShopCard({ style, pet }: { style?: StyleProp<ViewStyle>; pet?: s
       <ArrowRight size={20} color={v2.body} />
     </Pressable>
   );
-}
-
-/**
- * Opens checkout on petwealth.com in an in-app browser (the portal's /checkout page posts the
- * cart). Resolves when the customer closes it, so the caller can refresh.
- */
-export async function openCheckout(url: string) {
-  await WebBrowser.openBrowserAsync(url, { dismissButtonStyle: "close", presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET });
 }
 
 const PAWP_ART = require("../../../assets/report/pawp-phone.png");

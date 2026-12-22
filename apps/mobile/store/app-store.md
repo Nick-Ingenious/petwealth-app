@@ -85,7 +85,7 @@ Sign in with the demo account in Sign-In Information (email and password; Sign i
 - Account: pets, membership, notifications, profile, Sign out, Delete account.
 - Register a kit: Home > +, then scan the QR code on a kit tube or type a kit ID. A spare kit ID for review: [SPARE KIT ID].
 - Delete account: Account > Delete account, type DELETE, confirm. This deletes the login, the pets and their photos, and removes the name, email and phone number from our records.
-New in 1.0.3: the app now sells our physical test kits, one at a time or as a yearly membership (Complete or Essentials). A membership is a set of physical kits mailed to the customer and tested at our lab. Everything sold is a physical good or a service used outside the app (guideline 3.1.3(e)), so checkout is our Shopify store at petwealth.com, opened in an in-app browser, not In-App Purchase. No app features or digital content are sold or unlocked. Please do not complete a purchase during review: orders are real and charge the card.
+New in 1.0.3: the app now sells our physical test kits, one at a time or as a yearly membership (Complete or Essentials). A membership is a set of physical kits mailed to the customer and tested at our lab. Everything sold is a physical good or a service used outside the app (guideline 3.1.3(e)), so checkout is our Shopify store at petwealth.com, opened in Safari, not In-App Purchase. No app features or digital content are sold or unlocked. Please do not complete a purchase during review: orders are real and charge the card.
 Pet names and photos are private to the account and never shown to other users, so the app has no shared user content to report or block.
 
 4. EXTERNAL SERVICES
