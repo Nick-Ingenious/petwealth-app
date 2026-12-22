@@ -2,7 +2,6 @@ import { useState, type ReactNode } from "react";
 import { Pressable, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, useLocalSearchParams } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
@@ -29,6 +28,7 @@ import {
 } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2MembershipDetail } from "@/lib/api";
+import { openStore } from "@/lib/store";
 import {
   Avatar,
   Back,
@@ -95,11 +95,7 @@ export default function V2MembershipManageScreen() {
   const { pet, membership: m, firstKit, month6Kit, accountUrl } = detail.data;
   const listed = home.data.pets.find((p) => p.id === pet.id);
   const welcome = params.welcome === "1";
-  const openAccount = () =>
-    WebBrowser.openBrowserAsync(accountUrl, {
-      dismissButtonStyle: "close",
-      presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-    });
+  const openAccount = () => openStore(accountUrl).then(() => detail.refetch());
 
   const header = (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>

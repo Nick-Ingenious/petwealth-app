@@ -6,7 +6,8 @@ import { CalendarCheck, Check, Package, RotateCcw, type LucideIcon } from "lucid
 import { MEMBERSHIP_PLAN_INFO, aKit, dollars, longDate, monthYear, productBlurb, productName, type MembershipPlan, type Panel } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2MembershipOffer } from "@/lib/api";
-import { Avatar, Back, Card, Display, Eyebrow, NextPill, Page, PageLoading, SectionTitle, go, openCheckout, softShadow, v2 } from "@/components/v2/ui";
+import { openStore } from "@/lib/store";
+import { Avatar, Back, Card, Display, Eyebrow, NextPill, Page, PageLoading, SectionTitle, go, softShadow, v2 } from "@/components/v2/ui";
 
 const FIRST_KITS: Panel[] = ["fecal", "oral", "respiratory"];
 
@@ -55,7 +56,7 @@ export default function V2MembershipScreen() {
     if (!url) return;
     setOpening(true);
     try {
-      await openCheckout(url);
+      await openStore(url);
     } finally {
       setOpening(false);
       // The order reaches us by webhook a moment after checkout: refresh what shows membership.

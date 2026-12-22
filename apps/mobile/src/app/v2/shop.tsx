@@ -8,8 +8,9 @@ import { ArrowRight } from "lucide-react-native";
 import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, productBlurb, productName, productStat, type Species } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2ShopItem } from "@/lib/api";
+import { openStore } from "@/lib/store";
 import { KIT_IMAGES } from "@/components/v2/kit-images";
-import { Avatar, Display, Eyebrow, Page, PageLoading, darkGradient, go, openCheckout, softShadow, v2 } from "@/components/v2/ui";
+import { Avatar, Display, Eyebrow, Page, PageLoading, darkGradient, go, softShadow, v2 } from "@/components/v2/ui";
 
 /** One-off kits (the Complete Health Kit first), checked out on the store. */
 export default function V2ShopScreen() {
@@ -31,7 +32,7 @@ export default function V2ShopScreen() {
   const buy = async (item: V2ShopItem) => {
     setOpening(item.testType);
     try {
-      await openCheckout(item.checkoutUrl);
+      await openStore(item.checkoutUrl);
     } finally {
       setOpening(null);
     }

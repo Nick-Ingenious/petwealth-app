@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Alert, KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { router } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react-native";
 import { deleteAccountMembershipNotice } from "@petwealth/domain";
@@ -9,6 +8,7 @@ import { useAuth } from "@/lib/auth";
 import { Button, ErrorBanner, Field, Screen, T } from "@/components/ui";
 import { PageHeader } from "@/components/forms/page-header";
 import { errorMessage, keys, useApi, type RenewingMemberships } from "@/lib/api";
+import { openStore } from "@/lib/store";
 import { colors } from "@/lib/theme";
 
 /** Delete account (App Store rule: accounts can be deleted in the app). Same copy as the portal. */
@@ -98,12 +98,7 @@ export default function DeleteAccountScreen() {
             <Pressable
               accessibilityRole="link"
               accessibilityHint="Opens petwealth.com"
-              onPress={() =>
-                WebBrowser.openBrowserAsync(accountUrl, {
-                  dismissButtonStyle: "close",
-                  presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-                })
-              }
+              onPress={() => void openStore(accountUrl).then(() => renewing.refetch())}
               style={{ marginTop: 16, flexDirection: "row", alignItems: "center", gap: 8 }}
             >
               <T weight="semibold" color="#0E4655" style={{ textDecorationLine: "underline" }}>
