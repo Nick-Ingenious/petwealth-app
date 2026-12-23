@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Bell, Check, Info, Lightbulb, Package, TestTube2, TriangleAlert } from "lucide-react";
 import { AppError, fedexPickupsEnabled, getAppV2Kit, getMyLabReport, printableLabelsEnabled } from "@petwealth/api";
-import { DROP_OFF_WITHIN_DAYS, V2_PANEL_NAME, v2Date } from "@petwealth/domain";
+import { DROP_OFF_WITHIN_DAYS, V2_PANEL_NAME, v2Date, v2ShippedTitle } from "@petwealth/domain";
 import { Back, Card, Display, Eyebrow, NextPill, SectionTitle, Shell, href } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 import { SUPPORT_EMAIL } from "@/lib/support";
@@ -18,12 +18,11 @@ export const metadata = { title: "Your kit" };
 
 type Step = "activate" | "collect" | "pack" | "ship" | "shipped";
 
-const TITLE: Record<Step, string> = {
+const TITLE: Record<Exclude<Step, "shipped">, string> = {
   activate: "Link this kit to your pet",
   collect: "Collect the sample",
   pack: "Pack the mailer",
   ship: "Ship it to the lab",
-  shipped: "On its way to the lab",
 };
 
 const tip = "mt-4 flex gap-3 rounded-[20px] bg-[#FDF6E3] p-4 text-[14px] leading-[21px] text-[#5C4A1F]";
@@ -104,7 +103,7 @@ export default async function V2Kit({ params, searchParams }: { params: Promise<
       <Eyebrow className="mt-6">
         {Pet} · {V2_PANEL_NAME[kit.panel]} test
       </Eyebrow>
-      <Display className="mt-1 text-balance text-[44px] lg:text-[56px]">{kit.status === "completed" ? `${Pet}'s results are ready` : TITLE[step]}</Display>
+      <Display className="mt-1 text-balance text-[44px] lg:text-[56px]">{kit.status === "completed" ? `${Pet}'s results are ready` : step === "shipped" ? v2ShippedTitle(kit.status) : TITLE[step]}</Display>
       <CodeChip code={kit.code} />
       {kit.pet && kit.petChoices ? (
         <div>
@@ -223,7 +222,7 @@ export default async function V2Kit({ params, searchParams }: { params: Promise<
                 <Package className="size-5" />
               </span>
               <div className="min-w-0">
-                <p className="truncate text-[16px] font-bold">{mailer?.rmaNumber ? `FedEx ${mailer.rmaNumber}` : "On its way"}</p>
+                <p className="truncate text-[16px] font-bold">{mailer?.rmaNumber ? `FedEx ${mailer.rmaNumber}` : v2ShippedTitle(kit.status)}</p>
                 <p className="text-[13.5px] text-[#4A5565]">{kit.status === "rerun" ? `Rerunning ${petName}'s sample` : kit.statusLabel}</p>
               </div>
             </div>

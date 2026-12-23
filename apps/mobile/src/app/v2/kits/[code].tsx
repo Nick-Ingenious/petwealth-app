@@ -5,7 +5,7 @@ import { router, useLocalSearchParams } from "expo-router";
 import * as SecureStore from "expo-secure-store";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Bell, Check, Info, Lightbulb, Package, TestTube2 } from "lucide-react-native";
-import { DROP_OFF_WITHIN_DAYS, V2_LAB_FOOTNOTE, V2_PANEL_NAME, v2Date } from "@petwealth/domain";
+import { DROP_OFF_WITHIN_DAYS, V2_LAB_FOOTNOTE, V2_PANEL_NAME, v2Date, v2ShippedTitle } from "@petwealth/domain";
 import { ErrorBanner, LoadError, T } from "@/components/ui";
 import { COLLECT, IFU, PACK, type InstructionRow } from "@/components/kit/instructions";
 import { ChangePet } from "@/components/kit/change-pet";
@@ -16,12 +16,11 @@ import { Back, Card, Display, Eyebrow, GhostButton, NextPill, Page, PageLoading,
 
 type Step = "activate" | "collect" | "pack" | "ship" | "shipped";
 
-const TITLE: Record<Step, string> = {
+const TITLE: Record<Exclude<Step, "shipped">, string> = {
   activate: "Link this kit to your pet",
   collect: "Collect the sample",
   pack: "Pack the mailer",
   ship: "Ship it to the lab",
-  shipped: "On its way to the lab",
 };
 
 /** Packing has no server status, so it's remembered on this device: the same key the live kit screen uses. */
@@ -129,7 +128,7 @@ export default function V2KitScreen() {
         {Pet} · {V2_PANEL_NAME[kit.panel]} test
       </Eyebrow>
       <Display size={42} style={{ marginTop: 4 }}>
-        {kit.status === "completed" ? `${Pet}'s results are ready` : TITLE[step]}
+        {kit.status === "completed" ? `${Pet}'s results are ready` : step === "shipped" ? v2ShippedTitle(kit.status) : TITLE[step]}
       </Display>
       <CodeChip code={kit.code} />
       <ChangePet kit={kit} />
@@ -201,7 +200,7 @@ export default function V2KitScreen() {
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
                 <T weight="bold" size={16} numberOfLines={1}>
-                  {kit.mailer?.rmaNumber ? `FedEx ${kit.mailer.rmaNumber}` : "On its way"}
+                  {kit.mailer?.rmaNumber ? `FedEx ${kit.mailer.rmaNumber}` : v2ShippedTitle(kit.status)}
                 </T>
                 <T size={13.5} color={v2.body}>
                   {kit.status === "rerun" ? `Rerunning ${petName}'s sample` : kit.statusLabel}

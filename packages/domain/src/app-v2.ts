@@ -3,6 +3,7 @@
  * the mobile app so both say and draw the same thing. Pure: no data access.
  */
 import type { Panel } from "./catalog";
+import type { KitStatus } from "./kit-lifecycle";
 import { month6ShipsLabel } from "./membership";
 
 /** Status colors (traffic-light palette: interface states only). */
@@ -36,6 +37,11 @@ export function v2PetStatus<R extends V2ResultSummary & { petId: string | null; 
   if (flagged) return { status: "attention", result: flagged };
   if (newestPerPanel.some((r) => r.status === "processing")) return { status: "pending", result };
   return { status: "clear", result };
+}
+
+/** Heading for a kit the customer has mailed: on its way until the lab scans it in, then at the lab. */
+export function v2ShippedTitle(status: KitStatus): string {
+  return ["received_at_lab", "processing", "rerun", "completed"].includes(status) ? "At the lab" : "On its way to the lab";
 }
 
 /** "2 findings to review" / "All clear" / "Results on the way". */
