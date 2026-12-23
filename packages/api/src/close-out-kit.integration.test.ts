@@ -255,6 +255,7 @@ describe.skipIf(!run)("close out kit (db)", () => {
 
     await transitionKit(staff, { kitCode: b.code, to: "received_at_lab" });
     await transitionKit(staff, { kitCode: b.code, to: "processing" });
+    await getDb().insert(s.labResults).values({ kitId: (await kitByCode(b.code)).id, status: "released", releasedAt: new Date(), reportedAt: new Date(), raw: {} });
     await transitionKit(staff, { kitCode: b.code, to: "completed" });
     await expect(
       closeOutKit(staff, { kitCode: b.code, reason: "unable_to_process" }),

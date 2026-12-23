@@ -138,6 +138,14 @@ export function canTransitionKit(from: KitStatus, to: KitStatus): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
+/**
+ * Whether staff can set a kit to Completed by hand. Completed tells the customer their results
+ * are ready, so a result must be released and none can still be waiting for review.
+ */
+export function canCompleteKit(results: readonly { status: string }[]): boolean {
+  return results.some((r) => r.status === "released") && !results.some((r) => r.status === "pending");
+}
+
 export class KitTransitionError extends Error {
   constructor(
     readonly from: KitStatus,

@@ -9,6 +9,7 @@ import {
   KitTransitionError,
   allowedNextStatuses,
   assertKitTransition,
+  canCompleteKit,
   canTransitionKit,
   notificationForStatus,
   type KitStatus,
@@ -116,5 +117,15 @@ describe("kit lifecycle", () => {
     expect(notificationForStatus("received_at_lab")).toBe("kit_received");
     expect(notificationForStatus("completed")).toBe("results_ready");
     expect(notificationForStatus("processing")).toBeNull();
+  });
+
+  it("only lets a kit be completed once a result is released and none is waiting", () => {
+    const of = (...statuses: string[]) => canCompleteKit(statuses.map((status) => ({ status })));
+    expect(of()).toBe(false);
+    expect(of("pending")).toBe(false);
+    expect(of("rerun")).toBe(false);
+    expect(of("released", "pending")).toBe(false);
+    expect(of("released")).toBe(true);
+    expect(of("rerun", "released", "discarded")).toBe(true);
   });
 });

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { AppError, can, getKit, listKitMessages, petChoicesFor } from "@petwealth/api";
-import { CLOSABLE_STATUSES, KIT_CLOSE_REASON_META, allowedNextStatuses, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
+import { CLOSABLE_STATUSES, KIT_CLOSE_REASON_META, allowedNextStatuses, canCompleteKit, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { MessageList } from "@/components/message-list";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
@@ -37,7 +37,11 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   });
   // Receiving is done from the scanner page; everything else needs kits.manage.
   // Closing out has its own form, so the reason is always recorded.
-  const next = can(staff, "kits.manage") ? allowedNextStatuses(kit.status).filter((s) => s !== "closed") : [];
+  // Completed comes from releasing the results, so it's only offered once they're out.
+  const steps = can(staff, "kits.manage") ? allowedNextStatuses(kit.status).filter((s) => s !== "closed") : [];
+  const needsRelease = steps.includes("completed") && !canCompleteKit(kit.labResults);
+  const next = needsRelease ? steps.filter((s) => s !== "completed") : steps;
+  const runToRelease = kit.labResults.find((r) => r.status === "pending" && r.batchId)?.batchId;
   const canCloseOut = can(staff, "kits.manage") && CLOSABLE_STATUSES.includes(kit.status);
   const kitLink = (k: { code: string | null }) =>
     k.code ? <Link className="font-mono text-brand-700 hover:underline" href={`/kits/${k.code}` as Route}>{k.code}</Link> : <span className="text-ink-muted">Kit without an ID yet</span>;
@@ -175,7 +179,21 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
           {next.length ? (
             <Card>
               <CardHeader title="Change status" description="Only valid next steps are offered." />
-              <CardBody><StatusForm kitCode={kit.code!} next={next} /></CardBody>
+              <CardBody className="space-y-3">
+                {needsRelease ? (
+                  <p className="text-sm text-ink-muted">
+                    {runToRelease ? (
+                      <>
+                        To complete this kit, release its results from the{" "}
+                        <Link href={`/lab-results/${runToRelease}`} className="text-brand-700 hover:underline">lab run</Link>. The customer can&apos;t see them until then.
+                      </>
+                    ) : (
+                      "This kit moves to Completed when its lab results are released."
+                    )}
+                  </p>
+                ) : null}
+                <StatusForm kitCode={kit.code!} next={next} />
+              </CardBody>
             </Card>
           ) : null}
           {canChangePet ? (

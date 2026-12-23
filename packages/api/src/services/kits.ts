@@ -9,6 +9,7 @@ import {
   KIT_STATUS_META,
   KitTransitionError,
   assertKitTransition,
+  canCompleteKit,
   kitCloseOutSchema,
   kitListQuerySchema,
   kitTransitionSchema,
@@ -173,6 +174,13 @@ export async function transitionKit(ctx: StaffContext, input: z.input<typeof kit
   if (to === "closed") throw new AppError(400, "close_out_required", "Use Close out kit to close a kit, so the reason is recorded.");
   return getDb().transaction(async (tx) => {
     const kit = await lockKitByCode(tx, kitCode);
+    // Completed emails the customer that results are ready, so it can't get ahead of the release.
+    if (to === "completed" && kit.status === "processing") {
+      const results = await tx.select({ status: s.labResults.status }).from(s.labResults).where(eq(s.labResults.kitId, kit.id));
+      if (!canCompleteKit(results)) {
+        throw new AppError(409, "results_not_released", `${kitCode}'s results haven't been released yet. Release them from the lab run, and the kit moves to Completed.`);
+      }
+    }
     return changeKitStatus(tx, kit, to, actorFields(ctx), { via: ctx.via, ...(note ? { note } : {}) });
   });
 }
