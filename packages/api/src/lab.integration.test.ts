@@ -21,6 +21,7 @@ import {
   releaseLabResults,
   uploadLabFile,
 } from "./services/lab";
+import { transitionKit } from "./services/kits";
 
 const run = process.env.RUN_DB_TESTS === "1";
 
@@ -229,6 +230,35 @@ describe.skipIf(!run)("lab results (db)", () => {
 
     await expect(uploadLabFile(staff, { filename: "x.csv", csv: "name,email\na,b" })).rejects.toThrow(/lab results export/);
   });
+  it("can't be set to Completed by hand until the results are released", async () => {
+    const { staff, customerCtx, kits, customerId } = await setup();
+    const kit = kits[0]!;
+    const db = getDb();
+    const ready = () =>
+      db.select().from(s.notifications).where(and(eq(s.notifications.customerId, customerId), eq(s.notifications.template, "results_ready")));
+    const status = async () => (await db.select().from(s.kits).where(eq(s.kits.id, kit.id)))[0]!.status;
+    const complete = () => transitionKit(staff, { kitCode: kit.code!, to: "completed" });
+
+    // No results at all, then results waiting for review: blocked, and the customer hears nothing.
+    await transitionKit(staff, { kitCode: kit.code!, to: "processing" });
+    await expect(complete()).rejects.toThrow(/haven't been released/);
+    const up = await uploadLabFile(staff, { filename: "manual.csv", csv: [HEADER, ...fecal(kit.code!, "27.5")].join("\n") });
+    await expect(complete()).rejects.toThrow(/haven't been released/);
+    expect(await status()).toBe("processing");
+    expect(await ready()).toHaveLength(0);
+
+    // Releasing completes the kit, and the customer can see the report.
+    await releaseLabResults(staff, { resultIds: [(await getLabBatch(staff, up.id)).results[0]!.id] });
+    expect(await status()).toBe("completed");
+    expect(await ready()).not.toHaveLength(0);
+    expect(await getMyLabReport(customerCtx, kit.code!)).not.toBeNull();
+
+    // After a rerun, the older released result doesn't let the new one be skipped.
+    await transitionKit(staff, { kitCode: kit.code!, to: "rerun" });
+    await uploadLabFile(staff, { filename: "manual-2.csv", csv: [HEADER, ...fecal(kit.code!, "Undetermined")].join("\n") });
+    await expect(complete()).rejects.toThrow(/haven't been released/);
+  });
+
   it("drafts, approves and shows AI summaries only once approved", async () => {
     const { staff, customerCtx, kits } = await setup();
     const [kit] = kits as [(typeof kits)[0]];

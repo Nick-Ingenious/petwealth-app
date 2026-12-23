@@ -428,6 +428,8 @@ describe.skipIf(!run)("kit registration & returns (db)", () => {
     expect(mail.sent[1]!.text).toContain("We'll email you when Felix's results are ready.");
 
     await transitionKit(staff, { kitCode: catCode, to: "processing" });
+    const [catKit] = await db.select({ id: s.kits.id }).from(s.kits).where(eq(s.kits.code, catCode));
+    await db.insert(s.labResults).values({ kitId: catKit!.id, status: "released", releasedAt: new Date(), reportedAt: new Date(), raw: {} });
     await transitionKit(staff, { kitCode: catCode, to: "completed" });
     const ready = await queued("results_ready");
     expect(await deliverQueuedEmails({ ids: ready.map((n) => n.id), sender: mail, now: later })).toMatchObject({ sent: 1 });
