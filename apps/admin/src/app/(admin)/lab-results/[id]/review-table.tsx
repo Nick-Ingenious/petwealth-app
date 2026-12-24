@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Fragment, useState, useTransition } from "react";
+import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { getLabBatch } from "@petwealth/api";
-import { KIT_STATUS_META, kitDisplayName } from "@petwealth/domain";
+import { KIT_STATUS_META, RELEASABLE_STATUSES, kitDisplayName } from "@petwealth/domain";
 import { Badge, Button, Input, KitStatusBadge, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { releaseResultsAction, rerunResultAction } from "../actions";
 import { AiSummaryPanel } from "./ai-summary";
@@ -18,19 +18,36 @@ const STATUS = {
   discarded: ["neutral", "Replaced"],
 } as const;
 
-const RELEASABLE = new Set(["received_at_lab", "processing", "rerun", "completed"]);
-
 const fmtCq = (cq: number | null) => (cq === null ? "Undetermined" : cq.toFixed(2));
 
-export function ReviewTable({ batchId, results, canRelease }: { batchId: string; results: Result[]; canRelease: boolean }) {
+export function ReviewTable({
+  batchId,
+  results,
+  canRelease,
+  focusKit,
+}: {
+  batchId: string;
+  results: Result[];
+  canRelease: boolean;
+  /** Kit to list first, open and scroll to, when staff arrive from its kit page. */
+  focusKit?: string;
+}) {
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [open, setOpen] = useState<Set<string>>(new Set());
+  const focused = focusKit ? (results.find((r) => r.kitCode === focusKit && r.status === "pending")?.id ?? null) : null;
+  const [open, setOpen] = useState<Set<string>>(() => new Set(focused ? [focused] : []));
+  const focusRef = useRef<HTMLButtonElement>(null);
   const [rerunFor, setRerunFor] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
 
-  const releasable = results.filter((r) => r.status === "pending" && RELEASABLE.has(r.kitStatus));
+  useEffect(() => {
+    focusRef.current?.scrollIntoView({ block: "center" });
+  }, []);
+
+  // First in the list, so its row and the Release button are on screen together.
+  const rows = focusKit ? [...results].sort((a, b) => Number(b.kitCode === focusKit) - Number(a.kitCode === focusKit)) : results;
+  const releasable = results.filter((r) => r.status === "pending" && RELEASABLE_STATUSES.includes(r.kitStatus));
   const unflagged = releasable.filter((r) => r.flags.length === 0);
   const toggle = (set: Set<string>, id: string) => {
     const next = new Set(set);
@@ -104,7 +121,7 @@ export function ReviewTable({ batchId, results, canRelease }: { batchId: string;
             </tr>
           </THead>
           <TBody>
-            {results.map((r) => {
+            {rows.map((r) => {
               const canAct = canRelease && r.status === "pending";
               const isOpen = open.has(r.id);
               const detected = r.targets.filter((t) => t.call === "detected");
@@ -112,7 +129,7 @@ export function ReviewTable({ batchId, results, canRelease }: { batchId: string;
                 <Fragment key={r.id}>
                   <TR className="align-top">
                     <TD>
-                      {canAct && RELEASABLE.has(r.kitStatus) ? (
+                      {canAct && RELEASABLE_STATUSES.includes(r.kitStatus) ? (
                         <input
                           type="checkbox"
                           aria-label={`Select ${r.kitCode}`}
@@ -124,6 +141,7 @@ export function ReviewTable({ batchId, results, canRelease }: { batchId: string;
                     </TD>
                     <TD>
                       <button
+                        ref={r.id === focused ? focusRef : undefined}
                         type="button"
                         className="flex items-center gap-1 text-left"
                         aria-expanded={isOpen}

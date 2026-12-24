@@ -14,9 +14,11 @@ export const metadata = { title: "Lab run" };
 // Writing an AI summary can take up to a minute.
 export const maxDuration = 120;
 
-export default async function LabBatchPage({ params }: PageProps<"/lab-results/[id]">) {
+export default async function LabBatchPage({ params, searchParams }: PageProps<"/lab-results/[id]">) {
   const staff = await requireStaff("lab_results.view");
   const { id } = await params;
+  const { kit: kitParam } = await searchParams;
+  const focusKit = typeof kitParam === "string" ? kitParam : undefined;
   const batch = await getLabBatch(staff, id).catch((e) => {
     if (e instanceof AppError && e.status === 404) notFound();
     throw e;
@@ -148,7 +150,7 @@ export default async function LabBatchPage({ params }: PageProps<"/lab-results/[
           title="Results by kit"
           description="Detected means Cq 34 or lower. Releasing moves the kit to Completed and emails the customer."
         />
-        <ReviewTable batchId={batch.id} results={batch.results} canRelease={can(staff, "lab_results.release")} />
+        <ReviewTable batchId={batch.id} results={batch.results} canRelease={can(staff, "lab_results.release")} focusKit={focusKit} />
       </Card>
     </>
   );

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FlaskConical } from "lucide-react";
 import { AppError, can, getKit, listKitMessages, petChoicesFor } from "@petwealth/api";
-import { CLOSABLE_STATUSES, KIT_CLOSE_REASON_META, allowedNextStatuses, canCompleteKit, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
+import { CLOSABLE_STATUSES, KIT_CLOSE_REASON_META, RELEASABLE_STATUSES, allowedNextStatuses, canCompleteKit, parseKitCode, pathogenInfoFor, readableTargetName } from "@petwealth/domain";
 import { Badge, buttonClasses, Card, CardBody, CardHeader, DefinitionList, KitStatusBadge, PageHeader } from "@petwealth/ui";
 import { MessageList } from "@/components/message-list";
 import { ShipmentStatusBadge } from "@/components/shipment-status";
@@ -42,6 +42,7 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   const needsRelease = steps.includes("completed") && !canCompleteKit(kit.labResults);
   const next = needsRelease ? steps.filter((s) => s !== "completed") : steps;
   const runToRelease = kit.labResults.find((r) => r.status === "pending" && r.batchId)?.batchId;
+  const canRelease = can(staff, "lab_results.view") && can(staff, "lab_results.release") && RELEASABLE_STATUSES.includes(kit.status);
   const canCloseOut = can(staff, "kits.manage") && CLOSABLE_STATUSES.includes(kit.status);
   const kitLink = (k: { code: string | null }) =>
     k.code ? <Link className="font-mono text-brand-700 hover:underline" href={`/kits/${k.code}` as Route}>{k.code}</Link> : <span className="text-ink-muted">Kit without an ID yet</span>;
@@ -141,6 +142,14 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                         {r.healthStatus ? <Badge tone={HEALTH[r.healthStatus][0]}>{HEALTH[r.healthStatus][1]}</Badge> : null}
                       </span>
                     </div>
+                    {canRelease && r.status === "pending" && r.batchId ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-canvas px-4 py-3">
+                        <p>The customer can&apos;t see this result yet.</p>
+                        <Link href={`/lab-results/${r.batchId}?kit=${kit.code}` as Route} className={buttonClasses("brand", "sm")}>
+                          Review and release
+                        </Link>
+                      </div>
+                    ) : null}
                     {targets.length ? (
                       <table className="w-full">
                         <thead>
@@ -185,7 +194,7 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                     {runToRelease ? (
                       <>
                         To complete this kit, release its results from the{" "}
-                        <Link href={`/lab-results/${runToRelease}`} className="text-brand-700 hover:underline">lab run</Link>. The customer can&apos;t see them until then.
+                        <Link href={`/lab-results/${runToRelease}?kit=${kit.code}` as Route} className="text-brand-700 hover:underline">lab run</Link>. The customer can&apos;t see them until then.
                       </>
                     ) : (
                       "This kit moves to Completed when its lab results are released."
