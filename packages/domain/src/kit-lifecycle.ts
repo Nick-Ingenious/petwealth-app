@@ -138,6 +138,9 @@ export function canTransitionKit(from: KitStatus, to: KitStatus): boolean {
   return TRANSITIONS[from].includes(to);
 }
 
+/** Kit statuses whose waiting lab results staff can release to the customer. */
+export const RELEASABLE_STATUSES: readonly KitStatus[] = ["received_at_lab", "processing", "rerun", "completed"];
+
 /**
  * Whether staff can set a kit to Completed by hand. Completed tells the customer their results
  * are ready, so a result must be released and none can still be waiting for review.
