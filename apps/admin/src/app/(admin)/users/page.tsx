@@ -4,7 +4,7 @@ import { ROLE_KEYS, ROLE_LABEL, type RoleKey } from "@petwealth/domain";
 import { Badge, Card, CardBody, CardHeader, PageHeader, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { requireStaff } from "@/lib/auth";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { InviteForm, UserRowControls } from "./user-controls";
+import { InviteForm, ResendInvite, UserRowControls } from "./user-controls";
 
 export const metadata = { title: "User Management" };
 
@@ -18,7 +18,7 @@ export default async function UsersPage() {
       <PageHeader icon={<ShieldCheck className="size-6" />} title="User Management" description={`${users.length} staff users`} />
       {manage ? (
         <Card className="mb-6">
-          <CardHeader title="Invite a teammate" description="Staff sign in with their Petwealth Google account. Invitations are tied to the email address." />
+          <CardHeader title="Invite a teammate" description="We email them a link to sign in. The invite only works for the address you enter." />
           <CardBody><InviteForm assignableRoles={assignable} /></CardBody>
         </Card>
       ) : null}
@@ -35,7 +35,7 @@ export default async function UsersPage() {
                 <TD><Badge tone={u.role === "super_admin" ? "brand" : "neutral"}>{ROLE_LABEL[u.role]}</Badge></TD>
                 <TD><Badge tone={u.status === "active" ? "success" : u.status === "invited" ? "warning" : "danger"}>{u.status}</Badge></TD>
                 <TD className="whitespace-nowrap text-ink-muted">{formatDate(u.createdAt)}</TD>
-                <TD className="whitespace-nowrap text-ink-muted">{formatDateTime(u.lastLoginAt)}</TD>
+                <TD className="whitespace-nowrap text-ink-muted">{manage && u.status === "invited" ? <ResendInvite id={u.id} /> : formatDateTime(u.lastLoginAt)}</TD>
                 {manage ? (
                   <TD>{u.id === staff.staffId ? <p className="text-right text-xs text-ink-subtle">You</p> : <UserRowControls id={u.id} role={u.role} status={u.status} assignableRoles={assignable} />}</TD>
                 ) : null}

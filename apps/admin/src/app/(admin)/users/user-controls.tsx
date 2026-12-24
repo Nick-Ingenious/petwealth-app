@@ -4,7 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { ROLE_KEYS, ROLE_LABEL, type RoleKey } from "@petwealth/domain";
 import { Button, Field, Input, Select } from "@petwealth/ui";
 import type { ActionResult } from "@/lib/action";
-import { inviteStaffAction, updateStaffAction } from "./actions";
+import { inviteStaffAction, resendInviteAction, updateStaffAction } from "./actions";
 
 export function InviteForm({ assignableRoles }: { assignableRoles: RoleKey[] }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(inviteStaffAction, null);
@@ -28,6 +28,21 @@ export function InviteForm({ assignableRoles }: { assignableRoles: RoleKey[] }) 
   );
 }
 
+/** Shown in place of the last sign-in for people who haven't signed in yet. */
+export function ResendInvite({ id }: { id: string }) {
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<ActionResult | null>(null);
+  const resend = () => start(async () => setResult(await resendInviteAction(id)));
+  return (
+    <>
+      <Button size="sm" variant="secondary" disabled={pending} onClick={resend}>{pending ? "Sending…" : "Resend invite"}</Button>
+      {result ? (
+        <p role="status" className={`mt-1 whitespace-normal text-xs ${result.ok ? "text-emerald-700" : "text-red-600"}`}>{result.ok ? result.message : result.error}</p>
+      ) : null}
+    </>
+  );
+}
+
 export function UserRowControls({ id, role, status, assignableRoles }: { id: string; role: RoleKey; status: string; assignableRoles: RoleKey[] }) {
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +62,7 @@ export function UserRowControls({ id, role, status, assignableRoles }: { id: str
       ) : (
         <Button size="sm" variant="ghost" disabled={pending} onClick={() => confirm("Disable this user? They lose access immediately.") && run({ status: "disabled" })}>Disable</Button>
       )}
-      {error ? <p className="w-full text-right text-xs text-red-600">{error}</p> : null}
+      {error ? <p role="alert" className="w-full text-right text-xs text-red-600">{error}</p> : null}
     </div>
   );
 }

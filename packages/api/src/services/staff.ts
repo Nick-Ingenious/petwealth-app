@@ -10,9 +10,11 @@ import {
   type RoleKey,
 } from "@petwealth/domain";
 import { and, asc, eq, getDb, inArray, ne, schema as s, sql } from "@petwealth/db";
+import type { EmailSender } from "@petwealth/integrations/email";
 import { z } from "zod";
 import { recordEvent } from "../audit";
 import { actorFields, requirePermission, type StaffContext } from "../context";
+import { staffInviteEmail } from "../emails/staff-invite";
 import { AppError, conflict, invalid, notFound } from "../errors";
 
 export async function permissionsForRole(role: RoleKey): Promise<Set<Permission>> {
@@ -90,6 +92,40 @@ export async function inviteStaff(ctx: StaffContext, input: unknown, opts: { all
     await recordEvent(tx, { entityType: "staff", entityId: row!.id, type: "staff.invited", ...actorFields(ctx), payload: { role: data.role } });
     return row!;
   });
+}
+
+/**
+ * Email an invited teammate a link to sign in. Sent right after inviting them, and again from
+ * "Resend invite". Kept apart from `inviteStaff` so a failed email never loses the invite.
+ */
+export async function sendStaffInvite(
+  ctx: StaffContext,
+  id: string,
+  opts: { sender: EmailSender; /** The admin app's origin, e.g. https://admin.petwealth.com. */ adminUrl: string; allowedDomains: readonly string[] },
+) {
+  requirePermission(ctx, "staff.manage");
+  const db = getDb();
+  const row = await db.query.staffUsers.findFirst({ where: eq(s.staffUsers.id, id) });
+  if (!row) throw notFound("Staff user");
+  if (row.status !== "invited") throw conflict(`${row.email} isn't waiting on an invite.`);
+  // The domain may have been removed since they were invited: they couldn't sign in.
+  if (!isAllowedStaffEmail(row.email, opts.allowedDomains)) {
+    throw invalid(`Staff must use a ${opts.allowedDomains.join(" / ")} email address.`);
+  }
+  const email = staffInviteEmail({
+    email: row.email,
+    role: row.role,
+    invitedBy: ctx.name,
+    signInUrl: `${opts.adminUrl.replace(/\/+$/, "")}/sign-in`,
+  });
+  try {
+    await opts.sender.send({ to: row.email, ...email });
+  } catch (e) {
+    console.error("[staff] invite email failed", e);
+    throw new AppError(422, "email_failed", "The invite email couldn't be sent. Try Resend invite in a few minutes.");
+  }
+  await recordEvent(db, { entityType: "staff", entityId: row.id, type: "staff.invite_emailed", ...actorFields(ctx), payload: {} });
+  return { email: row.email };
 }
 
 const staffUpdateSchema = z.object({
