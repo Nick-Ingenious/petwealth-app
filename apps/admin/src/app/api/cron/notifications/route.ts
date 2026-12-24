@@ -12,6 +12,7 @@ import {
 import { getEmailSender, type EmailSender } from "@petwealth/integrations/email";
 import { getPushSender } from "@petwealth/integrations/push";
 import { getSmsSender } from "@petwealth/integrations/sms";
+import { adminUrl } from "@/lib/admin-url";
 
 /**
  * Vercel Cron (every 10 min, see vercel.json): queue "mail your sample"
@@ -37,11 +38,6 @@ function authorized(req: NextRequest): boolean {
   const expected = Buffer.from(`Bearer ${secret}`);
   const got = Buffer.from(header);
   return got.length === expected.length && timingSafeEqual(got, expected);
-}
-
-/** Links in team emails: the admin domain in production (cron may call the vercel.app address). */
-function adminUrl(req: NextRequest): string {
-  return process.env.ADMIN_URL?.trim() || (process.env.VERCEL_ENV === "production" ? "https://admin.petwealth.com" : req.nextUrl.origin);
 }
 
 /** The team alert, kept apart so a failure there never holds up customer emails. */
@@ -85,7 +81,7 @@ export async function GET(req: NextRequest) {
     const reminders = await queueMailSampleReminders({ email: Boolean(email), sms: Boolean(sms) });
     const emails = email ? await deliverQueuedEmails({ sender: email, limit: 100 }) : null;
     const texts = sms ? await deliverQueuedTexts({ sender: sms, limit: 100 }) : null;
-    const cancelAlerts = email ? await alertTeamOfCancels(email, adminUrl(req)) : null;
+    const cancelAlerts = email ? await alertTeamOfCancels(email, adminUrl(req.nextUrl.origin)) : null;
     const referralRewards = await issueRewards(email);
     const pushes = await deliverQueuedPushes({ sender: push, limit: 100 });
     console.info(
