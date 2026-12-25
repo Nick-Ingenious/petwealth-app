@@ -20,6 +20,7 @@ import type {
   getMyPet,
   getPortalHome,
   getProfile,
+  listMyPetRecords,
   listMyPets,
   myMembershipDetail,
   myMemberships,
@@ -51,6 +52,8 @@ export type Profile = Pick<Res<typeof getProfile>, "email" | "firstName" | "last
   addresses: Pick<Res<typeof getProfile>["addresses"][number], "id" | "line1" | "line2" | "city" | "region" | "postalCode" | "isDefault">[];
 };
 export type Pet = Res<typeof getMyPet>;
+/** A certification or other paperwork on a pet's profile. */
+export type PetRecord = Res<typeof listMyPetRecords>[number];
 export type PetListItem = Res<typeof listMyPets>[number];
 export type Kit = Res<typeof getMyKit> & { hasReport: boolean; printableLabels: boolean; pickups: boolean };
 export type PickupDays = Res<typeof getMyPickupDays>;
@@ -180,6 +183,7 @@ export const keys = {
   profile: ["profile"] as const,
   pets: ["pets"] as const,
   pet: (id: string) => ["pets", id] as const,
+  petRecords: (id: string) => ["pets", id, "records"] as const,
   kit: (code: string) => ["kits", code] as const,
   report: (code: string) => ["kits", code, "report"] as const,
   v2Home: ["v2", "home"] as const,

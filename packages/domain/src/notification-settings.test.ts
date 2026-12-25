@@ -22,11 +22,12 @@ describe("pushAllowed", () => {
   });
 
   it("follows each setting", () => {
-    const off = { logReminders: "off", kitReminders: false, kitUpdates: false } as const;
+    const off = { logReminders: "off", kitReminders: false, kitUpdates: false, shotReminders: false } as const;
     expect(pushAllowed(off, "log_reminder")).toBe(false);
     expect(pushAllowed(off, "mail_sample_reminder")).toBe(false);
     expect(pushAllowed(off, "kit_in_transit")).toBe(false);
     expect(pushAllowed(off, "results_ready")).toBe(false);
+    expect(pushAllowed(off, "shot_reminder")).toBe(false);
     expect(pushAllowed({ ...off, logReminders: "weekly" }, "log_reminder")).toBe(true);
     expect(pushAllowed(off, "something_new")).toBe(true);
   });

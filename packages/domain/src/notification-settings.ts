@@ -1,6 +1,7 @@
 /**
  * What a customer lets the app send them as push notifications (v2 Notifications screen). Emails
- * and texts don't follow these settings: kit and result news always goes out by email.
+ * and texts don't follow these settings (kit and result news always goes out by email), except shot
+ * reminders: turning those off stops both the push and the email.
  *
  * No saved settings means the defaults, which match what we sent before the screen existed.
  */
@@ -16,9 +17,11 @@ export interface NotificationSettings {
   kitReminders: boolean;
   /** On the way to the lab, at the lab, results ready. */
   kitUpdates: boolean;
+  /** A month before a logged shot's next one is due, by push and email. */
+  shotReminders: boolean;
 }
 
-export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = { logReminders: "daily", kitReminders: true, kitUpdates: true };
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = { logReminders: "daily", kitReminders: true, kitUpdates: true, shotReminders: true };
 
 /** Weekly log reminders go out on this day of the week (0 is Sunday), in the evening. */
 export const WEEKLY_LOG_REMINDER_DAY = 0;
@@ -43,6 +46,7 @@ const SETTING_FOR_TEMPLATE: Record<string, keyof NotificationSettings> = {
   kit_in_transit: "kitUpdates",
   kit_received: "kitUpdates",
   results_ready: "kitUpdates",
+  shot_reminder: "shotReminders",
 };
 
 /** May this push template go to a customer with these settings? (How often is checked when queueing.) */
@@ -60,5 +64,6 @@ export function parseNotificationSettings(input: unknown): Partial<NotificationS
   if (isLogReminderFrequency(o.logReminders)) out.logReminders = o.logReminders;
   if (typeof o.kitReminders === "boolean") out.kitReminders = o.kitReminders;
   if (typeof o.kitUpdates === "boolean") out.kitUpdates = o.kitUpdates;
+  if (typeof o.shotReminders === "boolean") out.shotReminders = o.shotReminders;
   return out;
 }

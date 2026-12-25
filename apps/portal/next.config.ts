@@ -17,6 +17,8 @@ const config: NextConfig = {
   transpilePackages: ["@petwealth/api", "@petwealth/db", "@petwealth/domain", "@petwealth/integrations", "@petwealth/lab-report", "@petwealth/ui"],
   poweredByHeader: false,
   typedRoutes: true,
+  // A pet's paperwork is saved by a server action: up to 3 MB, 4 MB as base64 (the default limit is 1 MB).
+  experimental: { serverActions: { bodySizeLimit: "4.5mb" } },
   // The saved FedEx card reads its fonts and logo from disk at runtime; bundle them with that route.
   outputFileTracingIncludes: {
     "/api/mailers/[id]/label": ["./assets/fonts/*.woff", "./public/fonts/Creolia.otf", "./public/brand/logo-dark.svg"],

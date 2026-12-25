@@ -3,7 +3,9 @@ import {
   getAppV2Notifications,
   updateNotificationSettings,
   AppError,
+  addMyPetRecord,
   addPetLog,
+  deleteMyPetRecord,
   deletePetLog,
   getAppV2Plan,
   getPetLog,
@@ -41,6 +43,7 @@ import {
   getMyPet,
   getPortalHome,
   getProfile,
+  listMyPetRecords,
   listMyPets,
   markSampleCollected,
   previewBreedAvatar,
@@ -167,7 +170,7 @@ const handler = createMobileApi([
   route("POST", "v2/plan/:petId/logs", async (ctx, { params, body }) => {
     await requireAppV2Api(ctx);
     const b = obj(body);
-    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day, photo: b.photo });
+    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day, photo: b.photo, shotType: b.shotType, shotName: b.shotName, nextDueOn: b.nextDueOn, document: b.document });
   }),
   route("DELETE", "v2/plan/logs/:id", async (ctx, { params }) => {
     await requireAppV2Api(ctx);
@@ -229,6 +232,10 @@ const handler = createMobileApi([
     return { ok: true };
   }),
   route("PUT", "pets/:id/photo", (ctx, { params, body }) => setMyPetPhoto(ctx, params.id!, obj(body).dataUrl)),
+  // Certifications, shot records and other paperwork. The files are at /api/pet-records/:id/file.
+  route("GET", "pets/:id/records", (ctx, { params }) => listMyPetRecords(ctx, params.id)),
+  route("POST", "pets/:id/records", (ctx, { params, body }) => addMyPetRecord(ctx, params.id, obj(body))),
+  route("DELETE", "pet-records/:id", (ctx, { params }) => deleteMyPetRecord(ctx, params.id)),
   route("DELETE", "pets/:id/photo", (ctx, { params }) => removeMyPetPhoto(ctx, params.id!)),
   route("POST", "breed-avatar", (ctx, { body }) => previewBreedAvatar(ctx, obj(body))),
 

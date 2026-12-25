@@ -19,9 +19,12 @@ import { EmailError, getEmailSender, type EmailMessage, type EmailSender } from 
 import { kitStatusEmail } from "../emails/kit-status";
 import { mailSampleReminderEmail } from "../emails/mail-sample-reminder";
 import { returnLabelReadyEmail } from "../emails/return-label-ready";
+import { shotReminderEmail } from "../emails/shot-reminder";
 import { importedShipmentsActive } from "../config";
 import { portalUrl } from "../portal-url";
+import { notificationSettingsFor } from "./notification-settings";
 import { queuePush } from "./push";
+import { SHOT_REMINDER_TEMPLATE, dueShotsFor } from "./shots";
 import { queueText } from "./texts";
 
 /** Give up on temporary failures after a day; the email would be stale by then. */
@@ -98,6 +101,7 @@ async function render(rows: NotificationRow[], now: number): Promise<Rendered> {
   const db = getDb();
   const row = rows[0]!;
   if (isStatusEmail(row.template)) return renderStatusEmail(row.template, rows);
+  if (row.template === SHOT_REMINDER_TEMPLATE) return renderShotReminder(rows, now);
   if (row.template === MAIL_SAMPLE_REMINDER) return renderMailSampleReminder(row, now);
   if (row.template === "return_label_ready") {
     // The mailer this email is about: the one holding row.kitId, else the customer's latest.
@@ -137,6 +141,22 @@ async function render(rows: NotificationRow[], now: number): Promise<Rendered> {
     return { message: { subject: email.subject, html: email.html, text: email.text, attachments: email.attachments } };
   }
   return { skip: `No email template for "${row.template}"` };
+}
+
+/** One email for the shots in `rows` (same customer) that still need a reminder when it goes out. */
+async function renderShotReminder(rows: NotificationRow[], now: number): Promise<Rendered> {
+  const customerId = rows[0]!.customerId;
+  if (!(await notificationSettingsFor(customerId)).shotReminders) return { skip: "Turned off in notification settings" };
+  const shots = await dueShotsFor(rows.map((r) => r.petLogId), new Date(now));
+  if (!shots.length) return { skip: "The shot was removed, replaced or is past due" };
+  const customer = await getDb().query.customers.findFirst({ where: eq(s.customers.id, customerId) });
+  const email = shotReminderEmail({
+    firstName: customer?.firstName ?? null,
+    shots,
+    logUrl: `${portalUrl()}/v2/plan/log?pet=${shots[0]!.petId}`,
+    settingsUrl: `${portalUrl()}/v2/notifications`,
+  });
+  return { message: email };
 }
 
 async function renderMailSampleReminder(row: NotificationRow, now: number): Promise<Rendered> {
@@ -248,11 +268,11 @@ function idempotencyKey(rows: NotificationRow[]): string {
   return `notifications-${createHash("sha256").update(ids).digest("hex").slice(0, 32)}`;
 }
 
-/** Kit status emails group by customer + template; everything else sends on its own. */
+/** Kit status emails and shot reminders group by customer + template; everything else sends on its own. */
 function groupRows(rows: NotificationRow[]): NotificationRow[][] {
   const groups = new Map<string, NotificationRow[]>();
   for (const row of rows) {
-    const key = isStatusEmail(row.template) && row.kitId ? `${row.customerId}:${row.template}` : row.id;
+    const key = (isStatusEmail(row.template) && row.kitId) || row.template === SHOT_REMINDER_TEMPLATE ? `${row.customerId}:${row.template}` : row.id;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()];
