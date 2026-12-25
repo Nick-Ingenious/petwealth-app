@@ -1,12 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ChevronLeft } from "lucide-react";
-import { AppError, getMyPet, isCustomPhotoUrl } from "@petwealth/api";
+import { AppError, getMyPet, isCustomPhotoUrl, listMyPetRecords } from "@petwealth/api";
 import { Screen } from "@/components/brand";
 import { requireCustomer } from "@/lib/auth";
 import { PetForm } from "../new/pet-form";
 import { DeletePetButton } from "../pet-row-delete";
 import { updatePetAction } from "./actions";
+import { PetRecords } from "./pet-records";
 
 export const metadata = { title: "Edit Pet" };
 /** Drawing a new breed picture can take 10 to 20 seconds. */
@@ -19,6 +20,7 @@ export default async function EditPetPage({ params }: PageProps<"/pets/[id]">) {
     if (e instanceof AppError && e.status === 404) notFound();
     throw e;
   });
+  const records = await listMyPetRecords(ctx, pet.id);
   const hasKits = pet.kitCount > 0;
   return (
     <Screen>
@@ -39,6 +41,7 @@ export default async function EditPetPage({ params }: PageProps<"/pets/[id]">) {
         submitLabel="Save changes"
         pendingLabel="Saving…"
       />
+      <PetRecords petId={pet.id} petName={pet.name} records={records} />
     </Screen>
   );
 }

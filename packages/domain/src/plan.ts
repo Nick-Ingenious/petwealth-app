@@ -11,7 +11,7 @@ import type { Panel } from "./catalog";
 
 // ── Log ────────────────────────────────────────────────────────────────
 
-export const PET_LOG_KINDS = ["brush", "symptom", "note"] as const;
+export const PET_LOG_KINDS = ["brush", "symptom", "note", "shot"] as const;
 export type PetLogKind = (typeof PET_LOG_KINDS)[number];
 
 /**
@@ -25,6 +25,7 @@ export const PET_SYMPTOMS = [
   { id: "bad_breath", label: "Bad breath", panel: "oral" },
   { id: "broken_tooth", label: "Lost or broken tooth", panel: "oral" },
   { id: "cough_sneeze", label: "Coughing or sneezing", panel: "respiratory" },
+  { id: "shaking", label: "Shaking", panel: null },
   { id: "low_energy", label: "Low energy", panel: null },
   { id: "not_eating", label: "Not eating", panel: null },
   { id: "other", label: "Something else", panel: null },

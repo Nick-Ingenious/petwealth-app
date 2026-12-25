@@ -39,6 +39,7 @@ import {
   type AcquisitionChannel,
   PANELS,
   PET_LOG_KINDS,
+  PET_RECORD_KINDS,
   LOG_REMINDER_FREQUENCIES,
   ROLE_KEYS,
   SALES_CHANNELS,
@@ -382,6 +383,73 @@ export const petLogPhotos = pgTable("pet_log_photos", {
   mimeType: text().notNull(),
   contentBase64: text().notNull(),
   ...timestamps,
+});
+
+/**
+ * What a "shot" log entry adds: which shot, and when the next one is due. `type` is an id from
+ * SHOT_TYPES (text, so the list can grow without a migration); `customName` is for "other" only.
+ */
+export const petShots = pgTable(
+  "pet_shots",
+  {
+    logId: uuid()
+      .primaryKey()
+      .references(() => petLogs.id, { onDelete: "cascade" }),
+    type: text().notNull(),
+    customName: text(),
+    nextDueOn: date({ mode: "string" }),
+    ...timestamps,
+  },
+  (t) => [index("pet_shots_next_due_idx").on(t.nextDueOn)],
+);
+
+/**
+ * One row per pet, shot and due date once its reminder is queued, which is what keeps it to one
+ * reminder even if the entry is deleted and logged again. `shotKey` comes from shotKey() in domain.
+ */
+export const petShotReminders = pgTable(
+  "pet_shot_reminders",
+  {
+    petId: uuid()
+      .notNull()
+      .references(() => pets.id, { onDelete: "cascade" }),
+    shotKey: text().notNull(),
+    dueOn: date({ mode: "string" }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.petId, t.shotKey, t.dueOn] })],
+);
+
+/**
+ * Paperwork on a pet's profile (certifications, shot records and so on). `logId` is set when it was
+ * attached to a shot on the log, and it is deleted with that entry. The file is in pet_record_files.
+ */
+export const petRecords = pgTable(
+  "pet_records",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    petId: uuid()
+      .notNull()
+      .references(() => pets.id, { onDelete: "cascade" }),
+    logId: uuid().references(() => petLogs.id, { onDelete: "cascade" }),
+    kind: text({ enum: PET_RECORD_KINDS }).notNull(),
+    title: text().notNull(),
+    mimeType: text().notNull(),
+    sizeBytes: integer().notNull(),
+    ...timestamps,
+  },
+  (t) => [index("pet_records_pet_idx").on(t.petId, t.createdAt), index("pet_records_log_idx").on(t.logId)],
+);
+
+/** A record's file, served only to the pet's owner. Its own table, so lists never load the files. */
+export const petRecordFiles = pgTable("pet_record_files", {
+  recordId: uuid()
+    .primaryKey()
+    .references(() => petRecords.id, { onDelete: "cascade" }),
+  contentBase64: text().notNull(),
 });
 
 export const products = pgTable("products", {
@@ -812,6 +880,8 @@ export const notifications = pgTable(
       .notNull()
       .references(() => customers.id, { onDelete: "cascade" }),
     kitId: uuid().references(() => kits.id, { onDelete: "set null" }),
+    /** The shot a shot reminder is about; null again once that entry is deleted, which stops the reminder. */
+    petLogId: uuid().references(() => petLogs.id, { onDelete: "set null" }),
     channel: notificationChannelEnum().notNull(),
     template: text().notNull(),
     status: notificationStatusEnum().notNull().default("queued"),
@@ -832,6 +902,7 @@ export const notifications = pgTable(
     index("notifications_status_idx").on(t.status),
     index("notifications_customer_idx").on(t.customerId),
     index("notifications_kit_idx").on(t.kitId),
+    index("notifications_pet_log_idx").on(t.petLogId),
     index("notifications_provider_idx").on(t.providerMessageId),
     index("notifications_created_idx").on(t.createdAt),
   ],
@@ -872,6 +943,7 @@ export const notificationSettings = pgTable("notification_settings", {
   logReminders: logReminderFrequencyEnum().notNull().default("daily"),
   kitReminders: boolean().notNull().default(true),
   kitUpdates: boolean().notNull().default(true),
+  shotReminders: boolean().notNull().default(true),
   ...timestamps,
 });
 

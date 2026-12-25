@@ -42,3 +42,5 @@ export * from "./services/app-v2";
 export * from "./services/referrals";
 export * from "./services/memberships";
 export * from "./services/plan";
+export * from "./services/shots";
+export * from "./services/pet-records";

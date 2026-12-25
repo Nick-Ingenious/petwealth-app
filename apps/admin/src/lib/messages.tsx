@@ -9,6 +9,7 @@ export const MESSAGE_TYPE_LABEL: Record<string, string> = {
   kit_in_transit: "Sample on its way to the lab",
   kit_received: "Sample received at the lab",
   results_ready: "Results ready",
+  shot_reminder: "Reminder that a shot is due",
 };
 
 export const messageTypeLabel = (template: string) => MESSAGE_TYPE_LABEL[template] ?? template;

@@ -47,11 +47,11 @@ const statusOf = async (id: string) => (await getDb().query.notifications.findFi
 describe.skipIf(!run)("notification settings", () => {
   it("starts on the defaults, saves changes and rejects nonsense", async () => {
     const { ctx } = await customerWithApp("Kaia");
-    expect(await notificationSettingsFor(ctx.customerId)).toEqual({ logReminders: "daily", kitReminders: true, kitUpdates: true });
+    expect(await notificationSettingsFor(ctx.customerId)).toEqual({ logReminders: "daily", kitReminders: true, kitUpdates: true, shotReminders: true });
 
-    expect(await updateNotificationSettings(ctx, { logReminders: "weekly" })).toEqual({ logReminders: "weekly", kitReminders: true, kitUpdates: true });
+    expect(await updateNotificationSettings(ctx, { logReminders: "weekly" })).toEqual({ logReminders: "weekly", kitReminders: true, kitUpdates: true, shotReminders: true });
     await updateNotificationSettings(ctx, { kitReminders: false });
-    expect(await notificationSettingsFor(ctx.customerId)).toEqual({ logReminders: "weekly", kitReminders: false, kitUpdates: true });
+    expect(await notificationSettingsFor(ctx.customerId)).toEqual({ logReminders: "weekly", kitReminders: false, kitUpdates: true, shotReminders: true });
 
     await expect(updateNotificationSettings(ctx, { logReminders: "hourly" })).rejects.toMatchObject({ status: 422 });
 

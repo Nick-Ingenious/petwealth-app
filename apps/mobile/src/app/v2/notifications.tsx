@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, Switch, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
-import { Bell, BellOff, NotebookPen, Package, type LucideIcon } from "lucide-react-native";
+import { Bell, BellOff, NotebookPen, Package, Syringe, type LucideIcon } from "lucide-react-native";
 import { LOG_REMINDER_OPTIONS, type NotificationSettings } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Notifications } from "@/lib/api";
@@ -97,7 +97,7 @@ function DeviceCard() {
             {on ? "Notifications are on for this phone" : "Notifications are off for this phone"}
           </T>
           <T size={13.5} color={v2.body} style={{ marginTop: 2, lineHeight: 20 }}>
-            {on ? "Choose below what we send." : "Nothing below reaches you until they're on. Kit and result updates still come by email."}
+            {on ? "Choose below what we send." : "Nothing below reaches you until they're on. Shot reminders, kit updates and results still come by email."}
           </T>
         </View>
       </View>
@@ -214,6 +214,14 @@ export default function V2NotificationsScreen() {
             </View>
           </>
         ) : null}
+        <Divider />
+        <SettingRow
+          Of={Syringe}
+          title="Shot reminders"
+          sub="A notification and an email a month before the next shot you logged is due."
+          on={settings.shotReminders}
+          onChange={(next) => save.mutate({ shotReminders: next })}
+        />
       </Section>
 
       <Section title="Test kits">

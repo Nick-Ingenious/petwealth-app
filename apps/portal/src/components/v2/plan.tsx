@@ -2,11 +2,12 @@
 
 import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowRight, Camera, Check, Loader2, Trash2, X } from "lucide-react";
+import { ArrowRight, Camera, Check, FileText, Loader2, Trash2, X } from "lucide-react";
 import type { AppV2Plan, PetLog } from "@petwealth/api";
-import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, petPhotoSchema, relativeDay } from "@petwealth/domain";
+import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, logEntryType, logFilters, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
 import { addPetLogAction, checkPlanItemAction, deletePetLogAction, setBrushedAction } from "@/app/(app)/v2/plan/actions";
 import { resizePhoto } from "@/lib/resize-photo";
+import { ShotForm } from "./shot-form";
 
 /**
  * The interactive parts of the v2 Plan screen (the log card is on Home too). Each change shows
@@ -95,7 +96,7 @@ const logHref = (petId: string) => `/v2/plan/log?pet=${petId}` as never;
 
 /**
  * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" logs today in one tap; a symptom
- * opens a note, a photo and a save button. Plan lists the newest few entries (`full`) and Home the latest
+ * opens a note, a photo and a save button, and "Shot" its own form. Plan lists the newest few entries (`full`) and Home the latest
  * one; both link to the full log, so a long log never pushes the rest of the screen down.
  */
 export function LogCard({ log, petName, full = false }: { log: PetLog; petName: string; full?: boolean }) {
@@ -103,6 +104,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
   const [brushed, setBrushed] = useOptimistic(log.brush.brushedToday, (_: boolean, next: boolean) => next);
   const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
   const [symptom, setSymptom] = useState<string | null>(null);
+  const [shot, setShot] = useState(false);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
@@ -163,8 +165,12 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
           {brushed ? <Check className="size-3.5" strokeWidth={3} /> : null}
           {brushed ? `Brushed today · Day ${day}` : "Brushed teeth"}
         </button>
+        <button type="button" aria-pressed={shot} onClick={() => (setSaved(false), setSymptom(null), setShot(!shot))} className={chip(shot)}>
+          {shot ? <Check className="size-3.5" strokeWidth={3} /> : null}
+          Shot
+        </button>
         {symptoms.map((s) => (
-          <button key={s.id} type="button" aria-pressed={symptom === s.id} onClick={() => (setSaved(false), setSymptom(symptom === s.id ? null : s.id))} className={chip(symptom === s.id)}>
+          <button key={s.id} type="button" aria-pressed={symptom === s.id} onClick={() => (setSaved(false), setShot(false), setSymptom(symptom === s.id ? null : s.id))} className={chip(symptom === s.id)}>
             {symptom === s.id ? <Check className="size-3.5" strokeWidth={3} /> : null}
             {s.label}
           </button>
@@ -176,6 +182,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
         )}
       </div>
 
+      {shot ? <ShotForm log={log} petName={petName} onSaved={() => (setShot(false), setSaved(true))} /> : null}
       {symptom ? (
         <>
           <label className="mt-4 block">
@@ -213,7 +220,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
       {full && entries.length ? (
         <ul className="mt-5 border-t border-[#19242B]/[0.07]">
           {entries.map((l) => (
-            <EntryRow key={l.id} entry={l} when={relativeDay(l.day, today)} onRemove={() => del(l.id)} />
+            <EntryRow key={l.id} entry={l} when={relativeDay(l.day, today)} today={today} onRemove={() => del(l.id)} />
           ))}
         </ul>
       ) : null}
@@ -308,7 +315,10 @@ function PhotoField({ photo, onChange }: { photo: string | null; onChange: (data
   );
 }
 
-function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][number]; when: string; onRemove: () => void }) {
+function EntryRow({ entry: l, when, today, onRemove }: { entry: PetLog["entries"][number]; when: string; today: string; onRemove: () => void }) {
+  const next = l.shot ? nextShotLine(l.shot.nextDueOn, today, l.shot.replaced) : null;
+  // A shot takes its reminder and paperwork with it, so it's worth a second tap.
+  const ask = `Remove ${l.label}?${l.document ? " Its paperwork is deleted too." : ""} This cannot be undone.`;
   return (
     <li className="flex items-start gap-3 border-b border-[#19242B]/[0.07] py-3 last:border-b-0">
       <span className="min-w-0 flex-1">
@@ -316,6 +326,7 @@ function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][numbe
           <span className="font-semibold">{l.label}</span>
           {when ? <span className="text-[#4A5565]"> · {when}</span> : null}
         </span>
+        {next ? <span className="mt-0.5 block text-[14px] font-semibold leading-[21px] text-[#0E4655]">{next}</span> : null}
         {l.note ? <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">{l.note}</span> : null}
         {l.photoUrl ? (
           <a href={l.photoUrl} target="_blank" rel="noreferrer" aria-label={`Open the photo for ${l.label}`} className="mt-2 block size-[72px] overflow-hidden rounded-[14px]">
@@ -323,10 +334,15 @@ function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][numbe
             <img src={l.photoUrl} alt="" className="size-full object-cover" />
           </a>
         ) : null}
+        {l.document ? (
+          <a href={l.document.url} target="_blank" rel="noreferrer" aria-label={`Open the paperwork for ${l.label}`} className="inline-flex min-h-11 items-center gap-1.5 text-[14px] font-semibold text-[#0E4655] underline-offset-4 hover:underline">
+            <FileText className="size-4" aria-hidden /> Open paperwork
+          </a>
+        ) : null}
       </span>
       <button
         type="button"
-        onClick={onRemove}
+        onClick={() => (!l.shot || window.confirm(ask)) && onRemove()}
         aria-label={`Remove ${l.label}${when ? `, ${when}` : ""}`}
         className="flex size-11 shrink-0 items-center justify-center rounded-full text-[#4A5565] hover:bg-[#19242B]/5"
       >
@@ -336,7 +352,7 @@ function EntryRow({ entry: l, when, onRemove }: { entry: PetLog["entries"][numbe
   );
 }
 
-/** Every entry in the pet's log, newest first, under a heading per day. Entries can be removed here too. */
+/** Every entry in the pet's log, newest first, under a heading per day, with a filter by type. Entries can be removed here too. */
 export function LogHistory({ log }: { log: PetLog }) {
   const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
   const [error, setError] = useState<string | null>(null);
@@ -350,8 +366,13 @@ export function LogHistory({ log }: { log: PetLog }) {
       if (!res.ok) setError(res.error);
     });
 
+  const [filter, setFilter] = useState<string | null>(null);
+  const filters = logFilters(entries);
+  // Once the last entry of the chosen type is removed, everything shows again.
+  const type = filters.some((f) => f.id === filter) ? filter : null;
+
   const days: { day: string; items: PetLog["entries"] }[] = [];
-  for (const e of entries) {
+  for (const e of type ? entries.filter((x) => logEntryType(x) === type) : entries) {
     const last = days.at(-1);
     if (last?.day === e.day) last.items.push(e);
     else days.push({ day: e.day, items: [e] });
@@ -364,19 +385,29 @@ export function LogHistory({ log }: { log: PetLog }) {
           {error}
         </p>
       ) : null}
+      {filters.length > 1 ? (
+        <div role="group" aria-label="Filter by type" className="mb-5 flex flex-wrap gap-2">
+          {[{ id: null, label: "All", count: entries.length }, ...filters].map((f) => (
+            <button key={f.id ?? "all"} type="button" aria-pressed={type === f.id} onClick={() => setFilter(f.id)} className={chip(type === f.id)}>
+              {f.label}
+              <span className={type === f.id ? "text-white/75" : "text-[#4A5565]"}>{f.count}</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {days.length ? (
         days.map((d, n) => (
           <div key={d.day} className={n ? "mt-5" : ""}>
             <h2 className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">{relativeDay(d.day, log.today)}</h2>
             <ul className="mt-1 border-t border-[#19242B]/[0.07]">
               {d.items.map((l) => (
-                <EntryRow key={l.id} entry={l} when="" onRemove={() => del(l.id)} />
+                <EntryRow key={l.id} entry={l} when="" today={log.today} onRemove={() => del(l.id)} />
               ))}
             </ul>
           </div>
         ))
       ) : (
-        <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Symptoms and notes you log show up here.</p>
+        <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Shots, symptoms and notes you log show up here.</p>
       )}
     </section>
   );

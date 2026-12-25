@@ -5,7 +5,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { ArrowRight, ChevronLeft, FileText, Home, ListChecks, ScanLine, ShoppingBag, User, type LucideIcon } from "lucide-react-native";
+import { ArrowRight, Check, ChevronLeft, FileText, Home, ListChecks, ScanLine, ShoppingBag, User, type LucideIcon } from "lucide-react-native";
 import { V2_STATUS, v2BarSegments, type V2ResultSummary } from "@petwealth/domain";
 import { AuthedImage, Display as BaseDisplay, T } from "@/components/ui";
 import { keys, useApi, type Home as HomeData, type V2Pet } from "@/lib/api";
@@ -138,6 +138,7 @@ export function Page({
       <ScrollView
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
         contentContainerStyle={bleed ? { paddingBottom: bottom } : { paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: bottom }}
         refreshControl={onRefresh ? <RefreshControl refreshing={Boolean(refreshing)} onRefresh={onRefresh} tintColor={bleed || dark ? "#FFFFFF" : v2.ink} /> : undefined}
       >
@@ -373,5 +374,27 @@ export function Avatar({ pet, size = 56 }: { pet: Pick<V2Pet, "name" | "photoUrl
         </BaseDisplay>
       )}
     </LinearGradient>
+  );
+}
+
+/** A round choice, filled when it's on: what to log, and the log's filter (with how many there are). */
+export function Chip({ label, on, onPress, count }: { label: string; on: boolean; onPress: () => void; count?: number }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected: on }}
+      onPress={onPress}
+      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: on ? v2.teal : "rgba(25,36,43,0.15)", backgroundColor: on ? v2.teal : "#FFFFFF" }}
+    >
+      {on && count === undefined ? <Check size={14} strokeWidth={3} color="#FFFFFF" /> : null}
+      <T weight="semibold" size={14.5} color={on ? "#FFFFFF" : v2.ink}>
+        {label}
+      </T>
+      {count === undefined ? null : (
+        <T weight="semibold" size={14.5} color={on ? "rgba(255,255,255,0.75)" : v2.body}>
+          {count}
+        </T>
+      )}
+    </Pressable>
   );
 }

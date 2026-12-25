@@ -12,7 +12,7 @@ import { getAppV2Home, type AppV2KitAtHome } from "./app-v2";
 export async function notificationSettingsFor(customerId: string, db: DbOrTx = getDb()): Promise<NotificationSettings> {
   const row = await db.query.notificationSettings.findFirst({ where: eq(s.notificationSettings.customerId, customerId) });
   if (!row) return { ...DEFAULT_NOTIFICATION_SETTINGS };
-  return { logReminders: row.logReminders, kitReminders: row.kitReminders, kitUpdates: row.kitUpdates };
+  return { logReminders: row.logReminders, kitReminders: row.kitReminders, kitUpdates: row.kitUpdates, shotReminders: row.shotReminders };
 }
 
 export interface AppV2Notifications {

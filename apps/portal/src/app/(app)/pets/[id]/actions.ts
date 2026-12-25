@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
-import { ensurePetBreedAvatar, removeMyPetPhoto, setMyPetPhoto, updateMyPet } from "@petwealth/api";
+import { addMyPetRecord, deleteMyPetRecord, ensurePetBreedAvatar, removeMyPetPhoto, setMyPetPhoto, updateMyPet } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 export async function updatePetAction(petId: string, _prev: ActionResult | null, form: FormData): Promise<ActionResult> {
@@ -34,5 +34,21 @@ export async function setPetPhotoAction(petId: string, dataUrl: string): Promise
 export async function removePetPhotoAction(petId: string): Promise<ActionResult<{ photoUrl: string | null }>> {
   const result = await runAction((ctx) => removeMyPetPhoto(ctx, petId));
   if (result.ok) revalidatePath("/", "layout");
+  return result;
+}
+
+/** Save a certification or other paperwork to the pet's records. */
+export async function addPetRecordAction(petId: string, input: { kind: string; title: string; document: string }): Promise<ActionResult> {
+  const result = await runAction(async (ctx) => void (await addMyPetRecord(ctx, petId, input)));
+  if (result.ok) revalidatePath(`/pets/${petId}`);
+  return result;
+}
+
+export async function deletePetRecordAction(petId: string, id: string): Promise<ActionResult> {
+  const result = await runAction(async (ctx) => void (await deleteMyPetRecord(ctx, id)));
+  if (result.ok) {
+    revalidatePath(`/pets/${petId}`);
+    revalidatePath("/v2", "layout"); // the log links to a shot's paperwork
+  }
   return result;
 }

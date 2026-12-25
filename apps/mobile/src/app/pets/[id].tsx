@@ -6,6 +6,7 @@ import { LoadError, Loading, Screen } from "@/components/ui";
 import { PageHeader } from "@/components/forms/page-header";
 import { useDeletePet } from "@/components/pets/delete-pet";
 import { isCustomPhotoUrl, PetForm, type PetBody } from "@/components/pets/pet-form";
+import { PetRecords } from "@/components/pets/pet-records";
 import { errorMessage, keys, useApi, type Pet } from "@/lib/api";
 import { colors } from "@/lib/theme";
 
@@ -61,6 +62,7 @@ export default function EditPetScreen() {
             refreshLists();
           }}
         />
+        <PetRecords petId={p.id} petName={p.name} />
       </Screen>
     </KeyboardAvoidingView>
   );

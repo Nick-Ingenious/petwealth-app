@@ -1,22 +1,24 @@
 import { useState } from "react";
-import { ActivityIndicator, Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
+import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, TextInput, View } from "react-native";
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowRight, Camera, Check, Trash2, X } from "lucide-react-native";
-import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, petPhotoSchema, relativeDay } from "@petwealth/domain";
+import { ArrowRight, Camera, FileText, Trash2, X } from "lucide-react-native";
+import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
+import { OpenDocument } from "@/components/document-field";
 import { AuthedImage, T } from "@/components/ui";
-import { errorMessage, useApi, type V2PetLog } from "@/lib/api";
+import { errorMessage, keys, useApi, type V2PetLog } from "@/lib/api";
 import { choosePhotoSource, pickPhoto, resizePhoto, type PhotoSource } from "@/lib/photo";
 import { fonts } from "@/lib/theme";
-import { go, softShadow, v2 } from "./ui";
+import { ShotForm } from "./shot-form";
+import { Chip, go, softShadow, v2 } from "./ui";
 
 /** The pet's full log, behind "See all" on the log card. */
 export const logHref = (petId: string) => `/plan/log?pet=${petId}`;
 
 /**
  * "Log for Kaia", the same card on Plan and Home (as on the portal): "Brushed teeth" logs today in
- * one tap; a symptom opens a note, a photo and a save button. Plan lists the newest few entries (`full`)
+ * one tap; a symptom opens a note, a photo and a save button, and "Shot" its own form. Plan lists the newest few entries (`full`)
  * and Home the latest one; both link to the full log, so a long log never pushes the rest of the
  * screen down. Every change refreshes both screens.
  */
@@ -28,6 +30,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
   const [brushOverride, setBrushOverride] = useState<boolean | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
   const [symptom, setSymptom] = useState<string | null>(null);
+  const [shot, setShot] = useState(false);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
@@ -38,7 +41,8 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
     mutationFn: (m: { path: string; body?: unknown; del?: boolean }) => (m.del ? api.del(m.path) : api.post(m.path, m.body)),
     onError: (e) => setError(errorMessage(e)),
     onSettled: async () => {
-      await qc.invalidateQueries({ queryKey: ["v2", "plan"] });
+      // Removing a shot takes its paperwork off the pet's records too.
+      await Promise.all([qc.invalidateQueries({ queryKey: ["v2", "plan"] }), qc.invalidateQueries({ queryKey: keys.petRecords(petId) })]);
       setBrushOverride(null);
       setRemoved([]);
     },
@@ -95,6 +99,15 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }} accessibilityLiveRegion="polite">
         <Chip label={brushed ? `Brushed today · Day ${day}` : "Brushed teeth"} on={brushed} onPress={brush} />
+        <Chip
+          label="Shot"
+          on={shot}
+          onPress={() => {
+            setSaved(false);
+            setSymptom(null);
+            setShot(!shot);
+          }}
+        />
         {symptoms.map((s) => (
           <Chip
             key={s.id}
@@ -102,6 +115,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
             on={symptom === s.id}
             onPress={() => {
               setSaved(false);
+              setShot(false);
               setSymptom(symptom === s.id ? null : s.id);
             }}
           />
@@ -109,6 +123,16 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
         {more ? null : <Chip label="More" on={false} onPress={() => setMore(true)} />}
       </View>
 
+      {shot ? (
+        <ShotForm
+          log={log}
+          petName={petName}
+          onSaved={() => {
+            setShot(false);
+            setSaved(true);
+          }}
+        />
+      ) : null}
       {symptom ? (
         <>
           <T weight="semibold" size={14} color={v2.body} style={{ marginTop: 16 }}>
@@ -147,7 +171,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
       {full && entries.length ? (
         <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: v2.line }}>
           {entries.map((l, n) => (
-            <EntryRow key={l.id} entry={l} when={relativeDay(l.day, today)} first={!n} onRemove={() => remove(l.id)} />
+            <EntryRow key={l.id} entry={l} when={relativeDay(l.day, today)} today={today} first={!n} onRemove={() => remove(l.id)} />
           ))}
         </View>
       ) : null}
@@ -181,22 +205,6 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
         </Pressable>
       ) : null}
     </View>
-  );
-}
-
-function Chip({ label, on, onPress }: { label: string; on: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected: on }}
-      onPress={onPress}
-      style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 16, borderRadius: 999, borderWidth: 1, borderColor: on ? v2.teal : "rgba(25,36,43,0.15)", backgroundColor: on ? v2.teal : "#FFFFFF" }}
-    >
-      {on ? <Check size={14} strokeWidth={3} color="#FFFFFF" /> : null}
-      <T weight="semibold" size={14.5} color={on ? "#FFFFFF" : v2.ink}>
-        {label}
-      </T>
-    </Pressable>
   );
 }
 
@@ -286,8 +294,15 @@ function EntryPhoto({ path, label }: { path: string; label: string }) {
   );
 }
 
-/** One symptom or note, with its photo and remove button. `when` is left out under a day heading. */
-export function EntryRow({ entry: l, when, first, onRemove }: { entry: V2PetLog["entries"][number]; when?: string; first?: boolean; onRemove: () => void }) {
+/** One shot, symptom or note, with its photo or paperwork and remove button. `when` is left out under a day heading. */
+export function EntryRow({ entry: l, when, today, first, onRemove }: { entry: V2PetLog["entries"][number]; when?: string; today: string; first?: boolean; onRemove: () => void }) {
+  const next = l.shot ? nextShotLine(l.shot.nextDueOn, today, l.shot.replaced) : null;
+  // A shot takes its reminder and paperwork with it, so it's worth a second tap.
+  const confirmRemove = () =>
+    Alert.alert(`Remove ${l.label}?`, `${l.document ? "Its paperwork is deleted too. " : ""}This cannot be undone.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Remove", style: "destructive", onPress: onRemove },
+    ]);
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 12, paddingTop: 12, paddingBottom: 4, borderTopWidth: first ? 0 : 1, borderTopColor: v2.line }}>
       <View style={{ flex: 1 }}>
@@ -297,17 +312,30 @@ export function EntryRow({ entry: l, when, first, onRemove }: { entry: V2PetLog[
           </T>
           {when ? <T size={15} color={v2.body}>{` · ${when}`}</T> : null}
         </T>
+        {next ? (
+          <T weight="semibold" size={14} color={v2.teal} style={{ marginTop: 2, lineHeight: 21 }}>
+            {next}
+          </T>
+        ) : null}
         {l.note ? (
           <T size={14} color={v2.body} style={{ marginTop: 2, lineHeight: 21 }}>
             {l.note}
           </T>
         ) : null}
         {l.photoUrl ? <EntryPhoto path={l.photoUrl} label={l.label} /> : null}
+        {l.document ? (
+          <OpenDocument doc={l.document} style={{ minHeight: 44, flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start" }}>
+            <FileText size={16} color={v2.teal} />
+            <T weight="semibold" size={14} color={v2.teal}>
+              Open paperwork
+            </T>
+          </OpenDocument>
+        ) : null}
       </View>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Remove ${l.label}${when ? `, ${when}` : ""}`}
-        onPress={onRemove}
+        onPress={l.shot ? confirmRemove : onRemove}
         style={{ width: 44, height: 44, alignItems: "center", justifyContent: "center", marginTop: -10 }}
       >
         <Trash2 size={18} color={v2.body} />
