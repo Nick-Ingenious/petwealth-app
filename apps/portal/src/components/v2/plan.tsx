@@ -98,8 +98,11 @@ const logHref = (petId: string) => `/v2/plan/log?pet=${petId}` as never;
  * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" logs today in one tap; a symptom
  * opens a note, a photo and a save button, and "Shot" its own form. Plan lists the newest few entries (`full`) and Home the latest
  * one; both link to the full log, so a long log never pushes the rest of the screen down.
+ * The full log uses it too, with `onAdded`, just to add entries.
  */
-export function LogCard({ log, petName, full = false }: { log: PetLog; petName: string; full?: boolean }) {
+export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; petName: string; full?: boolean; onAdded?: () => void }) {
+  // On the full log page the entries have their own card below, so this one only adds to them.
+  const addOnly = Boolean(onAdded);
   const { petId, today } = log;
   const [brushed, setBrushed] = useOptimistic(log.brush.brushedToday, (_: boolean, next: boolean) => next);
   const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
@@ -120,6 +123,11 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
   const total = log.count - (log.entries.length - entries.length);
   const shown = entries.length;
 
+  const added = () => {
+    setSaved(true);
+    onAdded?.();
+  };
+
   const brush = () =>
     start(async () => {
       setError(null);
@@ -138,7 +146,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
       setSymptom(null);
       setNote("");
       setPhoto(null);
-      setSaved(true);
+      added();
     });
 
   const del = (id: string) =>
@@ -151,8 +159,8 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
   return (
     <section className="rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="text-[19px] font-bold">Log for {petName}</h2>
-        {!full && log.count ? (
+        <h2 className="text-[19px] font-bold">{addOnly ? "Add to the log" : `Log for ${petName}`}</h2>
+        {!full && !addOnly && log.count ? (
           <Link href={logHref(petId)} className="shrink-0 text-[14.5px] font-semibold text-[#0E4655] underline-offset-4 hover:underline">
             See all
           </Link>
@@ -182,7 +190,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
         )}
       </div>
 
-      {shot ? <ShotForm log={log} petName={petName} onSaved={() => (setShot(false), setSaved(true))} /> : null}
+      {shot ? <ShotForm log={log} petName={petName} onSaved={() => (setShot(false), added())} /> : null}
       {symptom ? (
         <>
           <label className="mt-4 block">
@@ -232,7 +240,7 @@ export function LogCard({ log, petName, full = false }: { log: PetLog; petName: 
           See all {total} entries <ArrowRight className="size-4" />
         </Link>
       ) : null}
-      {!full && latest ? (
+      {!full && !addOnly && latest ? (
         <Link href={logHref(petId)} className="mt-4 flex items-center gap-3 border-t border-[#19242B]/[0.07] pt-4 text-[14.5px]">
           <span className="min-w-0 flex-1">
             <span className="text-[#4A5565]">Latest: </span>
@@ -352,8 +360,8 @@ function EntryRow({ entry: l, when, today, onRemove }: { entry: PetLog["entries"
   );
 }
 
-/** Every entry in the pet's log, newest first, under a heading per day, with a filter by type. Entries can be removed here too. */
-export function LogHistory({ log }: { log: PetLog }) {
+/** Every entry in the pet's log, newest first, under a heading per day, with a filter by type. Entries can be added and removed here too. */
+export function LogHistory({ log }: { log: PetLog & { petName: string } }) {
   const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
   const [error, setError] = useState<string | null>(null);
   const [, start] = useTransition();
@@ -379,36 +387,40 @@ export function LogHistory({ log }: { log: PetLog }) {
   }
 
   return (
-    <section className="mt-6 rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
-      {error ? (
-        <p role="alert" className="mb-3 text-[14px] text-[#B4440F]">
-          {error}
-        </p>
-      ) : null}
-      {filters.length > 1 ? (
-        <div role="group" aria-label="Filter by type" className="mb-5 flex flex-wrap gap-2">
-          {[{ id: null, label: "All", count: entries.length }, ...filters].map((f) => (
-            <button key={f.id ?? "all"} type="button" aria-pressed={type === f.id} onClick={() => setFilter(f.id)} className={chip(type === f.id)}>
-              {f.label}
-              <span className={type === f.id ? "text-white/75" : "text-[#4A5565]"}>{f.count}</span>
-            </button>
-          ))}
-        </div>
-      ) : null}
-      {days.length ? (
-        days.map((d, n) => (
-          <div key={d.day} className={n ? "mt-5" : ""}>
-            <h2 className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">{relativeDay(d.day, log.today)}</h2>
-            <ul className="mt-1 border-t border-[#19242B]/[0.07]">
-              {d.items.map((l) => (
-                <EntryRow key={l.id} entry={l} when="" today={log.today} onRemove={() => del(l.id)} />
-              ))}
-            </ul>
+    <div className="mt-6 space-y-4">
+      {/* Back to "All" after a save, so the new entry is never hidden by the filter. */}
+      <LogCard log={log} petName={log.petName} onAdded={() => setFilter(null)} />
+      <section className="rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
+        {error ? (
+          <p role="alert" className="mb-3 text-[14px] text-[#B4440F]">
+            {error}
+          </p>
+        ) : null}
+        {filters.length > 1 ? (
+          <div role="group" aria-label="Filter by type" className="mb-5 flex flex-wrap gap-2">
+            {[{ id: null, label: "All", count: entries.length }, ...filters].map((f) => (
+              <button key={f.id ?? "all"} type="button" aria-pressed={type === f.id} onClick={() => setFilter(f.id)} className={chip(type === f.id)}>
+                {f.label}
+                <span className={type === f.id ? "text-white/75" : "text-[#4A5565]"}>{f.count}</span>
+              </button>
+            ))}
           </div>
-        ))
-      ) : (
-        <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Shots, symptoms and notes you log show up here.</p>
-      )}
-    </section>
+        ) : null}
+        {days.length ? (
+          days.map((d, n) => (
+            <div key={d.day} className={n ? "mt-5" : ""}>
+              <h2 className="text-[12.5px] font-bold uppercase tracking-[0.12em] text-[#4A5565]">{relativeDay(d.day, log.today)}</h2>
+              <ul className="mt-1 border-t border-[#19242B]/[0.07]">
+                {d.items.map((l) => (
+                  <EntryRow key={l.id} entry={l} when="" today={log.today} onRemove={() => del(l.id)} />
+                ))}
+              </ul>
+            </div>
+          ))
+        ) : (
+          <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Shots, symptoms and notes you log show up here.</p>
+        )}
+      </section>
+    </div>
   );
 }

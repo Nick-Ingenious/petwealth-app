@@ -6,12 +6,12 @@ import { logEntryType, logFilters, relativeDay } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2PetLogHistory } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
-import { EntryRow } from "@/components/v2/log-card";
+import { EntryRow, LogCard } from "@/components/v2/log-card";
 import { Back, Chip, Display, Eyebrow, Page, PageLoading, softShadow, v2 } from "@/components/v2/ui";
 
 /**
  * The pet's whole log, behind "See all" on the log card, under a heading per day, so the card on
- * Plan and Home stays short, with a filter by type. Mirrors the portal's /v2/plan/log (GET v2/plan/:petId/history).
+ * Plan and Home stays short, with a filter by type. Entries can be added here too. Mirrors the portal's /v2/plan/log (GET v2/plan/:petId/history).
  */
 export default function V2PlanLogScreen() {
   const api = useApi();
@@ -58,7 +58,11 @@ export default function V2PlanLogScreen() {
         {`${data.petName}'s log`}
       </Display>
 
-      <View style={{ borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", marginTop: 24, ...softShadow }}>
+      {/* Back to "All" after a save, so the new entry is never hidden by the filter. */}
+      <View style={{ marginTop: 8 }}>
+        <LogCard log={data} petName={data.petName} onAdded={() => setFilter(null)} />
+      </View>
+      <View style={{ borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", marginTop: 16, ...softShadow }}>
         {error ? (
           <T size={14} color="#B4440F" accessibilityRole="alert" style={{ marginBottom: 12 }}>
             {error}

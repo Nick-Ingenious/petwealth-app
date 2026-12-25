@@ -21,8 +21,11 @@ export const logHref = (petId: string) => `/plan/log?pet=${petId}`;
  * one tap; a symptom opens a note, a photo and a save button, and "Shot" its own form. Plan lists the newest few entries (`full`)
  * and Home the latest one; both link to the full log, so a long log never pushes the rest of the
  * screen down. Every change refreshes both screens.
+ * The full log uses it too, with `onAdded`, just to add entries.
  */
-export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName: string; full?: boolean }) {
+export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog; petName: string; full?: boolean; onAdded?: () => void }) {
+  // On the full log screen the entries have their own card below, so this one only adds to them.
+  const addOnly = Boolean(onAdded);
   const api = useApi();
   const qc = useQueryClient();
   const { petId, today } = log;
@@ -56,6 +59,10 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
   const total = log.count - (log.entries.length - entries.length);
   const symptoms = more ? PET_SYMPTOMS : PET_SYMPTOMS.slice(0, 3);
 
+  const added = () => {
+    setSaved(true);
+    onAdded?.();
+  };
   const brush = () => {
     setError(null);
     setBrushOverride(!brushed);
@@ -70,7 +77,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
       setSymptom(null);
       setNote("");
       setPhoto(null);
-      setSaved(true);
+      added();
     } catch {
       // Shown by onError.
     }
@@ -84,8 +91,8 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
   return (
     <View style={{ borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", marginTop: 16, ...softShadow }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
-        <T weight="bold" size={19} accessibilityRole="header" style={{ flexShrink: 1 }}>{`Log for ${petName}`}</T>
-        {!full && log.count ? (
+        <T weight="bold" size={19} accessibilityRole="header" style={{ flexShrink: 1 }}>{addOnly ? "Add to the log" : `Log for ${petName}`}</T>
+        {!full && !addOnly && log.count ? (
           <Pressable accessibilityRole="link" hitSlop={10} onPress={() => go(logHref(petId))}>
             <T weight="semibold" size={14.5} color={v2.teal}>
               See all
@@ -129,7 +136,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
           petName={petName}
           onSaved={() => {
             setShot(false);
-            setSaved(true);
+            added();
           }}
         />
       ) : null}
@@ -185,7 +192,7 @@ export function LogCard({ log, petName, full = false }: { log: V2PetLog; petName
           <ArrowRight size={16} color={v2.teal} />
         </Pressable>
       ) : null}
-      {!full && latest ? (
+      {!full && !addOnly && latest ? (
         <Pressable
           accessibilityRole="link"
           onPress={() => go(logHref(petId))}
