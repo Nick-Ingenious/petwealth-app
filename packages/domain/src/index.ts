@@ -17,6 +17,7 @@ export * from "./membership";
 export * from "./shop-copy";
 export * from "./plan";
 export * from "./shots";
+export * from "./medicines";
 export * from "./pet-records";
 export * from "./notification-settings";
 export * from "./referral";

@@ -253,6 +253,13 @@
       "when": 1798236569100,
       "tag": "0035_shots_and_pet_records",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798238723187,
+      "tag": "0036_pet_medicines",
+      "breakpoints": true
     }
   ]
 }

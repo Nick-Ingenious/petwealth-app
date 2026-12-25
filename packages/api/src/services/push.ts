@@ -5,6 +5,7 @@
  *   kit status change / reminder ──► notifications row (channel "push")
  *   evening, nothing logged today ──► queueLogReminders (services/plan.ts)
  *   a month before a shot is due ──► queueShotReminders (services/shots.ts)
+ *   a dose of a medicine is due ──► queueMedicineReminders (services/medicines.ts)
  *   customer turned it off (notification_settings) ──► skipped at send time
  *     └─► deliverQueuedPushes (notifications cron) ──► Expo push ──► "sent"
  *
@@ -13,15 +14,16 @@
  * (kits that change together share one push), and dropped after a day.
  */
 import { and, asc, eq, getDb, inArray, isNull, schema as s, sql, type DbOrTx } from "@petwealth/db";
-import { REFERRAL_REWARD_CENTS, appVersionHasV2, dollars, pushAllowed } from "@petwealth/domain";
+import { REFERRAL_REWARD_CENTS, appVersionHasV2, dollars, medicineReminderCopy, pushAllowed } from "@petwealth/domain";
 import { PushError, isExpoPushToken, type PushSender } from "@petwealth/integrations/push";
 import { type CustomerContext } from "../context";
 import { invalid } from "../errors";
+import { MEDICINE_REMINDER_TEMPLATE, dueMedicinesFor } from "./medicines";
 import { notificationSettingsFor } from "./notification-settings";
 import { logReminderFor } from "./plan";
 import { SHOT_REMINDER_TEMPLATE, shotReminderPush } from "./shots";
 
-export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder", "log_reminder", "referral_reward", "shot_reminder"] as const;
+export const PUSH_TEMPLATES = ["kit_in_transit", "kit_received", "results_ready", "mail_sample_reminder", "log_reminder", "referral_reward", "shot_reminder", "medicine_reminder"] as const;
 export type PushTemplate = (typeof PUSH_TEMPLATES)[number];
 
 /** Wait this long after the newest kit joined, so kits that change together share one push. */
@@ -31,7 +33,7 @@ export const PUSH_STALE_MS = 24 * 60 * 60 * 1000;
 
 const STATUS_PUSHES: PushTemplate[] = ["kit_in_transit", "kit_received", "results_ready"];
 /** Pushes that open v2 screens: only sent to devices on an app version that has them. */
-export const V2_PUSHES: PushTemplate[] = ["log_reminder", "referral_reward", "shot_reminder"];
+export const V2_PUSHES: PushTemplate[] = ["log_reminder", "referral_reward", "shot_reminder", "medicine_reminder"];
 const STILL_IN: Partial<Record<PushTemplate, string[]>> = {
   kit_in_transit: ["in_transit"],
   results_ready: ["completed"],
@@ -73,7 +75,7 @@ export async function removePushToken(ctx: CustomerContext, token: unknown) {
  * Queue a push next to the email, if this customer has the app on a device.
  * Call inside the same transaction as the change it's about.
  */
-export async function queuePush(db: DbOrTx, row: { customerId: string; kitId: string | null; petLogId?: string; template: PushTemplate; createdAt?: Date }): Promise<boolean> {
+export async function queuePush(db: DbOrTx, row: { customerId: string; kitId: string | null; petLogId?: string; petMedicineId?: string; template: PushTemplate; createdAt?: Date }): Promise<boolean> {
   const [device] = await db.select({ id: s.pushTokens.id }).from(s.pushTokens).where(eq(s.pushTokens.customerId, row.customerId)).limit(1);
   if (!device) return false;
   await db.insert(s.notifications).values({ ...row, channel: "push" });
@@ -93,7 +95,7 @@ function petsPossessive(names: (string | null)[]): string | null {
 }
 
 /** Short, calm, no links (tapping opens the kit in the app). */
-export function pushCopy(template: Exclude<PushTemplate, "log_reminder" | "referral_reward" | "shot_reminder">, petNames: (string | null)[], opts: { printedLabel?: boolean } = {}): { title: string; body: string } {
+export function pushCopy(template: Exclude<PushTemplate, "log_reminder" | "referral_reward" | "shot_reminder" | "medicine_reminder">, petNames: (string | null)[], opts: { printedLabel?: boolean } = {}): { title: string; body: string } {
   const several = petNames.length > 1;
   const pets = petsPossessive(petNames);
   const samples = `${pets ?? "Your"} sample${several ? "s" : ""}`;
@@ -116,15 +118,15 @@ type Row = typeof s.notifications.$inferSelect;
 function groupRows(rows: Row[]): Row[][] {
   const groups = new Map<string, Row[]>();
   for (const row of rows) {
-    // Shots due together share one push too.
-    const together = (STATUS_PUSHES.includes(row.template as PushTemplate) && row.kitId) || row.template === SHOT_REMINDER_TEMPLATE;
+    // Shots due together share one push too, and so do medicines.
+    const together = (STATUS_PUSHES.includes(row.template as PushTemplate) && row.kitId) || row.template === SHOT_REMINDER_TEMPLATE || row.template === MEDICINE_REMINDER_TEMPLATE;
     const key = together ? `${row.customerId}:${row.template}` : row.id;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()];
 }
 
-async function render(rows: Row[]): Promise<{ title: string; body: string; path: string } | { skip: string }> {
+async function render(rows: Row[], now: number): Promise<{ title: string; body: string; path: string } | { skip: string }> {
   const db = getDb();
   const template = rows[0]!.template;
   if (!isTemplate(template)) return { skip: `No push template for "${template}"` };
@@ -134,6 +136,10 @@ async function render(rows: Row[]): Promise<{ title: string; body: string; path:
   }
   if (template === "shot_reminder") {
     return (await shotReminderPush(rows.map((r) => r.petLogId))) ?? { skip: "The shot was removed, replaced or is past due" };
+  }
+  if (template === "medicine_reminder") {
+    const due = await dueMedicinesFor(rows.map((r) => r.petMedicineId), new Date(now));
+    return due.length ? { ...medicineReminderCopy(due), path: `/v2/plan/log?pet=${due[0]!.petId}` } : { skip: "The dose was given, or the medicine changed or was stopped" };
   }
   if (template === "referral_reward") {
     const amount = dollars(REFERRAL_REWARD_CENTS);
@@ -239,7 +245,7 @@ export async function deliverQueuedPushes(opts: { sender: PushSender; ids?: stri
     const claimedRows = and(eq(s.notifications.providerMessageId, claim), eq(s.notifications.status, "queued"));
 
     try {
-      const rendered = await render(group);
+      const rendered = await render(group, now());
       if ("skip" in rendered) {
         await db.update(s.notifications).set({ status: "skipped", error: rendered.skip, providerMessageId: null }).where(claimedRows);
         result.skipped += group.length;

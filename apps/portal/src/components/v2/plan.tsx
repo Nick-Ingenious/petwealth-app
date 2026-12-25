@@ -5,8 +5,10 @@ import Link from "next/link";
 import { ArrowRight, Camera, Check, FileText, Loader2, Trash2, X } from "lucide-react";
 import type { AppV2Plan, PetLog } from "@petwealth/api";
 import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, logEntryType, logFilters, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
-import { addPetLogAction, checkPlanItemAction, deletePetLogAction, setBrushedAction } from "@/app/(app)/v2/plan/actions";
+import { addPetLogAction, giveDoseAction, checkPlanItemAction, deletePetLogAction, setBrushedAction } from "@/app/(app)/v2/plan/actions";
 import { resizePhoto } from "@/lib/resize-photo";
+import { chip } from "./chip";
+import { MedicineForm } from "./medicine-form";
 import { ShotForm } from "./shot-form";
 
 /**
@@ -86,17 +88,13 @@ export function ActionPlan({ petId, petName, items }: { petId: string; petName: 
 
 // ── Log ────────────────────────────────────────────────────────────────
 
-const chip = (on: boolean) =>
-  `flex min-h-11 items-center gap-1.5 rounded-full border px-4 text-[14.5px] font-semibold transition-colors ${
-    on ? "border-[#0E4655] bg-[#0E4655] text-white" : "border-[#19242B]/15 bg-white text-[#19242B] hover:border-[#19242B]/35"
-  }`;
-
 /** The pet's full log, behind "See all" on the log card. */
 const logHref = (petId: string) => `/v2/plan/log?pet=${petId}` as never;
 
 /**
  * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" logs today in one tap; a symptom
- * opens a note, a photo and a save button, and "Shot" its own form. Plan lists the newest few entries (`full`) and Home the latest
+ * opens a note, a photo and a save button, and "Shot" and "Medicine" their own forms. A medicine
+ * that's due shows here too, to mark as given. Plan lists the newest few entries (`full`) and Home the latest
  * one; both link to the full log, so a long log never pushes the rest of the screen down.
  * The full log uses it too, with `onAdded`, just to add entries.
  */
@@ -107,12 +105,12 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
   const [brushed, setBrushed] = useOptimistic(log.brush.brushedToday, (_: boolean, next: boolean) => next);
   const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
   const [symptom, setSymptom] = useState<string | null>(null);
-  const [shot, setShot] = useState(false);
+  const [form, setForm] = useState<"shot" | "medicine" | null>(null);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
   // Today's tap moves the day count straight away.
@@ -123,8 +121,8 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
   const total = log.count - (log.entries.length - entries.length);
   const shown = entries.length;
 
-  const added = () => {
-    setSaved(true);
+  const added = (message = `Saved to ${petName}'s log.`) => {
+    setSaved(message);
     onAdded?.();
   };
 
@@ -140,7 +138,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
     start(async () => {
       if (!symptom) return;
       setError(null);
-      setSaved(false);
+      setSaved(null);
       const res = await addPetLogAction(petId, { kind: "symptom", symptom, note, ...(photo ? { photo } : {}) });
       if (!res.ok) return setError(res.error);
       setSymptom(null);
@@ -160,7 +158,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
     <section className="rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
       <div className="flex items-baseline justify-between gap-3">
         <h2 className="text-[19px] font-bold">{addOnly ? "Add to the log" : `Log for ${petName}`}</h2>
-        {!full && !addOnly && log.count ? (
+        {!full && !addOnly && (log.count || log.medicines.length) ? (
           <Link href={logHref(petId)} className="shrink-0 text-[14.5px] font-semibold text-[#0E4655] underline-offset-4 hover:underline">
             See all
           </Link>
@@ -168,17 +166,21 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
       </div>
       <p className="mt-1 text-[14.5px] leading-[21px] text-[#4A5565]">Noticed something? Log it so you and your vet can spot patterns.</p>
 
+      <DueMedicines log={log} onGiven={added} />
+
       <div className="mt-4 flex flex-wrap gap-2" aria-live="polite">
         <button type="button" aria-pressed={brushed} onClick={brush} className={chip(brushed)}>
           {brushed ? <Check className="size-3.5" strokeWidth={3} /> : null}
           {brushed ? `Brushed today · Day ${day}` : "Brushed teeth"}
         </button>
-        <button type="button" aria-pressed={shot} onClick={() => (setSaved(false), setSymptom(null), setShot(!shot))} className={chip(shot)}>
-          {shot ? <Check className="size-3.5" strokeWidth={3} /> : null}
-          Shot
-        </button>
+        {(["shot", "medicine"] as const).map((f) => (
+          <button key={f} type="button" aria-pressed={form === f} onClick={() => (setSaved(null), setSymptom(null), setForm(form === f ? null : f))} className={chip(form === f)}>
+            {form === f ? <Check className="size-3.5" strokeWidth={3} /> : null}
+            {f === "shot" ? "Shot" : "Medicine"}
+          </button>
+        ))}
         {symptoms.map((s) => (
-          <button key={s.id} type="button" aria-pressed={symptom === s.id} onClick={() => (setSaved(false), setShot(false), setSymptom(symptom === s.id ? null : s.id))} className={chip(symptom === s.id)}>
+          <button key={s.id} type="button" aria-pressed={symptom === s.id} onClick={() => (setSaved(null), setForm(null), setSymptom(symptom === s.id ? null : s.id))} className={chip(symptom === s.id)}>
             {symptom === s.id ? <Check className="size-3.5" strokeWidth={3} /> : null}
             {s.label}
           </button>
@@ -190,7 +192,8 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
         )}
       </div>
 
-      {shot ? <ShotForm log={log} petName={petName} onSaved={() => (setShot(false), added())} /> : null}
+      {form === "shot" ? <ShotForm log={log} petName={petName} onSaved={() => (setForm(null), added())} /> : null}
+      {form === "medicine" ? <MedicineForm log={log} petName={petName} onSaved={(message) => (setForm(null), added(message))} /> : null}
       {symptom ? (
         <>
           <label className="mt-4 block">
@@ -221,10 +224,15 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
         </p>
       ) : saved ? (
         <p role="status" className="mt-3 text-[14px] font-semibold text-[#155C36]">
-          Saved to {petName}&apos;s log.
+          {saved}
         </p>
       ) : null}
 
+      {!addOnly && log.medicines.length ? (
+        <Link href={logHref(petId)} className="mt-4 flex min-h-11 items-center gap-2 border-t border-[#19242B]/[0.07] pt-3 text-[14.5px] font-semibold text-[#0E4655] underline-offset-4 hover:underline">
+          {log.medicines.length === 1 ? "1 medicine" : `${log.medicines.length} medicines`} on a schedule <ArrowRight className="size-4" />
+        </Link>
+      ) : null}
       {full && entries.length ? (
         <ul className="mt-5 border-t border-[#19242B]/[0.07]">
           {entries.map((l) => (
@@ -250,6 +258,109 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
           <span className="shrink-0 text-[13.5px] text-[#4A5565]">{total} logged</span>
           <ArrowRight className="size-4 shrink-0 text-[#4A5565]" />
         </Link>
+      ) : null}
+    </section>
+  );
+}
+
+/** "Mark as given" for one dose, which puts it on the log. */
+function GivenButton({ medicine: m, onGiven, onError }: { medicine: PetLog["medicines"][number]; onGiven: (message: string) => void; onError: (error: string | null) => void }) {
+  const [pending, start] = useTransition();
+  if (!m.mark) return null;
+  const mark = m.mark;
+  return (
+    <button
+      type="button"
+      disabled={pending}
+      aria-label={`Mark ${m.name} as given`}
+      onClick={() =>
+        start(async () => {
+          onError(null);
+          const res = await giveDoseAction(m.id, mark);
+          if (res.ok) onGiven(`${m.name} is marked as given.`);
+          else onError(res.error);
+        })
+      }
+      className={`shrink-0 disabled:opacity-40 ${chip(Boolean(m.due))}`}
+    >
+      {pending ? "Saving" : "Mark as given"}
+    </button>
+  );
+}
+
+/** Doses whose time has come. */
+function DueMedicines({ log, onGiven }: { log: PetLog; onGiven: (message: string) => void }) {
+  const [error, setError] = useState<string | null>(null);
+  const due = log.medicines.filter((m) => m.due);
+  if (!due.length && !error) return null;
+  return (
+    <div className="mt-4 rounded-[20px] bg-[#E9DFFF] px-4 py-1">
+      <ul>
+        {due.map((m) => (
+          <li key={m.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-[#19242B]/[0.07] py-3 last:border-b-0">
+            <span className="min-w-0">
+              <span className="block break-words text-[15px] font-semibold">{m.name}</span>
+              <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">
+                {m.dose ? `${m.dose}, due` : "Due"} {m.due}
+              </span>
+            </span>
+            <GivenButton medicine={m} onGiven={onGiven} onError={setError} />
+          </li>
+        ))}
+      </ul>
+      {error ? (
+        <p role="alert" className="py-3 text-[14px] text-[#B4440F]">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/** The pet's medicines on a schedule, on the full log: what's next, and a way to change or stop each. */
+function MedicineSchedules({ log }: { log: PetLog & { petName: string } }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [saved, setSaved] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const done = (message: string) => {
+    setOpen(null);
+    setSaved(message);
+  };
+  if (!log.medicines.length && !saved) return null;
+  return (
+    <section className="rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
+      <h2 className="text-[19px] font-bold">Medicine schedules</h2>
+      <ul className="mt-2">
+        {log.medicines.map((m) => (
+          <li key={m.id} className="border-b border-[#19242B]/[0.07] py-3 last:border-b-0">
+            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <span className="min-w-0">
+                <span className="block break-words text-[15px]">
+                  <span className="font-semibold">{m.name}</span>
+                  {m.dose ? <span className="text-[#4A5565]"> · {m.dose}</span> : null}
+                </span>
+                <span className="mt-0.5 block text-[14px] leading-[21px] text-[#4A5565]">{m.line}</span>
+                {m.next ? <span className="block text-[14px] font-semibold leading-[21px] text-[#0E4655]">Next {m.next}</span> : null}
+              </span>
+              <span className="flex items-center gap-2">
+                {m.due ? null : <GivenButton medicine={m} onGiven={done} onError={setError} />}
+                <button type="button" aria-expanded={open === m.id} aria-label={`Change ${m.name}`} onClick={() => (setSaved(null), setOpen(open === m.id ? null : m.id))} className={chip(false)}>
+                  Change
+                </button>
+              </span>
+            </div>
+            {open === m.id ? <MedicineForm log={log} petName={log.petName} medicine={m} onSaved={done} onCancel={() => setOpen(null)} /> : null}
+          </li>
+        ))}
+      </ul>
+      {error ? (
+        <p role="alert" className="mt-2 text-[14px] text-[#B4440F]">
+          {error}
+        </p>
+      ) : saved ? (
+        <p role="status" className="mt-2 text-[14px] font-semibold text-[#155C36]">
+          {saved}
+        </p>
       ) : null}
     </section>
   );
@@ -335,6 +446,7 @@ function EntryRow({ entry: l, when, today, onRemove }: { entry: PetLog["entries"
           {when ? <span className="text-[#4A5565]"> · {when}</span> : null}
         </span>
         {next ? <span className="mt-0.5 block text-[14px] font-semibold leading-[21px] text-[#0E4655]">{next}</span> : null}
+        {l.medicine?.dose ? <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">{l.medicine.dose}</span> : null}
         {l.note ? <span className="mt-0.5 block break-words text-[14px] leading-[21px] text-[#4A5565]">{l.note}</span> : null}
         {l.photoUrl ? (
           <a href={l.photoUrl} target="_blank" rel="noreferrer" aria-label={`Open the photo for ${l.label}`} className="mt-2 block size-[72px] overflow-hidden rounded-[14px]">
@@ -390,6 +502,7 @@ export function LogHistory({ log }: { log: PetLog & { petName: string } }) {
     <div className="mt-6 space-y-4">
       {/* Back to "All" after a save, so the new entry is never hidden by the filter. */}
       <LogCard log={log} petName={log.petName} onAdded={() => setFilter(null)} />
+      <MedicineSchedules log={log} />
       <section className="rounded-[28px] bg-white p-5 text-[#19242B] shadow-[0_8px_24px_rgba(25,36,43,0.06)] lg:p-6">
         {error ? (
           <p role="alert" className="mb-3 text-[14px] text-[#B4440F]">
@@ -418,7 +531,7 @@ export function LogHistory({ log }: { log: PetLog & { petName: string } }) {
             </div>
           ))
         ) : (
-          <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Shots, symptoms and notes you log show up here.</p>
+          <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Shots, medicine, symptoms and notes you log show up here.</p>
         )}
       </section>
     </div>

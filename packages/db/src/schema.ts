@@ -421,6 +421,73 @@ export const petShotReminders = pgTable(
 );
 
 /**
+ * A medicine on a schedule (see domain/medicines.ts). Days and times are on the owner's clock in
+ * `timeZone`. Doses due before `activeFrom` don't count. Stopping sets `stoppedAt`; the doses
+ * already given stay on the log.
+ */
+export const petMedicines = pgTable(
+  "pet_medicines",
+  {
+    id: id(),
+    customerId: uuid()
+      .notNull()
+      .references(() => customers.id, { onDelete: "cascade" }),
+    petId: uuid()
+      .notNull()
+      .references(() => pets.id, { onDelete: "cascade" }),
+    name: text().notNull(),
+    /** As the owner wrote it: "1 chew". */
+    dose: text(),
+    every: integer().notNull(),
+    /** "day", "week" or "month". */
+    unit: text().notNull(),
+    /** "HH:MM", earliest first. */
+    times: text().array().notNull(),
+    startsOn: date({ mode: "string" }).notNull(),
+    endsOn: date({ mode: "string" }),
+    timeZone: text().notNull(),
+    activeFrom: timestamp({ withTimezone: true }).notNull(),
+    stoppedAt: timestamp({ withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("pet_medicines_pet_idx").on(t.petId), index("pet_medicines_active_idx").on(t.customerId).where(sql`${t.stoppedAt} is null`)],
+);
+
+/**
+ * What a "medicine" log entry adds: what was given, as it was called then. For a dose of a medicine
+ * on a schedule, also which dose, so each can be given once.
+ */
+export const petMedicineDoses = pgTable(
+  "pet_medicine_doses",
+  {
+    logId: uuid()
+      .primaryKey()
+      .references(() => petLogs.id, { onDelete: "cascade" }),
+    medicineId: uuid().references(() => petMedicines.id, { onDelete: "set null" }),
+    name: text().notNull(),
+    dose: text(),
+    dueDay: date({ mode: "string" }),
+    dueTime: text(),
+    ...timestamps,
+  },
+  (t) => [uniqueIndex("pet_medicine_doses_slot_idx").on(t.medicineId, t.dueDay, t.dueTime)],
+);
+
+/** One row per dose once its reminder is queued, which is what keeps it to one reminder. */
+export const petMedicineReminders = pgTable(
+  "pet_medicine_reminders",
+  {
+    medicineId: uuid()
+      .notNull()
+      .references(() => petMedicines.id, { onDelete: "cascade" }),
+    dueDay: date({ mode: "string" }).notNull(),
+    dueTime: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.medicineId, t.dueDay, t.dueTime] })],
+);
+
+/**
  * Paperwork on a pet's profile (certifications, shot records and so on). `logId` is set when it was
  * attached to a shot on the log, and it is deleted with that entry. The file is in pet_record_files.
  */
@@ -882,6 +949,8 @@ export const notifications = pgTable(
     kitId: uuid().references(() => kits.id, { onDelete: "set null" }),
     /** The shot a shot reminder is about; null again once that entry is deleted, which stops the reminder. */
     petLogId: uuid().references(() => petLogs.id, { onDelete: "set null" }),
+    /** The medicine a medicine reminder is about; null again once its pet is removed, which stops the reminder. */
+    petMedicineId: uuid().references(() => petMedicines.id, { onDelete: "set null" }),
     channel: notificationChannelEnum().notNull(),
     template: text().notNull(),
     status: notificationStatusEnum().notNull().default("queued"),
@@ -903,6 +972,7 @@ export const notifications = pgTable(
     index("notifications_customer_idx").on(t.customerId),
     index("notifications_kit_idx").on(t.kitId),
     index("notifications_pet_log_idx").on(t.petLogId),
+    index("notifications_pet_medicine_idx").on(t.petMedicineId),
     index("notifications_provider_idx").on(t.providerMessageId),
     index("notifications_created_idx").on(t.createdAt),
   ],
@@ -944,6 +1014,7 @@ export const notificationSettings = pgTable("notification_settings", {
   kitReminders: boolean().notNull().default(true),
   kitUpdates: boolean().notNull().default(true),
   shotReminders: boolean().notNull().default(true),
+  medicineReminders: boolean().notNull().default(true),
   ...timestamps,
 });
 

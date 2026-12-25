@@ -131,18 +131,18 @@ export function shotReminderCopy(shots: ShotDue[]): { title: string; body: strin
 
 // ── Log filter ─────────────────────────────────────────────────────────
 
-/** What an entry counts as in the log's filter: "shot", "note", or the symptom itself ("shaking"). */
+/** What an entry counts as in the log's filter: "shot", "medicine", "note", or the symptom itself ("shaking"). */
 export const logEntryType = (e: { kind: string; symptom: string | null }) => (e.kind === "symptom" ? (e.symptom ?? "other") : e.kind);
 
-/** The filter's choices: only types that are in the log. Shots first, then symptoms by how often, then notes. */
+/** The filter's choices: only types that are in the log. Shots and medicine first, then symptoms by how often, then notes. */
 export function logFilters(entries: { kind: string; symptom: string | null; label: string }[]): { id: string; label: string; count: number }[] {
   const byType = new Map<string, { id: string; label: string; count: number }>();
   for (const e of entries) {
     const id = logEntryType(e);
-    const f = byType.get(id) ?? { id, label: id === "shot" ? "Shots" : id === "note" ? "Notes" : e.label, count: 0 };
+    const f = byType.get(id) ?? { id, label: id === "shot" ? "Shots" : id === "medicine" ? "Medicine" : id === "note" ? "Notes" : e.label, count: 0 };
     f.count++;
     byType.set(id, f);
   }
-  const rank = (id: string) => (id === "shot" ? 0 : id === "note" ? 2 : 1);
+  const rank = (id: string) => (id === "shot" ? 0 : id === "medicine" ? 1 : id === "note" ? 3 : 2);
   return [...byType.values()].sort((a, b) => rank(a.id) - rank(b.id) || b.count - a.count || a.label.localeCompare(b.label));
 }

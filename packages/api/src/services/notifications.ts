@@ -17,11 +17,13 @@ import { KIT_STATUS_EMAILS, type KitStatus, type NotificationTemplate } from "@p
 import { and, asc, desc, eq, getDb, gte, inArray, isNull, lte, ne, schema as s } from "@petwealth/db";
 import { EmailError, getEmailSender, type EmailMessage, type EmailSender } from "@petwealth/integrations/email";
 import { kitStatusEmail } from "../emails/kit-status";
+import { medicineReminderEmail } from "../emails/medicine-reminder";
 import { mailSampleReminderEmail } from "../emails/mail-sample-reminder";
 import { returnLabelReadyEmail } from "../emails/return-label-ready";
 import { shotReminderEmail } from "../emails/shot-reminder";
 import { importedShipmentsActive } from "../config";
 import { portalUrl } from "../portal-url";
+import { MEDICINE_REMINDER_TEMPLATE, dueMedicinesFor } from "./medicines";
 import { notificationSettingsFor } from "./notification-settings";
 import { queuePush } from "./push";
 import { SHOT_REMINDER_TEMPLATE, dueShotsFor } from "./shots";
@@ -102,6 +104,7 @@ async function render(rows: NotificationRow[], now: number): Promise<Rendered> {
   const row = rows[0]!;
   if (isStatusEmail(row.template)) return renderStatusEmail(row.template, rows);
   if (row.template === SHOT_REMINDER_TEMPLATE) return renderShotReminder(rows, now);
+  if (row.template === MEDICINE_REMINDER_TEMPLATE) return renderMedicineReminder(rows, now);
   if (row.template === MAIL_SAMPLE_REMINDER) return renderMailSampleReminder(row, now);
   if (row.template === "return_label_ready") {
     // The mailer this email is about: the one holding row.kitId, else the customer's latest.
@@ -154,6 +157,22 @@ async function renderShotReminder(rows: NotificationRow[], now: number): Promise
     firstName: customer?.firstName ?? null,
     shots,
     logUrl: `${portalUrl()}/v2/plan/log?pet=${shots[0]!.petId}`,
+    settingsUrl: `${portalUrl()}/v2/notifications`,
+  });
+  return { message: email };
+}
+
+/** One email for the medicines in `rows` (same customer) with a dose that is still due when it goes out. */
+async function renderMedicineReminder(rows: NotificationRow[], now: number): Promise<Rendered> {
+  const customerId = rows[0]!.customerId;
+  if (!(await notificationSettingsFor(customerId)).medicineReminders) return { skip: "Turned off in notification settings" };
+  const due = await dueMedicinesFor(rows.map((r) => r.petMedicineId), new Date(now));
+  if (!due.length) return { skip: "The dose was given, or the medicine changed or was stopped" };
+  const customer = await getDb().query.customers.findFirst({ where: eq(s.customers.id, customerId) });
+  const email = medicineReminderEmail({
+    firstName: customer?.firstName ?? null,
+    due,
+    logUrl: `${portalUrl()}/v2/plan/log?pet=${due[0]!.petId}`,
     settingsUrl: `${portalUrl()}/v2/notifications`,
   });
   return { message: email };
@@ -268,11 +287,11 @@ function idempotencyKey(rows: NotificationRow[]): string {
   return `notifications-${createHash("sha256").update(ids).digest("hex").slice(0, 32)}`;
 }
 
-/** Kit status emails and shot reminders group by customer + template; everything else sends on its own. */
+/** Kit status emails, shot reminders and medicine reminders group by customer + template; everything else sends on its own. */
 function groupRows(rows: NotificationRow[]): NotificationRow[][] {
   const groups = new Map<string, NotificationRow[]>();
   for (const row of rows) {
-    const key = (isStatusEmail(row.template) && row.kitId) || row.template === SHOT_REMINDER_TEMPLATE ? `${row.customerId}:${row.template}` : row.id;
+    const key = (isStatusEmail(row.template) && row.kitId) || row.template === SHOT_REMINDER_TEMPLATE || row.template === MEDICINE_REMINDER_TEMPLATE ? `${row.customerId}:${row.template}` : row.id;
     groups.set(key, [...(groups.get(key) ?? []), row]);
   }
   return [...groups.values()];
