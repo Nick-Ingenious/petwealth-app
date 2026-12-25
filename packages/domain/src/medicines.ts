@@ -67,11 +67,21 @@ export function scheduleProblem(s: { [K in keyof MedicineSchedule]?: unknown }):
 
 // ── Clock ──────────────────────────────────────────────────────────────
 
+/** One per time zone: making one is slow, and the reminder job reads the clock many times per medicine. */
+const clocks = new Map<string, Intl.DateTimeFormat>();
+
+function clockFor(timeZone: string): Intl.DateTimeFormat {
+  let clock = clocks.get(timeZone);
+  if (!clock) {
+    clock = new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+    clocks.set(timeZone, clock);
+  }
+  return clock;
+}
+
 /** The day and time a clock in `timeZone` shows at this moment. */
 export function clockIn(timeZone: string, at: Date): DoseSlot {
-  const p = Object.fromEntries(
-    new Intl.DateTimeFormat("en-US", { timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }).formatToParts(at).map((x) => [x.type, x.value]),
-  );
+  const p = Object.fromEntries(clockFor(timeZone).formatToParts(at).map((x) => [x.type, x.value]));
   return { day: `${p.year}-${p.month}-${p.day}`, time: `${p.hour}:${p.minute}` };
 }
 
