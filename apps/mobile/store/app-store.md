@@ -51,6 +51,19 @@ Petwealth kits are available at petwealth.com. Sign in with the same account you
 
 *Once your sample reaches our lab.
 
+## What's New (1.0.4)
+
+```text
+Shots and paperwork now have a home in the app.
+
+- Log your pet's shots, with the date given, when the next one is due, and a PDF or photo of the paperwork
+- Get a reminder a month before the next shot is due
+- Keep certifications, vet records and other paperwork on your pet's profile, where only you can open them
+- Filter the log to see just shots, notes or one symptom
+- Shaking is now on the list of symptoms
+- Your kit's page now says "At the lab" as soon as your sample arrives
+```
+
 ## What's New (1.0.3)
 
 ```text
@@ -124,10 +137,11 @@ Record on a physical iPhone on the latest iOS (Control Center > Screen Recording
 | Data type | Used for |
 |---|---|
 | Name, email address, phone number, physical address | App functionality (account, FedEx return codes, kit updates) |
-| Photos (pet photos and log photos the customer adds) | App functionality |
+| Photos (pet photos, log photos and photos of paperwork the customer adds) | App functionality |
+| Purchases (kits and memberships bought through the Shop) | App functionality |
 | User ID | App functionality |
 | Device ID (push notification token) | App functionality (kit updates) |
-| Other user content (pet name, species, breed, birthday, log entries) | App functionality |
+| Other user content (pet name, species, breed, birthday, log entries, PDF records) | App functionality |
 
 Health data about people is not collected. Pet test results are stored for the service only.
 
