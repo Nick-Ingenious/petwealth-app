@@ -11,11 +11,12 @@ import { errorMessage, keys, useApi, type V2PetLog } from "@/lib/api";
 import { fonts } from "@/lib/theme";
 import { Chip, v2 } from "./ui";
 
-const ERROR = "#B4440F";
-const box = { borderRadius: 20, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", paddingHorizontal: 16 } as const;
-const input = { ...box, marginTop: 6, fontSize: 16, color: v2.ink, fontFamily: fonts.regular } as const;
+// Shared with the medicine form.
+export const FORM_ERROR = "#B4440F";
+export const formBox = { borderRadius: 20, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", paddingHorizontal: 16 } as const;
+export const formInput = { ...formBox, marginTop: 6, fontSize: 16, color: v2.ink, fontFamily: fonts.regular } as const;
 
-function Label({ children }: { children: string }) {
+export function FormLabel({ children }: { children: string }) {
   return (
     <T weight="semibold" size={14} color={v2.body} style={{ marginTop: 16 }}>
       {children}
@@ -23,8 +24,18 @@ function Label({ children }: { children: string }) {
   );
 }
 
+export function TextLink({ label, color = v2.teal, onPress }: { label: string; color?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}>
+      <T weight="semibold" size={15} color={color}>
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
 /** A day (yyyy-mm-dd). On iPhone the shown day counts once "Done" is tapped, so opening it by mistake sets nothing. */
-function DateField({ label, value, start, min, max, onChange, onClear }: { label: string; value: string; start: string; min: string; max?: string; onChange: (day: string) => void; onClear?: () => void }) {
+export function DateField({ label, value, start, min, max, onChange, onClear }: { label: string; value: string; start: string; min: string; max?: string; onChange: (day: string) => void; onClear?: () => void }) {
   const [draft, setDraft] = useState<string | null>(null);
   const range = { minimumDate: fromIso(min), ...(max ? { maximumDate: fromIso(max) } : {}) };
   const open = () => {
@@ -32,21 +43,14 @@ function DateField({ label, value, start, min, max, onChange, onClear }: { label
       DateTimePickerAndroid.open({ value: fromIso(value || start), mode: "date", ...range, onChange: (e, d) => e.type === "set" && d && onChange(isoDate(d)) });
     } else setDraft(draft === null ? value || start : null);
   };
-  const link = (text: string, onPress: () => void) => (
-    <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, paddingHorizontal: 12, justifyContent: "center" }}>
-      <T weight="semibold" size={15} color={v2.teal}>
-        {text}
-      </T>
-    </Pressable>
-  );
   return (
     <>
-      <Label>{label}</Label>
+      <FormLabel>{label}</FormLabel>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${label}: ${value ? shotDay(value) : "no date yet"}`}
         onPress={open}
-        style={{ ...box, marginTop: 6, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+        style={{ ...formBox, marginTop: 6, minHeight: 52, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
       >
         <T color={value ? v2.ink : v2.body}>{value ? shotDay(value) : "Choose a date"}</T>
         <Calendar size={20} color={v2.body} />
@@ -55,15 +59,18 @@ function DateField({ label, value, start, min, max, onChange, onClear }: { label
         <View style={{ marginTop: 4 }}>
           <DateTimePicker value={fromIso(draft)} mode="date" display="inline" themeVariant="light" {...range} accentColor={v2.teal} onChange={(_, d) => d && setDraft(isoDate(d))} />
           <View style={{ flexDirection: "row", justifyContent: "flex-end" }}>
-            {link("Cancel", () => setDraft(null))}
-            {link("Done", () => {
-              onChange(draft);
-              setDraft(null);
-            })}
+            <TextLink label="Cancel" onPress={() => setDraft(null)} />
+            <TextLink
+              label="Done"
+              onPress={() => {
+                onChange(draft);
+                setDraft(null);
+              }}
+            />
           </View>
         </View>
       ) : value && onClear ? (
-        <View style={{ alignItems: "flex-start", marginLeft: -12 }}>{link("Clear date", onClear)}</View>
+        <View style={{ alignItems: "flex-start", marginLeft: -12 }}><TextLink label="Clear date" onPress={onClear} /></View>
       ) : null}
     </>
   );
@@ -102,7 +109,7 @@ export function ShotForm({ log, petName, onSaved }: { log: V2PetLog; petName: st
 
   return (
     <View>
-      <Label>Which shot?</Label>
+      <FormLabel>Which shot?</FormLabel>
       <View accessibilityRole="radiogroup" style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 8 }}>
         {shotTypesFor(log.species).map((t) => (
           <Chip key={t.id} label={shotOptionLabel(t)} on={type === t.id} onPress={() => setType(t.id)} />
@@ -110,7 +117,7 @@ export function ShotForm({ log, petName, onSaved }: { log: V2PetLog; petName: st
       </View>
       {type === "other" ? (
         <>
-          <Label>Name of the shot</Label>
+          <FormLabel>Name of the shot</FormLabel>
           <TextInput
             value={name}
             onChangeText={setName}
@@ -118,16 +125,16 @@ export function ShotForm({ log, petName, onSaved }: { log: V2PetLog; petName: st
             placeholder="As it's written on the paperwork"
             placeholderTextColor="rgba(74,85,101,0.6)"
             accessibilityLabel="Name of the shot"
-            style={{ ...input, minHeight: 52 }}
+            style={{ ...formInput, minHeight: 52 }}
           />
         </>
       ) : null}
       <DateField label="Date given" value={day} start={log.today} min={SHOT_EARLIEST_DAY} max={log.today} onChange={setDay} />
       <DateField label="Next shot due (optional)" value={next} start={addDays(day, 365)} min={addDays(day, 1)} onChange={setNext} onClear={() => setNext("")} />
-      <T size={13.5} color={problem ? ERROR : v2.body} accessibilityLiveRegion="polite" style={{ marginTop: 6, lineHeight: 20 }}>
+      <T size={13.5} color={problem ? FORM_ERROR : v2.body} accessibilityLiveRegion="polite" style={{ marginTop: 6, lineHeight: 20 }}>
         {problem ?? (next ? shotReminderHint(next, log.today) : "Add the date from your vet and we'll remind you a month before.")}
       </T>
-      <Label>Add a note (optional)</Label>
+      <FormLabel>Add a note (optional)</FormLabel>
       <TextInput
         value={note}
         onChangeText={setNote}
@@ -136,7 +143,7 @@ export function ShotForm({ log, petName, onSaved }: { log: V2PetLog; petName: st
         placeholder="Clinic, or how it went"
         placeholderTextColor="rgba(74,85,101,0.6)"
         accessibilityLabel="Add a note (optional)"
-        style={{ ...input, minHeight: 72, paddingTop: 12, paddingBottom: 12, lineHeight: 22, textAlignVertical: "top" }}
+        style={{ ...formInput, minHeight: 72, paddingTop: 12, paddingBottom: 12, lineHeight: 22, textAlignVertical: "top" }}
       />
       <View style={{ marginTop: 12 }}>
         <DocumentField value={doc} onChange={setDoc} label="Add paperwork (optional)" />
@@ -153,7 +160,7 @@ export function ShotForm({ log, petName, onSaved }: { log: V2PetLog; petName: st
         </T>
       </Pressable>
       {save.isError ? (
-        <T size={14} color={ERROR} accessibilityRole="alert" style={{ marginTop: 12 }}>
+        <T size={14} color={FORM_ERROR} accessibilityRole="alert" style={{ marginTop: 12 }}>
           {errorMessage(save.error)}
         </T>
       ) : null}

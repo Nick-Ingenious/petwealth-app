@@ -43,4 +43,5 @@ export * from "./services/referrals";
 export * from "./services/memberships";
 export * from "./services/plan";
 export * from "./services/shots";
+export * from "./services/medicines";
 export * from "./services/pet-records";

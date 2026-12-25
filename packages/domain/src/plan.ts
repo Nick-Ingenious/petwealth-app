@@ -11,7 +11,7 @@ import type { Panel } from "./catalog";
 
 // ── Log ────────────────────────────────────────────────────────────────
 
-export const PET_LOG_KINDS = ["brush", "symptom", "note", "shot"] as const;
+export const PET_LOG_KINDS = ["brush", "symptom", "note", "shot", "medicine"] as const;
 export type PetLogKind = (typeof PET_LOG_KINDS)[number];
 
 /**

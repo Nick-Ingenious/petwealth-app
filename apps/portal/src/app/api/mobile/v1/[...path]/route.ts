@@ -1,16 +1,20 @@
 import { after } from "next/server";
 import {
   getAppV2Notifications,
+  updateMedicine,
   updateNotificationSettings,
   AppError,
   addMyPetRecord,
+  addMedicine,
   addPetLog,
   deleteMyPetRecord,
   deletePetLog,
+  giveDose,
   getAppV2Plan,
   getPetLog,
   getPetLogHistory,
   setBrushed,
+  stopMedicine,
   setPlanItemChecked,
   canSeeAppV2,
   checkoutPath,
@@ -170,7 +174,25 @@ const handler = createMobileApi([
   route("POST", "v2/plan/:petId/logs", async (ctx, { params, body }) => {
     await requireAppV2Api(ctx);
     const b = obj(body);
-    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day, photo: b.photo, shotType: b.shotType, shotName: b.shotName, nextDueOn: b.nextDueOn, document: b.document });
+    return addPetLog(ctx, { petId: params.petId, kind: b.kind, symptom: b.symptom, note: b.note, day: b.day, photo: b.photo, shotType: b.shotType, shotName: b.shotName, nextDueOn: b.nextDueOn, document: b.document, medicineName: b.medicineName, dose: b.dose });
+  }),
+  // Medicines on a schedule. Marking a dose as given puts it on the log.
+  route("POST", "v2/plan/:petId/medicines", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    return addMedicine(ctx, params.petId, obj(body));
+  }),
+  route("PUT", "v2/medicines/:id", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    return updateMedicine(ctx, params.id, obj(body));
+  }),
+  route("POST", "v2/medicines/:id/stop", async (ctx, { params }) => {
+    await requireAppV2Api(ctx);
+    return stopMedicine(ctx, params.id);
+  }),
+  route("POST", "v2/medicines/:id/given", async (ctx, { params, body }) => {
+    await requireAppV2Api(ctx);
+    const b = obj(body);
+    return giveDose(ctx, params.id, { day: b.day, time: b.time });
   }),
   route("DELETE", "v2/plan/logs/:id", async (ctx, { params }) => {
     await requireAppV2Api(ctx);

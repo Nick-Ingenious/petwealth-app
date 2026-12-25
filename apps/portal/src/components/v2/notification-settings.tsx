@@ -2,7 +2,7 @@
 
 import { useOptimistic, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
-import { Bell, NotebookPen, Package, Syringe, type LucideIcon } from "lucide-react";
+import { Bell, NotebookPen, Package, Pill, Syringe, type LucideIcon } from "lucide-react";
 import type { AppV2Notifications } from "@petwealth/api";
 import { LOG_REMINDER_OPTIONS, type NotificationSettings } from "@petwealth/domain";
 import { saveNotificationSettingsAction } from "@/app/(app)/v2/notifications/actions";
@@ -114,6 +114,13 @@ export function NotificationSettingsForm({ settings, petNames, kitAtHome }: AppV
           sub="A notification and an email a month before the next shot you logged is due."
           on={shown.shotReminders}
           onChange={(next) => save({ shotReminders: next })}
+        />
+        <SettingRow
+          Icon={Pill}
+          title="Medicine reminders"
+          sub="A notification when a medicine on a schedule is due, and an email too when doses are a week or more apart."
+          on={shown.medicineReminders}
+          onChange={(next) => save({ medicineReminders: next })}
         />
       </Section>
 

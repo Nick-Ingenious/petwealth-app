@@ -10,6 +10,7 @@ import { AuthedImage, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2PetLog } from "@/lib/api";
 import { choosePhotoSource, pickPhoto, resizePhoto, type PhotoSource } from "@/lib/photo";
 import { fonts } from "@/lib/theme";
+import { DueMedicines, MedicineForm } from "./medicine-form";
 import { ShotForm } from "./shot-form";
 import { Chip, go, softShadow, v2 } from "./ui";
 
@@ -18,7 +19,8 @@ export const logHref = (petId: string) => `/plan/log?pet=${petId}`;
 
 /**
  * "Log for Kaia", the same card on Plan and Home (as on the portal): "Brushed teeth" logs today in
- * one tap; a symptom opens a note, a photo and a save button, and "Shot" its own form. Plan lists the newest few entries (`full`)
+ * one tap; a symptom opens a note, a photo and a save button, and "Shot" and
+ * "Medicine" their own forms. A medicine that's due shows here too, to mark as given. Plan lists the newest few entries (`full`)
  * and Home the latest one; both link to the full log, so a long log never pushes the rest of the
  * screen down. Every change refreshes both screens.
  * The full log uses it too, with `onAdded`, just to add entries.
@@ -33,11 +35,11 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
   const [brushOverride, setBrushOverride] = useState<boolean | null>(null);
   const [removed, setRemoved] = useState<string[]>([]);
   const [symptom, setSymptom] = useState<string | null>(null);
-  const [shot, setShot] = useState(false);
+  const [form, setForm] = useState<"shot" | "medicine" | null>(null);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
   const [photo, setPhoto] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const save = useMutation({
@@ -59,8 +61,8 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
   const total = log.count - (log.entries.length - entries.length);
   const symptoms = more ? PET_SYMPTOMS : PET_SYMPTOMS.slice(0, 3);
 
-  const added = () => {
-    setSaved(true);
+  const added = (message = `Saved to ${petName}'s log.`) => {
+    setSaved(message);
     onAdded?.();
   };
   const brush = () => {
@@ -71,7 +73,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
   const submit = async () => {
     if (!symptom) return;
     setError(null);
-    setSaved(false);
+    setSaved(null);
     try {
       await save.mutateAsync({ path: `v2/plan/${petId}/logs`, body: { kind: "symptom", symptom, note, ...(photo ? { photo } : {}) } });
       setSymptom(null);
@@ -92,7 +94,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
     <View style={{ borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", marginTop: 16, ...softShadow }}>
       <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 12 }}>
         <T weight="bold" size={19} accessibilityRole="header" style={{ flexShrink: 1 }}>{addOnly ? "Add to the log" : `Log for ${petName}`}</T>
-        {!full && !addOnly && log.count ? (
+        {!full && !addOnly && (log.count || log.medicines.length) ? (
           <Pressable accessibilityRole="link" hitSlop={10} onPress={() => go(logHref(petId))}>
             <T weight="semibold" size={14.5} color={v2.teal}>
               See all
@@ -104,25 +106,30 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
         Noticed something? Log it so you and your vet can spot patterns.
       </T>
 
+      <DueMedicines log={log} onGiven={added} />
+
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }} accessibilityLiveRegion="polite">
         <Chip label={brushed ? `Brushed today · Day ${day}` : "Brushed teeth"} on={brushed} onPress={brush} />
-        <Chip
-          label="Shot"
-          on={shot}
-          onPress={() => {
-            setSaved(false);
-            setSymptom(null);
-            setShot(!shot);
-          }}
-        />
+        {(["shot", "medicine"] as const).map((f) => (
+          <Chip
+            key={f}
+            label={f === "shot" ? "Shot" : "Medicine"}
+            on={form === f}
+            onPress={() => {
+              setSaved(null);
+              setSymptom(null);
+              setForm(form === f ? null : f);
+            }}
+          />
+        ))}
         {symptoms.map((s) => (
           <Chip
             key={s.id}
             label={s.label}
             on={symptom === s.id}
             onPress={() => {
-              setSaved(false);
-              setShot(false);
+              setSaved(null);
+              setForm(null);
               setSymptom(symptom === s.id ? null : s.id);
             }}
           />
@@ -130,13 +137,23 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
         {more ? null : <Chip label="More" on={false} onPress={() => setMore(true)} />}
       </View>
 
-      {shot ? (
+      {form === "shot" ? (
         <ShotForm
           log={log}
           petName={petName}
           onSaved={() => {
-            setShot(false);
+            setForm(null);
             added();
+          }}
+        />
+      ) : null}
+      {form === "medicine" ? (
+        <MedicineForm
+          log={log}
+          petName={petName}
+          onSaved={(message) => {
+            setForm(null);
+            added(message);
           }}
         />
       ) : null}
@@ -172,9 +189,21 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
           {error}
         </T>
       ) : saved ? (
-        <T weight="semibold" size={14} color="#155C36" accessibilityRole="alert" style={{ marginTop: 12 }}>{`Saved to ${petName}'s log.`}</T>
+        <T weight="semibold" size={14} color="#155C36" accessibilityRole="alert" style={{ marginTop: 12 }}>
+          {saved}
+        </T>
       ) : null}
 
+      {!addOnly && log.medicines.length ? (
+        <Pressable
+          accessibilityRole="link"
+          onPress={() => go(logHref(petId))}
+          style={{ marginTop: 16, minHeight: 44, paddingTop: 12, borderTopWidth: 1, borderTopColor: v2.line, flexDirection: "row", alignItems: "center", gap: 8 }}
+        >
+          <T weight="semibold" size={14.5} color={v2.teal}>{`${log.medicines.length === 1 ? "1 medicine" : `${log.medicines.length} medicines`} on a schedule`}</T>
+          <ArrowRight size={16} color={v2.teal} />
+        </Pressable>
+      ) : null}
       {full && entries.length ? (
         <View style={{ marginTop: 16, borderTopWidth: 1, borderTopColor: v2.line }}>
           {entries.map((l, n) => (
@@ -301,7 +330,7 @@ function EntryPhoto({ path, label }: { path: string; label: string }) {
   );
 }
 
-/** One shot, symptom or note, with its photo or paperwork and remove button. `when` is left out under a day heading. */
+/** One shot, medicine, symptom or note, with its photo or paperwork and remove button. `when` is left out under a day heading. */
 export function EntryRow({ entry: l, when, today, first, onRemove }: { entry: V2PetLog["entries"][number]; when?: string; today: string; first?: boolean; onRemove: () => void }) {
   const next = l.shot ? nextShotLine(l.shot.nextDueOn, today, l.shot.replaced) : null;
   // A shot takes its reminder and paperwork with it, so it's worth a second tap.
@@ -322,6 +351,11 @@ export function EntryRow({ entry: l, when, today, first, onRemove }: { entry: V2
         {next ? (
           <T weight="semibold" size={14} color={v2.teal} style={{ marginTop: 2, lineHeight: 21 }}>
             {next}
+          </T>
+        ) : null}
+        {l.medicine?.dose ? (
+          <T size={14} color={v2.body} style={{ marginTop: 2, lineHeight: 21 }}>
+            {l.medicine.dose}
           </T>
         ) : null}
         {l.note ? (

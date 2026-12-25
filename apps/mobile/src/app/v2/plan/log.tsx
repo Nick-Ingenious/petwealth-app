@@ -7,6 +7,7 @@ import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2PetLogHistory } from "@/lib/api";
 import { usePullRefresh } from "@/lib/pull-refresh";
 import { EntryRow, LogCard } from "@/components/v2/log-card";
+import { MedicineSchedules } from "@/components/v2/medicine-form";
 import { Back, Chip, Display, Eyebrow, Page, PageLoading, softShadow, v2 } from "@/components/v2/ui";
 
 /**
@@ -62,6 +63,7 @@ export default function V2PlanLogScreen() {
       <View style={{ marginTop: 8 }}>
         <LogCard log={data} petName={data.petName} onAdded={() => setFilter(null)} />
       </View>
+      <MedicineSchedules log={data} petName={data.petName} />
       <View style={{ borderRadius: 28, padding: 20, backgroundColor: "#FFFFFF", marginTop: 16, ...softShadow }}>
         {error ? (
           <T size={14} color="#B4440F" accessibilityRole="alert" style={{ marginBottom: 12 }}>
@@ -88,7 +90,7 @@ export default function V2PlanLogScreen() {
           ))
         ) : (
           <T size={15} color={v2.body}>
-            Nothing logged yet. Shots, symptoms and notes you log show up here.
+            Nothing logged yet. Shots, medicine, symptoms and notes you log show up here.
           </T>
         )}
       </View>

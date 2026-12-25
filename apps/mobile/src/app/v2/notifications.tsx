@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Linking, Pressable, Switch, View } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Notifications from "expo-notifications";
-import { Bell, BellOff, NotebookPen, Package, Syringe, type LucideIcon } from "lucide-react-native";
+import { Bell, BellOff, NotebookPen, Package, Pill, Syringe, type LucideIcon } from "lucide-react-native";
 import { LOG_REMINDER_OPTIONS, type NotificationSettings } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Notifications } from "@/lib/api";
@@ -221,6 +221,14 @@ export default function V2NotificationsScreen() {
           sub="A notification and an email a month before the next shot you logged is due."
           on={settings.shotReminders}
           onChange={(next) => save.mutate({ shotReminders: next })}
+        />
+        <Divider />
+        <SettingRow
+          Of={Pill}
+          title="Medicine reminders"
+          sub="A notification when a medicine on a schedule is due, and an email too when doses are a week or more apart."
+          on={settings.medicineReminders}
+          onChange={(next) => save.mutate({ medicineReminders: next })}
         />
       </Section>
 
