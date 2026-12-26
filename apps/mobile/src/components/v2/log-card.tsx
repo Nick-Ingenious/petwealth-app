@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowRight, Camera, FileText, Trash2, X } from "lucide-react-native";
-import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
+import { BRUSH_LABEL, PET_LOG_NOTE_MAX, PET_SYMPTOMS, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
 import { OpenDocument } from "@/components/document-field";
 import { AuthedImage, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2PetLog } from "@/lib/api";
@@ -18,9 +18,9 @@ import { Chip, go, softShadow, v2 } from "./ui";
 export const logHref = (petId: string) => `/plan/log?pet=${petId}`;
 
 /**
- * "Log for Kaia", the same card on Plan and Home (as on the portal): "Brushed teeth" logs today in
- * one tap; a symptom opens a note, a photo and a save button, and "Shot" and
- * "Medicine" their own forms. A medicine that's due shows here too, to mark as given. Plan lists the newest few entries (`full`)
+ * "Log for Kaia", the same card on Plan and Home (as on the portal): "Brushed teeth" and the
+ * symptoms open a note, a photo and a save button, and "Shot" and "Medicine" their own forms.
+ * Brushing goes on the log once a day. A medicine that's due shows here too, to mark as given. Plan lists the newest few entries (`full`)
  * and Home the latest one; both link to the full log, so a long log never pushes the rest of the
  * screen down. Every change refreshes both screens.
  * The full log uses it too, with `onAdded`, just to add entries.
@@ -31,10 +31,10 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
   const api = useApi();
   const qc = useQueryClient();
   const { petId, today } = log;
-  // What a tap changed, shown until the server's answer comes back.
-  const [brushOverride, setBrushOverride] = useState<boolean | null>(null);
+  // Entries just deleted, hidden until the server's answer comes back.
   const [removed, setRemoved] = useState<string[]>([]);
-  const [symptom, setSymptom] = useState<string | null>(null);
+  // What the note and photo below are for: "brush" or a symptom.
+  const [picked, setPicked] = useState<string | null>(null);
   const [form, setForm] = useState<"shot" | "medicine" | null>(null);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
@@ -48,13 +48,11 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
     onSettled: async () => {
       // Removing a shot takes its paperwork off the pet's records too.
       await Promise.all([qc.invalidateQueries({ queryKey: ["v2", "plan"] }), qc.invalidateQueries({ queryKey: keys.petRecords(petId) })]);
-      setBrushOverride(null);
       setRemoved([]);
     },
   });
 
-  const brushed = brushOverride ?? log.brush.brushedToday;
-  const day = brushed === log.brush.brushedToday ? log.brush.current : brushed ? log.brush.current + 1 : Math.max(0, log.brush.current - 1);
+  const brushed = log.brush.brushedToday;
   const entries = log.entries.filter((e) => !removed.includes(e.id));
   const latest = entries[0];
   // Deleting here takes the entry off the total straight away too.
@@ -65,18 +63,26 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
     setSaved(message);
     onAdded?.();
   };
-  const brush = () => {
+  const pick = (id: string) => {
     setError(null);
-    setBrushOverride(!brushed);
-    save.mutate({ path: `v2/plan/${petId}/brush`, body: { brushed: !brushed } });
+    setSaved(null);
+    setForm(null);
+    setPicked(picked === id ? null : id);
+  };
+  const brush = () => {
+    if (!brushed) return pick("brush");
+    setError(null);
+    setForm(null);
+    setPicked(null);
+    setSaved(`Today's brushing is already in ${petName}'s log.`);
   };
   const submit = async () => {
-    if (!symptom) return;
+    if (!picked) return;
     setError(null);
     setSaved(null);
     try {
-      await save.mutateAsync({ path: `v2/plan/${petId}/logs`, body: { kind: "symptom", symptom, note, ...(photo ? { photo } : {}) } });
-      setSymptom(null);
+      await save.mutateAsync({ path: `v2/plan/${petId}/logs`, body: { ...(picked === "brush" ? { kind: "brush" } : { kind: "symptom", symptom: picked }), note, ...(photo ? { photo } : {}) } });
+      setPicked(null);
       setNote("");
       setPhoto(null);
       added();
@@ -109,7 +115,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
       <DueMedicines log={log} onGiven={added} />
 
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 16 }} accessibilityLiveRegion="polite">
-        <Chip label={brushed ? `Brushed today · Day ${day}` : "Brushed teeth"} on={brushed} onPress={brush} />
+        <Chip label={brushed ? `Brushed today · Day ${log.brush.current}` : BRUSH_LABEL} on={brushed || picked === "brush"} onPress={brush} />
         {(["shot", "medicine"] as const).map((f) => (
           <Chip
             key={f}
@@ -117,7 +123,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
             on={form === f}
             onPress={() => {
               setSaved(null);
-              setSymptom(null);
+              setPicked(null);
               setForm(form === f ? null : f);
             }}
           />
@@ -126,12 +132,8 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
           <Chip
             key={s.id}
             label={s.label}
-            on={symptom === s.id}
-            onPress={() => {
-              setSaved(null);
-              setForm(null);
-              setSymptom(symptom === s.id ? null : s.id);
-            }}
+            on={picked === s.id}
+            onPress={() => pick(s.id)}
           />
         ))}
         {more ? null : <Chip label="More" on={false} onPress={() => setMore(true)} />}
@@ -157,7 +159,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
           }}
         />
       ) : null}
-      {symptom ? (
+      {picked ? (
         <>
           <T weight="semibold" size={14} color={v2.body} style={{ marginTop: 16 }}>
             Add a note (optional)
@@ -167,7 +169,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: V2PetLog
             onChangeText={setNote}
             maxLength={PET_LOG_NOTE_MAX}
             multiline
-            placeholder="Once, about an hour after dinner"
+            placeholder={picked === "brush" ? "Tried the chicken toothpaste" : "Once, about an hour after dinner"}
             placeholderTextColor="rgba(74,85,101,0.6)"
             accessibilityLabel="Add a note (optional)"
             style={{ marginTop: 6, minHeight: 72, borderRadius: 20, borderWidth: 1, borderColor: "rgba(25,36,43,0.15)", paddingHorizontal: 16, paddingTop: 12, paddingBottom: 12, fontSize: 16, lineHeight: 22, color: v2.ink, fontFamily: fonts.regular, textAlignVertical: "top" }}

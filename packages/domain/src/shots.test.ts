@@ -92,8 +92,9 @@ describe("shotReminderCopy", () => {
 describe("logFilters", () => {
   it("lists only what's in the log, shots first and notes last", () => {
     const e = (kind: string, symptom: string | null, label: string) => ({ kind, symptom, label });
-    expect(logFilters([e("note", null, "Note"), e("symptom", "vomiting", "Vomiting"), e("symptom", "shaking", "Shaking"), e("symptom", "shaking", "Shaking"), e("shot", null, "Rabies shot"), e("shot", null, "DHPP shot")])).toEqual([
+    expect(logFilters([e("note", null, "Note"), e("symptom", "vomiting", "Vomiting"), e("symptom", "shaking", "Shaking"), e("symptom", "shaking", "Shaking"), e("shot", null, "Rabies shot"), e("shot", null, "DHPP shot"), e("brush", null, "Brushed teeth")])).toEqual([
       { id: "shot", label: "Shots", count: 2 },
+      { id: "brush", label: "Brushed teeth", count: 1 },
       { id: "shaking", label: "Shaking", count: 2 },
       { id: "vomiting", label: "Vomiting", count: 1 },
       { id: "note", label: "Notes", count: 1 },

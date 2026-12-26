@@ -87,9 +87,9 @@ export default function V2HomeScreen() {
         <HeroBackdrop pet={pet} />
         <LinearGradient colors={["rgba(25,36,43,0.45)", "rgba(25,36,43,0)", "rgba(25,36,43,0.8)"]} locations={[0, 0.45, 1]} style={StyleSheet.absoluteFill} />
         <View style={{ flex: 1, paddingTop: insets.top + 36, paddingHorizontal: 20, paddingBottom: 56 }}>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
-            <Image source={WORDMARK} style={{ width: 132, height: 22, flexShrink: 1 }} contentFit="contain" accessibilityLabel="Petwealth" />
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <View style={{ flexDirection: "row", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
+            <Image source={WORDMARK} style={{ width: 132, height: 22, marginTop: 11, flexShrink: 1 }} contentFit="contain" accessibilityLabel="Petwealth" />
+            <View style={{ flexDirection: "row", alignItems: "flex-start", gap: 8 }}>
               {pets.length > V2_MAX_PET_CHIPS ? (
                 <PetPicker pets={pets} current={pet} onSelect={(p) => show(p.id)} tone="hero" />
               ) : next ? (
@@ -108,11 +108,16 @@ export default function V2HomeScreen() {
               ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Add a pet"
+                accessibilityLabel="Add Pet"
                 onPress={() => router.push("/pets/new")}
-                style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.45)", alignItems: "center", justifyContent: "center" }}
+                style={{ alignItems: "center", gap: 4 }}
               >
-                <Plus size={20} color="#FFFFFF" />
+                <View style={{ width: 44, height: 44, borderRadius: 22, borderWidth: 2, borderColor: "rgba(255,255,255,0.45)", alignItems: "center", justifyContent: "center" }}>
+                  <Plus size={20} color="#FFFFFF" />
+                </View>
+                <T weight="semibold" size={12.5} color="#FFFFFF" numberOfLines={1}>
+                  Add Pet
+                </T>
               </Pressable>
             </View>
           </View>

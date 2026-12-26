@@ -177,6 +177,21 @@ describe.skipIf(!run)("v2 plan", () => {
     await expect(setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, 1), brushed: true }, NOW)).rejects.toMatchObject({ status: 422 });
   });
 
+  it("puts brushing on the log like any other entry, once a day", async () => {
+    const { ctx, pet } = await customerWithPet();
+    const { id } = await addPetLog(ctx, { petId: pet.id, kind: "brush", note: " New toothpaste " }, NOW);
+    const log = await getPetLog(ctx, pet.id, NOW);
+    expect(log).toMatchObject({ count: 1, brush: { current: 1, brushedToday: true } });
+    expect(log.entries).toMatchObject([{ id, kind: "brush", day: TODAY, label: "Brushed teeth", note: "New toothpaste" }]);
+    await expect(addPetLog(ctx, { petId: pet.id, kind: "brush" }, NOW)).rejects.toMatchObject({ status: 422 });
+
+    // One logged with a tap in an older app shows too, and either can be removed.
+    await setBrushed(ctx, { petId: pet.id, day: addDays(TODAY, -1), brushed: true }, NOW);
+    expect((await getPetLogHistory(ctx, pet.id, NOW)).entries.map((e) => e.label)).toEqual(["Brushed teeth", "Brushed teeth"]);
+    await deletePetLog(ctx, id);
+    expect(await getPetLog(ctx, pet.id, NOW)).toMatchObject({ count: 1, brush: { current: 1, brushedToday: false } });
+  });
+
   it("keeps the log card short and the full log whole", async () => {
     const { ctx, pet } = await customerWithPet();
     for (let i = 0; i < 5; i++) await addPetLog(ctx, { petId: pet.id, kind: "note", note: `Note ${i}`, day: addDays(TODAY, -i) }, NOW);
