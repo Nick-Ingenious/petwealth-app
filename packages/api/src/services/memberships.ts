@@ -37,11 +37,12 @@ import {
   type Species,
   type TestType,
 } from "@petwealth/domain";
-import { and, eq, getDb, gt, inArray, isNotNull, isNull, ne, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
+import { and, desc, eq, getDb, gt, inArray, isNotNull, isNull, ne, or, schema as s, sql, type DbOrTx } from "@petwealth/db";
 import type { EmailSender } from "@petwealth/integrations/email";
 import { shopifyCancelAlertEmail } from "../emails/shopify-cancel-alert";
 import {
   ShopifyPayloadError,
+  createCheckoutUrl,
   createFreeOrderFromDraft,
   fetchAccessScopes,
   fetchAdminVariantsBySku,
@@ -467,6 +468,36 @@ export async function checkoutFormFor(o: StoreOptions, q: { variant?: string | n
   const sp = findSellingPlan(v, MEMBERSHIP_PLAN_INFO[membership.plan].sellingPlanGroup);
   if (!sp || q.plan !== sp.id || !q.pet || !UUID.test(q.pet)) return null;
   return cartForm(o.storefrontUrl, v.variantId, sp.id, { _pet_id: q.pet });
+}
+
+/**
+ * Checkout inside the mobile app: a store checkout for the signed-in customer, with their email and
+ * default address filled in and the store's ad pixels off. App Privacy says the app doesn't track,
+ * and a web page shown in the app counts as the app, so a checkout shown there must come from here.
+ */
+export async function appCheckoutUrl(ctx: CustomerContext, o: StoreOptions, q: { variant?: unknown; plan?: unknown; pet?: unknown }): Promise<string> {
+  const str = (v: unknown) => (typeof v === "string" ? v : null);
+  const form = await checkoutFormFor(o, { variant: str(q.variant), plan: str(q.plan), pet: str(q.pet) });
+  if (!form?.fields.id) throw notFound("Product");
+  const petId = form.fields["properties[_pet_id]"];
+  if (petId && !(await getDb().query.pets.findFirst({ where: and(eq(s.pets.id, petId), eq(s.pets.customerId, ctx.customerId)) }))) throw notFound("Pet");
+
+  const customer = await getDb().query.customers.findFirst({
+    where: eq(s.customers.id, ctx.customerId),
+    with: { addresses: { orderBy: [desc(s.addresses.isDefault), desc(s.addresses.createdAt)], limit: 1 } },
+  });
+  if (!customer) throw notFound("Account");
+
+  const line = { variantId: form.fields.id, sellingPlanId: form.fields.selling_plan ?? null, attributes: petId ? { _pet_id: petId } : ({} as Record<string, string>) };
+  const { email, firstName, lastName, phone, addresses } = customer;
+  try {
+    return await createCheckoutUrl(o, line, { noTracking: true, buyer: { email, firstName, lastName, phone, address: addresses[0] ?? null } });
+  } catch (e) {
+    // Details Shopify won't take shouldn't stop a purchase: the customer types them at checkout.
+    if (!(e instanceof ShopifyPayloadError)) throw e;
+    console.error("checkout prefill refused, making the cart without it", e.message);
+    return createCheckoutUrl(o, line, { noTracking: true });
+  }
 }
 
 // ── Order intake ───────────────────────────────────────────────────────

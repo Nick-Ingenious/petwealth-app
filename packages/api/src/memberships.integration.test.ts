@@ -14,6 +14,7 @@ import { freshKitCode } from "./test-kit-codes";
 import { TestEmailSender, type EmailMessage, type EmailSender } from "@petwealth/integrations/email";
 import {
   alertTeamOfShopifyCancels,
+  appCheckoutUrl,
   checkoutFormFor,
   checkoutPath,
   clearStoreCatalogCache,
@@ -336,6 +337,51 @@ describe.skipIf(!run)("memberships (db)", () => {
     const shop = await shopOffer("cat", store);
     expect(shop.map((i) => `${i.testType}:${i.priceCents}`)).toEqual(["complete:29900", "fecal:13900", "oral:12900", "respiratory:12900"]);
     expect(shop[0]!.form.fields).not.toHaveProperty("selling_plan");
+  });
+
+  it("makes an in-app checkout with tracking off, filled in from the customer's own account", async () => {
+    const { customer, pet } = await member();
+    await getDb().insert(s.addresses).values([
+      { customerId: customer.id, line1: "9 Old Rd", city: "Tampa", region: "FL", postalCode: "33601" },
+      { customerId: customer.id, line1: "1 Main St", city: "Miami", region: "FL", postalCode: "33101", isDefault: true },
+    ]);
+    const ctx = ctxFor(customer.id, customer.email);
+    const store = fakeStore();
+    const carts: { query: string; variables: { input: Record<string, any> } }[] = [];
+    let refuseBuyer = false;
+    const o: StoreOptions = {
+      ...store,
+      fetchImpl: (async (url: string, init?: RequestInit) => {
+        if (!url.includes("/graphql.json")) return store.fetchImpl!(url, init);
+        const body = JSON.parse(String(init!.body));
+        carts.push(body);
+        const refused = refuseBuyer && body.variables.input.buyerIdentity;
+        return new Response(JSON.stringify({ data: { cartCreate: { cart: refused ? null : { checkoutUrl: "https://shop.example/c?_cs=x" }, userErrors: refused ? [{ message: "Email is invalid" }] : [] } } }));
+      }) as typeof fetch,
+    };
+    const f = (await membershipOffer(ctx, pet.id, store)).complete!.forms.complete!.fields;
+    const q = { variant: f.id, plan: f.selling_plan, pet: pet.id };
+
+    expect(await appCheckoutUrl(ctx, o, q)).toBe("https://shop.example/c?_cs=x");
+    expect(carts[0]!.query).toContain("marketing: false");
+    expect(carts[0]!.variables.input.lines[0].attributes).toEqual([{ key: "_pet_id", value: pet.id }]);
+    expect(carts[0]!.variables.input.buyerIdentity.email).toBe(customer.email);
+    expect(carts[0]!.variables.input.delivery.addresses[0].address.deliveryAddress).toMatchObject({ firstName: "Sam", address1: "1 Main St", zip: "33101" });
+
+    // Details Shopify refuses: still a checkout, still without tracking.
+    refuseBuyer = true;
+    carts.length = 0;
+    expect(await appCheckoutUrl(ctx, o, q)).toBe("https://shop.example/c?_cs=x");
+    expect(carts).toHaveLength(2);
+    expect(carts[1]!.query).toContain("marketing: false");
+    expect(carts[1]!.variables.input).not.toHaveProperty("buyerIdentity");
+
+    // Someone else's pet, or a product we don't sell: no cart at all.
+    carts.length = 0;
+    const other = await member();
+    await expect(appCheckoutUrl(ctxFor(other.customer.id, other.customer.email), o, q)).rejects.toThrow(/not found/);
+    await expect(appCheckoutUrl(ctx, o, { variant: "123" })).rejects.toThrow(/not found/);
+    expect(carts).toHaveLength(0);
   });
 
   it("rebuilds a checkout link from the app only for real variants with their own plan", async () => {
