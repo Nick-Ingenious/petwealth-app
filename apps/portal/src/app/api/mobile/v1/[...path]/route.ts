@@ -7,6 +7,7 @@ import {
   addMyPetRecord,
   addMedicine,
   addPetLog,
+  appCheckoutUrl,
   deleteMyPetRecord,
   deletePetLog,
   giveDose,
@@ -140,6 +141,14 @@ const handler = createMobileApi([
     const species = search.get("species");
     const items = await shopOffer(SPECIES.includes(species as Species) ? (species as Species) : "dog", storeOptionsFromEnv());
     return { items: items.map((i) => ({ testType: i.testType, priceCents: i.priceCents, checkoutUrl: `${origin}${checkoutPath(i.form)}` })) };
+  }),
+
+  // Checkout inside the app: prefilled, and with the store's ad pixels off. Takes the same variant,
+  // plan and pet as the /checkout links, which older builds (and the fallback) open in Safari.
+  route("POST", "v2/checkout", async (ctx, { body }) => {
+    await requireAppV2Api(ctx);
+    const { variant, plan, pet } = obj(body);
+    return { checkoutUrl: await appCheckoutUrl(ctx, storeOptionsFromEnv(), { variant, plan, pet }) };
   }),
 
   // v2 Refer a friend: the customer's code (made on first visit), friends and rewards.

@@ -16,22 +16,74 @@ export interface StorefrontCartLine {
   attributes: Record<string, string>;
 }
 
-const CART_CREATE = /* GraphQL */ `
-  mutation CartCreate($input: CartInput!) {
+/** Who's buying, to fill in checkout. US addresses only, like the rest of the app. */
+export interface CheckoutBuyer {
+  email: string;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
+  address?: { line1: string; line2?: string | null; city: string; region: string; postalCode: string } | null;
+}
+
+export interface CheckoutOptions {
+  buyer?: CheckoutBuyer;
+  /**
+   * Turn off the store's analytics and ad pixels for this checkout. Shopify carries the choice in
+   * the checkout URL (`_cs`), so never edit the URL it returns.
+   */
+  noTracking?: boolean;
+}
+
+const NO_TRACKING = "@inContext(visitorConsent: { analytics: false, marketing: false, saleOfData: false, preferences: true })";
+
+const cartCreate = (noTracking: boolean) => /* GraphQL */ `
+  mutation CartCreate($input: CartInput!) ${noTracking ? NO_TRACKING : ""} {
     cartCreate(input: $input) { cart { checkoutUrl } userErrors { field message } }
   }
 `;
+
+function buyerInput(b: CheckoutBuyer) {
+  return {
+    buyerIdentity: { email: b.email, countryCode: "US" },
+    ...(b.address
+      ? {
+          delivery: {
+            addresses: [
+              {
+                selected: true,
+                oneTimeUse: true,
+                address: {
+                  deliveryAddress: {
+                    ...(b.firstName ? { firstName: b.firstName } : {}),
+                    ...(b.lastName ? { lastName: b.lastName } : {}),
+                    ...(b.phone ? { phone: b.phone } : {}),
+                    address1: b.address.line1,
+                    ...(b.address.line2 ? { address2: b.address.line2 } : {}),
+                    city: b.address.city,
+                    provinceCode: b.address.region,
+                    zip: b.address.postalCode,
+                    countryCode: "US",
+                  },
+                },
+              },
+            ],
+          },
+        }
+      : {}),
+  };
+}
 
 /** Make a cart with just `line` and return its checkout URL. */
 export async function createCheckoutUrl(
   o: { storefrontUrl: string; apiVersion?: string; fetchImpl?: typeof fetch },
   line: StorefrontCartLine,
+  opts: CheckoutOptions = {},
 ): Promise<string> {
   const res = await (o.fetchImpl ?? fetch)(`${o.storefrontUrl.replace(/\/+$/, "")}/api/${o.apiVersion ?? SHOPIFY_API_VERSION}/graphql.json`, {
     method: "POST",
     headers: { "content-type": "application/json", accept: "application/json" },
     body: JSON.stringify({
-      query: CART_CREATE,
+      query: cartCreate(opts.noTracking ?? false),
       variables: {
         input: {
           lines: [
@@ -42,6 +94,7 @@ export async function createCheckoutUrl(
               attributes: Object.entries(line.attributes).map(([key, value]) => ({ key, value })),
             },
           ],
+          ...(opts.buyer ? buyerInput(opts.buyer) : {}),
         },
       },
     }),
