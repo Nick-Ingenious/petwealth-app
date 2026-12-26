@@ -1,6 +1,6 @@
 /**
- * The v2 Plan screen ("Kaia's health journey"): the action plan checklist and the pet's log (one-tap
- * brushing plus anything noticed at home). Pure rules shared by the API, the web portal and the
+ * The v2 Plan screen ("Kaia's health journey"): the action plan checklist and the pet's log (brushing
+ * plus anything noticed at home). Pure rules shared by the API, the web portal and the
  * mobile app.
  *
  * Days are calendar days in the lab's time zone (America/New_York), the same zone the app uses for
@@ -13,6 +13,9 @@ import type { Panel } from "./catalog";
 
 export const PET_LOG_KINDS = ["brush", "symptom", "note", "shot", "medicine"] as const;
 export type PetLogKind = (typeof PET_LOG_KINDS)[number];
+
+/** Brushing on the log, and the button that adds it. */
+export const BRUSH_LABEL = "Brushed teeth";
 
 /**
  * Things a pet parent can notice and log. `panel` ties a symptom to the test that looks at that

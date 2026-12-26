@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { AppError, addMedicine, addPetLog, canSeeAppV2, deletePetLog, giveDose, setBrushed, setPlanItemChecked, stopMedicine, updateMedicine, type CustomerContext, type MedicineInput, type PetLogInput } from "@petwealth/api";
+import { AppError, addMedicine, addPetLog, canSeeAppV2, deletePetLog, giveDose, setPlanItemChecked, stopMedicine, updateMedicine, type CustomerContext, type MedicineInput, type PetLogInput } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 /** Same gate as the page: anyone the APP_V2 flag doesn't let in gets "not found". */
@@ -21,11 +21,6 @@ async function v2<T>(fn: (ctx: CustomerContext) => Promise<T>): Promise<ActionRe
 
 export async function checkPlanItemAction(petId: string, itemKey: string, checked: boolean) {
   return v2((ctx) => setPlanItemChecked(ctx, { petId, itemKey, checked }));
-}
-
-/** Log (or take back) today's brush. */
-export async function setBrushedAction(petId: string, brushed: boolean) {
-  return v2((ctx) => setBrushed(ctx, { petId, brushed }));
 }
 
 export async function addPetLogAction(petId: string, input: Omit<PetLogInput, "petId">) {

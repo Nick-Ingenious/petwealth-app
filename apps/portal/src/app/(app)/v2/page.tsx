@@ -55,9 +55,9 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
         <HeroBackdrop pet={pet} />
         <div className="absolute inset-0 bg-gradient-to-b from-[#19242B]/45 via-transparent to-[#19242B]/80" />
         <div className="relative flex h-full flex-col px-5 pb-16 pt-10 lg:px-8 lg:pb-10 lg:pt-6">
-          <div className="flex items-center justify-between gap-3">
-            <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="h-auto w-[132px] min-w-0 shrink lg:invisible" />
-            <div className="flex items-center gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <Image src="/home/wordmark-plain-white.svg" alt="Petwealth" width={150} height={24} className="mt-[11px] h-auto w-[132px] min-w-0 shrink lg:invisible" />
+            <div className="flex items-start gap-2">
               {pets.length > V2_MAX_PET_CHIPS ? (
                 <PetPicker pets={pets} current={pet} base="/v2" tone="hero" />
               ) : next ? (
@@ -71,8 +71,11 @@ export default async function V2Home({ searchParams }: { searchParams: Promise<{
                   <ArrowLeftRight className="size-4 shrink-0" />
                 </Link>
               ) : null}
-              <Link href="/pets/new" aria-label="Add a pet" className="flex size-11 shrink-0 items-center justify-center rounded-full border-2 border-white/45 hover:bg-white/10">
-                <Plus className="size-5" />
+              <Link href="/pets/new" className="group flex shrink-0 flex-col items-center gap-1 whitespace-nowrap text-[12.5px] font-semibold leading-4">
+                <span className="flex size-11 items-center justify-center rounded-full border-2 border-white/45 group-hover:bg-white/10">
+                  <Plus className="size-5" aria-hidden />
+                </span>
+                Add Pet
               </Link>
             </div>
           </div>

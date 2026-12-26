@@ -4,8 +4,8 @@ import { useOptimistic, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { ArrowRight, Camera, Check, FileText, Loader2, Trash2, X } from "lucide-react";
 import type { AppV2Plan, PetLog } from "@petwealth/api";
-import { PET_LOG_NOTE_MAX, PET_SYMPTOMS, logEntryType, logFilters, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
-import { addPetLogAction, giveDoseAction, checkPlanItemAction, deletePetLogAction, setBrushedAction } from "@/app/(app)/v2/plan/actions";
+import { BRUSH_LABEL, PET_LOG_NOTE_MAX, PET_SYMPTOMS, logEntryType, logFilters, nextShotLine, petPhotoSchema, relativeDay } from "@petwealth/domain";
+import { addPetLogAction, giveDoseAction, checkPlanItemAction, deletePetLogAction } from "@/app/(app)/v2/plan/actions";
 import { resizePhoto } from "@/lib/resize-photo";
 import { chip } from "./chip";
 import { MedicineForm } from "./medicine-form";
@@ -92,8 +92,8 @@ export function ActionPlan({ petId, petName, items }: { petId: string; petName: 
 const logHref = (petId: string) => `/v2/plan/log?pet=${petId}` as never;
 
 /**
- * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" logs today in one tap; a symptom
- * opens a note, a photo and a save button, and "Shot" and "Medicine" their own forms. A medicine
+ * "Log for Kaia", the same card on Plan and Home: "Brushed teeth" and the symptoms
+ * open a note, a photo and a save button, and "Shot" and "Medicine" their own forms. Brushing goes on the log once a day. A medicine
  * that's due shows here too, to mark as given. Plan lists the newest few entries (`full`) and Home the latest
  * one; both link to the full log, so a long log never pushes the rest of the screen down.
  * The full log uses it too, with `onAdded`, just to add entries.
@@ -102,9 +102,10 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
   // On the full log page the entries have their own card below, so this one only adds to them.
   const addOnly = Boolean(onAdded);
   const { petId, today } = log;
-  const [brushed, setBrushed] = useOptimistic(log.brush.brushedToday, (_: boolean, next: boolean) => next);
+  const brushed = log.brush.brushedToday;
   const [entries, remove] = useOptimistic(log.entries, (cur, id: string) => cur.filter((l) => l.id !== id));
-  const [symptom, setSymptom] = useState<string | null>(null);
+  // What the note and photo below are for: "brush" or a symptom.
+  const [picked, setPicked] = useState<string | null>(null);
   const [form, setForm] = useState<"shot" | "medicine" | null>(null);
   const [more, setMore] = useState(full);
   const [note, setNote] = useState("");
@@ -113,8 +114,6 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
   const [saved, setSaved] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
-  // Today's tap moves the day count straight away.
-  const day = brushed === log.brush.brushedToday ? log.brush.current : brushed ? log.brush.current + 1 : Math.max(0, log.brush.current - 1);
   const symptoms = more ? PET_SYMPTOMS : PET_SYMPTOMS.slice(0, 3);
   const latest = entries[0];
   // Deleting here takes the entry off the total straight away too.
@@ -126,22 +125,28 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
     onAdded?.();
   };
 
-  const brush = () =>
-    start(async () => {
-      setError(null);
-      setBrushed(!brushed);
-      const res = await setBrushedAction(petId, !brushed);
-      if (!res.ok) setError(res.error);
-    });
+  const pick = (id: string) => {
+    setError(null);
+    setSaved(null);
+    setForm(null);
+    setPicked(picked === id ? null : id);
+  };
+  const brush = () => {
+    if (!brushed) return pick("brush");
+    setError(null);
+    setForm(null);
+    setPicked(null);
+    setSaved(`Today's brushing is already in ${petName}'s log.`);
+  };
 
   const save = () =>
     start(async () => {
-      if (!symptom) return;
+      if (!picked) return;
       setError(null);
       setSaved(null);
-      const res = await addPetLogAction(petId, { kind: "symptom", symptom, note, ...(photo ? { photo } : {}) });
+      const res = await addPetLogAction(petId, { ...(picked === "brush" ? { kind: "brush" } : { kind: "symptom", symptom: picked }), note, ...(photo ? { photo } : {}) });
       if (!res.ok) return setError(res.error);
-      setSymptom(null);
+      setPicked(null);
       setNote("");
       setPhoto(null);
       added();
@@ -169,19 +174,19 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
       <DueMedicines log={log} onGiven={added} />
 
       <div className="mt-4 flex flex-wrap gap-2" aria-live="polite">
-        <button type="button" aria-pressed={brushed} onClick={brush} className={chip(brushed)}>
-          {brushed ? <Check className="size-3.5" strokeWidth={3} /> : null}
-          {brushed ? `Brushed today · Day ${day}` : "Brushed teeth"}
+        <button type="button" aria-pressed={brushed || picked === "brush"} onClick={brush} className={chip(brushed || picked === "brush")}>
+          {brushed || picked === "brush" ? <Check className="size-3.5" strokeWidth={3} /> : null}
+          {brushed ? `Brushed today · Day ${log.brush.current}` : BRUSH_LABEL}
         </button>
         {(["shot", "medicine"] as const).map((f) => (
-          <button key={f} type="button" aria-pressed={form === f} onClick={() => (setSaved(null), setSymptom(null), setForm(form === f ? null : f))} className={chip(form === f)}>
+          <button key={f} type="button" aria-pressed={form === f} onClick={() => (setSaved(null), setPicked(null), setForm(form === f ? null : f))} className={chip(form === f)}>
             {form === f ? <Check className="size-3.5" strokeWidth={3} /> : null}
             {f === "shot" ? "Shot" : "Medicine"}
           </button>
         ))}
         {symptoms.map((s) => (
-          <button key={s.id} type="button" aria-pressed={symptom === s.id} onClick={() => (setSaved(null), setForm(null), setSymptom(symptom === s.id ? null : s.id))} className={chip(symptom === s.id)}>
-            {symptom === s.id ? <Check className="size-3.5" strokeWidth={3} /> : null}
+          <button key={s.id} type="button" aria-pressed={picked === s.id} onClick={() => pick(s.id)} className={chip(picked === s.id)}>
+            {picked === s.id ? <Check className="size-3.5" strokeWidth={3} /> : null}
             {s.label}
           </button>
         ))}
@@ -194,7 +199,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
 
       {form === "shot" ? <ShotForm log={log} petName={petName} onSaved={() => (setForm(null), added())} /> : null}
       {form === "medicine" ? <MedicineForm log={log} petName={petName} onSaved={(message) => (setForm(null), added(message))} /> : null}
-      {symptom ? (
+      {picked ? (
         <>
           <label className="mt-4 block">
             <span className="text-[14px] font-semibold text-[#4A5565]">Add a note (optional)</span>
@@ -203,7 +208,7 @@ export function LogCard({ log, petName, full = false, onAdded }: { log: PetLog; 
               onChange={(e) => setNote(e.target.value)}
               maxLength={PET_LOG_NOTE_MAX}
               rows={2}
-              placeholder="Once, about an hour after dinner"
+              placeholder={picked === "brush" ? "Tried the chicken toothpaste" : "Once, about an hour after dinner"}
               className="mt-1.5 block w-full resize-none rounded-[20px] border border-[#19242B]/15 bg-white px-4 py-3 text-[15.5px] leading-[22px] placeholder:text-[#4A5565]/60 focus:border-[#0E4655] focus:outline-none"
             />
           </label>
@@ -531,7 +536,7 @@ export function LogHistory({ log }: { log: PetLog & { petName: string } }) {
             </div>
           ))
         ) : (
-          <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Shots, medicine, symptoms and notes you log show up here.</p>
+          <p className="text-[15px] text-[#4A5565]">Nothing logged yet. Brushing, shots, medicine, symptoms and notes you log show up here.</p>
         )}
       </section>
     </div>

@@ -90,7 +90,7 @@ export default function V2PlanLogScreen() {
           ))
         ) : (
           <T size={15} color={v2.body}>
-            Nothing logged yet. Shots, medicine, symptoms and notes you log show up here.
+            Nothing logged yet. Brushing, shots, medicine, symptoms and notes you log show up here.
           </T>
         )}
       </View>

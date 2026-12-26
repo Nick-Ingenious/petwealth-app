@@ -14,6 +14,7 @@
  * through here, so they always show the same plan.
  */
 import {
+  BRUSH_LABEL,
   LOG_REMINDER_ACTIVE_DAYS,
   PANELS,
   PET_LOG_NOTE_MAX,
@@ -46,7 +47,7 @@ import {
   type PlanItem,
   type Species,
 } from "@petwealth/domain";
-import { and, count, desc, eq, getDb, gte, inArray, ne, schema as s } from "@petwealth/db";
+import { and, count, desc, eq, getDb, gte, inArray, schema as s } from "@petwealth/db";
 import type { CustomerContext } from "../context";
 import { invalid, notFound } from "../errors";
 import { latestAiReports } from "./ai-reports";
@@ -73,10 +74,10 @@ export interface PlanStep {
 
 export interface PlanLogEntry {
   id: string;
-  kind: Exclude<PetLogKind, "brush">;
+  kind: PetLogKind;
   day: string;
   symptom: string | null;
-  /** "Bleeding gums", "Rabies shot", the name of a medicine, or "Note" for a note. */
+  /** "Bleeding gums", "Rabies shot", the name of a medicine, "Brushed teeth", or "Note" for a note. */
   label: string;
   note: string | null;
   /** Where the entry's photo is served (owner only), when it has one. */
@@ -90,8 +91,8 @@ export interface PlanLogEntry {
 }
 
 /**
- * The "Log for Kaia" card, the same on Plan and Home: one-tap brushing (with the days in a row),
- * and the newest shots, symptoms and notes.
+ * The "Log for Kaia" card, the same on Plan and Home: the days in a row with a brush, and the
+ * newest entries (brushing, shots, medicine, symptoms and notes).
  */
 export interface PetLog {
   petId: string;
@@ -102,9 +103,9 @@ export interface PetLog {
   brush: { current: number; brushedToday: boolean };
   /** Medicines on a schedule, ones due first. */
   medicines: PetMedicine[];
-  /** The newest shots, symptoms and notes, newest first. */
+  /** The newest entries, newest first. */
   entries: PlanLogEntry[];
-  /** How many shots, symptoms and notes there are in all. */
+  /** How many entries there are in all. */
   count: number;
 }
 
@@ -324,7 +325,7 @@ async function petLog(pet: { id: string; species: Species }, now: Date, limit = 
   const today = planDay(now);
   const petId = pet.id;
   const db = getDb();
-  const notBrush = and(eq(s.petLogs.petId, petId), ne(s.petLogs.kind, "brush"));
+  const ofPet = eq(s.petLogs.petId, petId);
   const [brushDays, rows, [total], shots, medicines] = await Promise.all([
     db.select({ day: s.petLogs.day }).from(s.petLogs).where(and(eq(s.petLogs.petId, petId), eq(s.petLogs.kind, "brush"))).orderBy(desc(s.petLogs.day)).limit(400),
     db
@@ -333,10 +334,10 @@ async function petLog(pet: { id: string; species: Species }, now: Date, limit = 
       .leftJoin(s.petLogPhotos, eq(s.petLogPhotos.logId, s.petLogs.id))
       .leftJoin(s.petRecords, eq(s.petRecords.logId, s.petLogs.id))
       .leftJoin(s.petMedicineDoses, eq(s.petMedicineDoses.logId, s.petLogs.id))
-      .where(notBrush)
+      .where(ofPet)
       .orderBy(desc(s.petLogs.day), desc(s.petLogs.createdAt))
       .limit(limit),
-    db.select({ n: count() }).from(s.petLogs).where(notBrush),
+    db.select({ n: count() }).from(s.petLogs).where(ofPet),
     // All of them, not just the ones shown: a shot can be replaced by one further up the log.
     db
       .select({ id: s.petLogs.id, petId: s.petLogs.petId, day: s.petLogs.day, createdAt: s.petLogs.createdAt, type: s.petShots.type, customName: s.petShots.customName, nextDueOn: s.petShots.nextDueOn })
@@ -361,7 +362,7 @@ async function petLog(pet: { id: string; species: Species }, now: Date, limit = 
         kind: l.kind as PlanLogEntry["kind"],
         day: l.day,
         symptom: l.symptom,
-        label: shot ? shotLabel(shot.type, shot.customName) : medicine ? medicine.name : l.kind === "symptom" ? symptomLabel(l.symptom ?? "other") : "Note",
+        label: shot ? shotLabel(shot.type, shot.customName) : medicine ? medicine.name : l.kind === "symptom" ? symptomLabel(l.symptom ?? "other") : l.kind === "brush" ? BRUSH_LABEL : "Note",
         note: l.note,
         photoUrl: photoId ? `/api/pet-logs/${l.id}/photo` : null,
         shot: shot ? { nextDueOn: shot.nextDueOn, replaced: !current.has(l.id) } : null,
@@ -410,7 +411,10 @@ function logDay(raw: unknown, today: string): string {
   return raw;
 }
 
-/** Log (or take back) a brush on one of the last 7 days. Logging twice is the same as once. */
+/**
+ * Log (or take back) a brush on one of the last 7 days. Logging twice is the same as once.
+ * Phones on 1.0.4 and older use this; newer ones and the portal save a brush with addPetLog.
+ */
 export async function setBrushed(ctx: CustomerContext, input: { petId?: unknown; day?: unknown; brushed?: unknown }, now = new Date()) {
   const pet = await ownPet(ctx.customerId, input.petId);
   const day = logDay(input.day, planDay(now));
@@ -476,7 +480,10 @@ async function addMedicineGiven(ctx: CustomerContext, pet: { id: string }, input
   });
 }
 
-/** Log a shot, a medicine given once, a symptom (with an optional note and photo) or a note. Symptoms and notes: today or one of the last 7 days. */
+/**
+ * Log a shot, a medicine given once, a brush or a symptom (each with an optional note and photo) or
+ * a note. Brushes, symptoms and notes: today or one of the last 7 days, and one brush a day.
+ */
 export async function addPetLog(ctx: CustomerContext, input: PetLogInput, now = new Date()) {
   const pet = await ownPet(ctx.customerId, input.petId);
   if (input.kind === "shot" || input.kind === "medicine") {
@@ -487,8 +494,10 @@ export async function addPetLog(ctx: CustomerContext, input: PetLogInput, now = 
   const day = logDay(input.day, planDay(now));
   const note = typeof input.note === "string" ? input.note.trim() : "";
   if (note.length > PET_LOG_NOTE_MAX) throw invalid(`Keep the note under ${PET_LOG_NOTE_MAX} characters.`);
-  let row: { kind: "symptom" | "note"; symptom: string | null };
-  if (input.kind === "symptom") {
+  let row: { kind: "brush" | "symptom" | "note"; symptom: string | null };
+  if (input.kind === "brush") {
+    row = { kind: "brush", symptom: null };
+  } else if (input.kind === "symptom") {
     if (!isPetSymptom(input.symptom)) throw invalid("Pick what you noticed.");
     row = { kind: "symptom", symptom: input.symptom };
   } else if (input.kind === "note") {
@@ -503,15 +512,17 @@ export async function addPetLog(ctx: CustomerContext, input: PetLogInput, now = 
     const [saved] = await tx
       .insert(s.petLogs)
       .values({ customerId: ctx.customerId, petId: pet.id, day, ...row, note: note || null })
+      .onConflictDoNothing() // only a second brush on the same day conflicts
       .returning({ id: s.petLogs.id });
+    if (!saved) throw invalid("Brushing is already on the log for that day.");
     if (photo) {
       await tx.insert(s.petLogPhotos).values({
-        logId: saved!.id,
+        logId: saved.id,
         mimeType: photo.slice(5, photo.indexOf(";")),
         contentBase64: photo.slice(photo.indexOf(",") + 1),
       });
     }
-    return { id: saved!.id };
+    return { id: saved.id };
   });
 }
 
@@ -527,12 +538,12 @@ export async function getPetLogPhoto(ctx: CustomerContext, id: unknown) {
   return { mimeType: photo.mimeType, content: Buffer.from(photo.contentBase64, "base64") };
 }
 
-/** Remove a shot, medicine, symptom or note, and its photo or paperwork, from the log (brushes are taken back with setBrushed). */
+/** Remove an entry, and its photo or paperwork, from the log. */
 export async function deletePetLog(ctx: CustomerContext, id: unknown) {
   if (typeof id !== "string" || !UUID.test(id)) throw notFound("Log entry");
   const gone = await getDb()
     .delete(s.petLogs)
-    .where(and(eq(s.petLogs.id, id), eq(s.petLogs.customerId, ctx.customerId), ne(s.petLogs.kind, "brush")))
+    .where(and(eq(s.petLogs.id, id), eq(s.petLogs.customerId, ctx.customerId)))
     .returning({ id: s.petLogs.id });
   if (!gone.length) throw notFound("Log entry");
   return { ok: true as const };
