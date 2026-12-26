@@ -54,10 +54,12 @@ Petwealth kits are available at petwealth.com. Sign in with the same account you
 ## What's New (1.0.4)
 
 ```text
-Shots and paperwork now have a home in the app.
+Shots, medicine and paperwork now have a home in the app.
 
 - Log your pet's shots, with the date given, when the next one is due, and a PDF or photo of the paperwork
 - Get a reminder a month before the next shot is due
+- Log your pet's medicine, once or on a schedule, and get a notification when a dose is due
+- Add to the log right from the full log page
 - Keep certifications, vet records and other paperwork on your pet's profile, where only you can open them
 - Filter the log to see just shots, notes or one symptom
 - Shaking is now on the list of symptoms
@@ -93,12 +95,13 @@ Petwealth is the companion app for Petwealth's at-home pet health test kits. Dog
 Sign in with the demo account in Sign-In Information (email and password; Sign in with Apple and Google are also offered). The account has a dog (Maple) and a cat (Juniper) with four released results.
 - Home: each pet, its latest result and any kit waiting. The + button (top right) registers a kit.
 - Results: every test. Tap one to open the report and save the PDF.
-- Plan: the pet's timeline and a daily log (symptoms, notes, optional photo).
+- Plan: the pet's timeline and a daily log (symptoms, shots, medicine, notes, optional photo). Shots and medicine are records the owner types in. The app never suggests a medicine or a dose.
 - Shop: test kits and yearly memberships.
 - Account: pets, membership, notifications, profile, Sign out, Delete account.
 - Register a kit: Home > +, then scan the QR code on a kit tube or type a kit ID. A spare kit ID for review: [SPARE KIT ID].
 - Delete account: Account > Delete account, type DELETE, confirm. This deletes the login, the pets and their photos, and removes the name, email and phone number from our records.
-New in 1.0.3: the app now sells our physical test kits, one at a time or as a yearly membership (Complete or Essentials). A membership is a set of physical kits mailed to the customer and tested at our lab. Everything sold is a physical good or a service used outside the app (guideline 3.1.3(e)), so checkout is our Shopify store at petwealth.com, shown in a sheet in the app with analytics and ad tracking turned off, not In-App Purchase. No app features or digital content are sold or unlocked. Please do not complete a purchase during review: orders are real and charge the card.
+New in 1.0.4: owners can log shots and medicine, set a reminder schedule for a medicine, and keep paperwork (a PDF or photo) on a pet's profile. Paperwork is private to the account.
+Since 1.0.3, the app sells our physical test kits, one at a time or as a yearly membership (Complete or Essentials). A membership is a set of physical kits mailed to the customer and tested at our lab. Everything sold is a physical good or a service used outside the app (guideline 3.1.3(e)), so checkout is our Shopify store at petwealth.com, shown in a sheet in the app with analytics and ad tracking turned off, not In-App Purchase. No app features or digital content are sold or unlocked. Please do not complete a purchase during review: orders are real and charge the card.
 Pet names and photos are private to the account and never shown to other users, so the app has no shared user content to report or block.
 
 4. EXTERNAL SERVICES
