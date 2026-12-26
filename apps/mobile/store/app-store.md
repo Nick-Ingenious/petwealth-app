@@ -51,6 +51,13 @@ Petwealth kits are available at petwealth.com. Sign in with the same account you
 
 *Once your sample reaches our lab.
 
+## What's New (1.0.5)
+
+```text
+- Brushing now goes in your pet's log, with a note or photo if you like
+- The button for adding a pet now says "Add Pet"
+```
+
 ## What's New (1.0.4)
 
 ```text
