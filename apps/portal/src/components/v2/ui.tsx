@@ -33,9 +33,10 @@ const tabTo = (id: Tab, to: string, pet?: string) => (pet && (id === "home" || i
 
 /**
  * App frame. Phones: one column with a floating tab bar. Desktop (lg): a left rail with the same
- * destinations, and the page in a wider column.
+ * destinations, and the page in a wider column. `buyBar`: the page pins its own buy button to the
+ * bottom on phones, in the tab bar's place.
  */
-export function Shell({ tab, children, bleed, pet, dark }: { tab?: Tab; children: ReactNode; bleed?: boolean; pet?: string; dark?: boolean }) {
+export function Shell({ tab, children, bleed, pet, dark, buyBar }: { buyBar?: boolean; tab?: Tab; children: ReactNode; bleed?: boolean; pet?: string; dark?: boolean }) {
   return (
     <div className={`relative min-h-dvh ${dark ? "bg-[linear-gradient(180deg,#19242B_0%,#143E4A_100%)] text-white" : "bg-[#F8F2EA] text-[#19242B]"}`}>
       <div className="lg:mx-auto lg:grid lg:max-w-[1180px] lg:grid-cols-[232px_1fr] lg:gap-10 lg:px-8">
@@ -46,7 +47,7 @@ export function Shell({ tab, children, bleed, pet, dark }: { tab?: Tab; children
           {children}
         </main>
       </div>
-      {tab ? <TabBar tab={tab} pet={pet} /> : null}
+      {tab && !buyBar ? <TabBar tab={tab} pet={pet} /> : null}
     </div>
   );
 }
@@ -263,13 +264,14 @@ export function CheckoutFields({ fields }: { fields: Record<string, string> }) {
 }
 
 /** Checkout button: goes through /checkout to Shopify checkout. A plain form, so it works without JavaScript. */
-export function CartButton({ form, children, className = "" }: { form: { action: string; fields: Record<string, string> }; children: ReactNode; className?: string }) {
+export function CartButton({ form, children, className = "", compact, label }: { compact?: boolean; label?: string; form: { action: string; fields: Record<string, string> }; children: ReactNode; className?: string }) {
   return (
     <form action="/checkout" method="get">
       <CheckoutFields fields={form.fields} />
       <button
         type="submit"
-        className={`flex min-h-[56px] w-full items-center justify-center gap-2 rounded-full bg-[#0E4655] px-6 text-[16px] font-semibold text-white hover:bg-[#0B3A47] ${className}`}
+        aria-label={label}
+        className={`flex w-full items-center justify-center gap-2 rounded-full bg-[#0E4655] ${compact ? "min-h-12 px-4 text-[15px]" : "min-h-[56px] px-6 text-[16px]"} font-semibold text-white hover:bg-[#0B3A47] ${className}`}
       >
         {children}
       </button>

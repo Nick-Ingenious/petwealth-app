@@ -113,7 +113,8 @@ export function TabBar({ tab }: { tab: Tab }) {
 /**
  * A v2 page: scrolling content on the stone canvas, and the tab bar when `tab` is
  * set. `bleed` drops the side padding and the top inset for dark or photo headers; `dark` puts
- * the whole page on the slate to deep teal surface (Plan).
+ * the whole page on the slate to deep teal surface (Plan). `footer` stays in view below the
+ * scrolling content (a buy button), on pages without the tab bar.
  */
 export function Page({
   children,
@@ -122,8 +123,10 @@ export function Page({
   refreshing,
   onRefresh,
   dark,
+  footer,
 }: {
   children: ReactNode;
+  footer?: ReactNode;
   tab?: Tab;
   bleed?: boolean;
   dark?: boolean;
@@ -131,7 +134,7 @@ export function Page({
   onRefresh?: () => void;
 }) {
   const insets = useSafeAreaInsets();
-  const bottom = tab ? TAB_CLEARANCE + insets.bottom : insets.bottom + 40;
+  const bottom = tab ? TAB_CLEARANCE + insets.bottom : footer ? 32 : insets.bottom + 40;
   return (
     <View style={{ flex: 1, backgroundColor: dark ? darkGradient[0] : v2.canvas }}>
       {dark ? <LinearGradient colors={darkGradient} style={StyleSheet.absoluteFill} /> : null}
@@ -144,6 +147,9 @@ export function Page({
       >
         {children}
       </ScrollView>
+      {footer ? (
+        <View style={{ backgroundColor: "#FFFFFF", borderTopWidth: 1, borderTopColor: v2.line, paddingTop: 12, paddingHorizontal: 20, paddingBottom: Math.max(insets.bottom, 12) }}>{footer}</View>
+      ) : null}
       {tab ? <TabBar tab={tab} /> : null}
     </View>
   );
