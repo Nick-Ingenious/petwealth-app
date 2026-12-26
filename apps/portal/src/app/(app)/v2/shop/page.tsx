@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { getAppV2Home, myMemberships, shopOffer, storeOptionsFromEnv, type ShopItem } from "@petwealth/api";
 import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, type Species } from "@petwealth/domain";
-import { productBlurb, productImage, productName, productStat } from "@/components/v2/shop-copy";
+import { productImage, productName, productStat } from "@/components/v2/shop-copy";
 import { Avatar, CartButton, Display, Eyebrow, Shell, href } from "@/components/v2/ui";
 import { requireAppV2 } from "@/lib/app-v2";
 
@@ -26,11 +26,11 @@ export default async function V2Shop({ searchParams }: { searchParams: Promise<{
   return (
     <Shell tab="shop" pet={pet?.id}>
       <Eyebrow>Shop tests</Eyebrow>
-      <Display className="mt-6 text-[40px] lg:text-[56px]">Test something new</Display>
-      <p className="mt-3 text-[15.5px] leading-[23px] text-[#4A5565]">One kit at a time, no membership needed. Free shipping, with a prepaid return label.</p>
+      <Display className="mt-2 text-[32px] lg:mt-4 lg:text-[48px]">Test something new</Display>
+      <p className="mt-2 text-[15px] leading-[21px] text-[#4A5565]">One kit at a time, no membership needed. Free shipping, with a prepaid return label.</p>
 
       {/* Who it's for: picks the dog or cat kit. */}
-      <div className="-mx-5 mt-6 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:px-0">
+      <div className="-mx-5 mt-3 flex gap-2 overflow-x-auto px-5 pb-1 lg:mx-0 lg:px-0">
         {home.pets.length > 0
           ? home.pets.map((p) => (
               <Link key={p.id} href={href(`/shop?pet=${p.id}`)} aria-current={p.id === pet?.id ? "page" : undefined} className={chip(p.id === pet?.id)}>
@@ -48,25 +48,33 @@ export default async function V2Shop({ searchParams }: { searchParams: Promise<{
       {items.length === 0 ? (
         <p className="mt-6 rounded-[24px] bg-white p-5 text-[15px] text-[#4A5565]">The shop isn&apos;t available right now. Please try again soon.</p>
       ) : (
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
-          {items.map((it) => (
-            <article key={it.testType} className="flex flex-col overflow-hidden rounded-[28px] bg-white shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
-              <div className="relative aspect-[4/3] bg-[#EFE7DC]">
-                <Image src={productImage(species, it.testType)} alt="" fill sizes="(min-width: 640px) 420px, 100vw" className="object-contain p-4" />
-                {it.testType === "complete" ? (
-                  <span className="absolute left-4 top-4 rounded-full bg-[#CAB3FF] px-3 py-1 text-[13px] font-bold text-[#19242B]">Save {dollars(COMPLETE_KIT_SAVE_CENTS)}</span>
-                ) : null}
-              </div>
-              <div className="flex flex-1 flex-col p-5">
-                <Eyebrow>{productStat(species, it.testType)}</Eyebrow>
-                <h2 className="mt-1 text-[19px] font-bold tracking-[-0.01em]">{productName(species, it.testType)}</h2>
-                <p className="mt-1 flex-1 text-[14px] leading-[20px] text-[#4A5565]">{productBlurb(species, it.testType)}</p>
-                <CartButton form={it.form} className="mt-4">
-                  Buy for {dollars(it.priceCents)}
-                </CartButton>
-              </div>
-            </article>
-          ))}
+        <div className="mt-3 space-y-2.5">
+          {items.map((it) => {
+            const complete = it.testType === "complete";
+            const name = productName(species, it.testType);
+            return (
+              <article
+                key={it.testType}
+                className={`flex items-center gap-3 rounded-[24px] bg-white p-3 shadow-[0_8px_24px_rgba(25,36,43,0.06)] ${complete ? "flex-wrap sm:flex-nowrap" : ""}`}
+              >
+                <div className={`relative shrink-0 rounded-[16px] bg-[#EFE7DC] ${complete ? "size-24" : "size-[72px]"}`}>
+                  <Image src={productImage(species, it.testType)} alt="" fill sizes="96px" className="object-contain p-1.5" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  {complete ? (
+                    <span className="mb-1 inline-block rounded-full bg-[#CAB3FF] px-2.5 py-0.5 text-[12.5px] font-bold text-[#19242B]">Save {dollars(COMPLETE_KIT_SAVE_CENTS)}</span>
+                  ) : null}
+                  <h2 className={`font-bold tracking-[-0.01em] ${complete ? "text-[17px] leading-[22px]" : "text-[15.5px] leading-[20px]"}`}>{name}</h2>
+                  <p className="mt-0.5 text-[13px] leading-[18px] text-[#4A5565]">{productStat(species, it.testType)}</p>
+                </div>
+                <div className={complete ? "w-full sm:w-auto" : "shrink-0"}>
+                  <CartButton form={it.form} compact label={`Buy ${name} for ${dollars(it.priceCents)}`}>
+                    {complete ? "Buy for" : "Buy"} {dollars(it.priceCents)}
+                  </CartButton>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
       <p className="mt-3 text-center text-[12.5px] text-[#4A5565]">You&apos;ll check out securely on petwealth.com.</p>

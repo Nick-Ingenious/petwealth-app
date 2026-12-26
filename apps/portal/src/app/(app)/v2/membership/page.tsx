@@ -10,7 +10,11 @@ import { requireAppV2 } from "@/lib/app-v2";
 
 export const metadata = { title: "Membership" };
 
-const FIRST_KITS: Panel[] = ["fecal", "oral", "respiratory"];
+const FIRST_KITS: { panel: Panel; label: string }[] = [
+  { panel: "fecal", label: "Fecal" },
+  { panel: "oral", label: "Oral" },
+  { panel: "respiratory", label: "Respiratory" },
+];
 const longDate = (iso: string) => new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "America/New_York" }).format(new Date(iso));
 
 export default async function V2Membership({ searchParams }: { searchParams: Promise<{ pet?: string; plan?: string }> }) {
@@ -45,15 +49,15 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
   steps.push({ Icon: CalendarCheck, when: "All year", title: "An action plan and reminders", body: `What each result means for ${pet.name}, and a nudge when it's time to test.` });
 
   return (
-    <Shell tab="home" pet={pet.id}>
+    <Shell tab="home" pet={pet.id} buyBar={Boolean(checkout && !current)}>
       <div className="flex items-center gap-3">
         <Back to={`?pet=${pet.id}`} />
         <Avatar pet={pet} size={44} />
         <Eyebrow className="min-w-0 flex-1 truncate">Membership for {pet.name}</Eyebrow>
       </div>
 
-      <Display className="mt-6 text-[40px] lg:text-[56px]">Stay ahead of {pet.name}&apos;s health, all year.</Display>
-      <p className="mt-3 text-[15.5px] leading-[23px] text-[#4A5565]">Two tests a year, six months apart, so you can spot a change early.</p>
+      <Display className="mt-4 text-[32px] lg:mt-6 lg:text-[48px]">Stay ahead of {pet.name}&apos;s health, all year.</Display>
+      <p className="mt-2 text-[15px] leading-[21px] text-[#4A5565]">Two tests a year, six months apart, so you can spot a change early.</p>
 
       {current ? (
         <Card className="mt-6">
@@ -75,7 +79,7 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
       ) : (
         <>
           {/* Plan toggle */}
-          <nav className="mt-6 grid grid-cols-2 gap-1 rounded-full bg-white p-1 shadow-[0_8px_24px_rgba(25,36,43,0.06)]" aria-label="Plan">
+          <nav className="mt-4 grid grid-cols-2 gap-1 rounded-full bg-white p-1 shadow-[0_8px_24px_rgba(25,36,43,0.06)]" aria-label="Plan">
             {(["complete", "essentials"] as const).map((id) => (
               <Link
                 key={id}
@@ -88,23 +92,42 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
             ))}
           </nav>
 
-          <Card className="mt-4">
+          <Card className="mt-3">
             <div className="flex flex-wrap items-center gap-2">
               <Eyebrow className="flex-1">{info.name}</Eyebrow>
               <span className="rounded-full bg-[#CAB3FF]/45 px-3 py-1 text-[13px] font-bold text-[#19242B]">Save {dollars(info.saveCents)}</span>
             </div>
-            <p className="mt-2 flex flex-wrap items-baseline gap-x-2">
-              <span className="text-[44px] font-bold leading-none tracking-[-0.03em]">{dollars(info.priceCents)}</span>
+            <p className="mt-1 flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[36px] font-bold leading-none tracking-[-0.03em]">{dollars(info.priceCents)}</span>
               <span className="text-[15px] text-[#4A5565]">per pet, per year</span>
             </p>
             <p className="mt-2 text-[14px] text-[#4A5565]">
               The same tests bought one at a time: <s>{dollars(info.oneOffCents)}</s>
             </p>
           </Card>
+
+          {checkout ? (
+            <MembershipJoin
+              key={planId}
+              forms={checkout.forms}
+              label={`Join ${info.name} for ${dollars(info.priceCents)} a year`}
+              terms={`Renews every year at ${dollars(info.priceCents)} until you cancel.`}
+              choices={
+                planId === "essentials"
+                  ? FIRST_KITS.map(({ panel, label }) => ({ panel, label, name: productName(pet.species, panel), blurb: productBlurb(pet.species, panel) }))
+                  : undefined
+              }
+            />
+          ) : (
+            <Card className="mt-3">
+              <p className="text-[16px] font-bold">{info.name} isn&apos;t available to join right now</p>
+              <p className="mt-1 text-[14px] leading-[20px] text-[#4A5565]">Please try again soon, or write to us at support@petwealth.com.</p>
+            </Card>
+          )}
         </>
       )}
 
-      <SectionTitle className="mt-9">Your year with {pet.name}</SectionTitle>
+      <SectionTitle className="mt-7">Your year with {pet.name}</SectionTitle>
       <ol className="space-y-3">
         {steps.map(({ Icon, when, title, body }) => (
           <li key={when} className="flex gap-4 rounded-[24px] bg-white p-4 shadow-[0_8px_24px_rgba(25,36,43,0.06)]">
@@ -121,26 +144,10 @@ export default async function V2Membership({ searchParams }: { searchParams: Pro
       </ol>
 
       {current ? null : (
-        <div className="mt-8">
-          {checkout ? (
-            <MembershipJoin
-              forms={checkout.forms}
-              label={`Join ${info.name} for ${dollars(info.priceCents)} a year`}
-              choices={
-                planId === "essentials" ? FIRST_KITS.map((p) => ({ panel: p, name: productName(pet.species, p), blurb: productBlurb(pet.species, p) })) : undefined
-              }
-            />
-          ) : (
-            <Card>
-              <p className="text-[16px] font-bold">{info.name} isn&apos;t available to join right now</p>
-              <p className="mt-1 text-[14px] leading-[20px] text-[#4A5565]">Please try again soon, or write to us at support@petwealth.com.</p>
-            </Card>
-          )}
-          <p className="mt-4 text-[12.5px] leading-[19px] text-[#4A5565]">
-            Renews every year at {dollars(info.priceCents)} until you cancel. Manage or cancel any time from your account on petwealth.com. Free shipping, with a prepaid
-            return label in every kit.
-          </p>
-        </div>
+        <p className={`mt-6 text-[12.5px] leading-[19px] text-[#4A5565] ${checkout ? "mb-10 lg:mb-0" : ""}`}>
+          Renews every year at {dollars(info.priceCents)} until you cancel. Manage or cancel any time from your account on petwealth.com. Free shipping, with a prepaid return
+          label in every kit.
+        </p>
       )}
     </Shell>
   );

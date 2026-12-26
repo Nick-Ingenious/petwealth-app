@@ -5,14 +5,14 @@ import { LinearGradient } from "expo-linear-gradient";
 import { router, useLocalSearchParams } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react-native";
-import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, productBlurb, productName, productStat, type Species } from "@petwealth/domain";
+import { COMPLETE_KIT_SAVE_CENTS, MEMBERSHIP_PLAN_INFO, dollars, productName, productStat, type Species } from "@petwealth/domain";
 import { LoadError, T } from "@/components/ui";
 import { errorMessage, keys, useApi, type V2Home, type V2Membership, type V2ShopItem } from "@/lib/api";
 import { openCheckout } from "@/lib/store";
 import { KIT_IMAGES } from "@/components/v2/kit-images";
 import { Avatar, Display, Eyebrow, Page, PageLoading, darkGradient, go, softShadow, v2 } from "@/components/v2/ui";
 
-/** One-off kits (the Complete Health Kit first), checked out on the store. */
+/** One-off kits (the Complete Health Kit first), checked out on the store. Cards stay short so every buy button fits the first view. */
 export default function V2ShopScreen() {
   const api = useApi();
   const params = useLocalSearchParams<{ pet?: string; species?: string }>();
@@ -42,15 +42,15 @@ export default function V2ShopScreen() {
   return (
     <Page tab="shop" refreshing={shop.isRefetching} onRefresh={() => shop.refetch()}>
       <Eyebrow>Shop tests</Eyebrow>
-      <Display size={40} style={{ marginTop: 24 }}>
+      <Display size={32} style={{ marginTop: 8 }}>
         Test something new
       </Display>
-      <T size={15.5} color={v2.body} style={{ marginTop: 12, lineHeight: 23 }}>
+      <T size={15} color={v2.body} style={{ marginTop: 8, lineHeight: 21 }}>
         One kit at a time, no membership needed. Free shipping, with a prepaid return label.
       </T>
 
       {/* Who it's for: picks the dog or cat kit. */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 24, marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 4 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 12, marginHorizontal: -20 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 20, paddingVertical: 4 }}>
         {pets.length > 0
           ? pets.map((p) => {
               const on = p.id === pet?.id;
@@ -82,37 +82,48 @@ export default function V2ShopScreen() {
           </T>
         </View>
       ) : (
-        <View style={{ marginTop: 24, gap: 16 }}>
-          {shop.data.items.map((it) => (
-            <View key={it.testType} style={{ overflow: "hidden", borderRadius: 28, backgroundColor: "#FFFFFF", ...softShadow }}>
-              <View style={{ aspectRatio: 4 / 3, backgroundColor: "#EFE7DC" }}>
-                <Image source={KIT_IMAGES[`${species}-${it.testType}`]} style={{ flex: 1, margin: 16 }} contentFit="contain" accessibilityIgnoresInvertColors />
-                {it.testType === "complete" ? (
-                  <View style={{ position: "absolute", left: 16, top: 16, borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 12, paddingVertical: 4 }}>
-                    <T weight="bold" size={13}>{`Save ${dollars(COMPLETE_KIT_SAVE_CENTS)}`}</T>
+        <View style={{ marginTop: 12, gap: 10 }}>
+          {shop.data.items.map((it) => {
+            const complete = it.testType === "complete";
+            const name = productName(species, it.testType);
+            const buyButton = (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Buy ${name} for ${dollars(it.priceCents)}`}
+                accessibilityState={{ busy: opening === it.testType }}
+                disabled={opening !== null}
+                onPress={() => void buy(it)}
+                style={({ pressed }) => ({ minHeight: 48, alignItems: "center", justifyContent: "center", borderRadius: 999, paddingHorizontal: 16, backgroundColor: v2.teal, opacity: pressed || opening === it.testType ? 0.85 : 1, ...(complete ? { marginTop: 12 } : {}) })}
+              >
+                <T weight="semibold" size={complete ? 16 : 15} color="#FFFFFF">{`${complete ? "Buy for" : "Buy"} ${dollars(it.priceCents)}`}</T>
+              </Pressable>
+            );
+            const photo = complete ? 96 : 72;
+            return (
+              <View key={it.testType} style={{ borderRadius: 24, backgroundColor: "#FFFFFF", padding: 12, ...softShadow }}>
+                <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
+                  <View style={{ width: photo, height: photo, borderRadius: 16, backgroundColor: "#EFE7DC" }}>
+                    <Image source={KIT_IMAGES[`${species}-${it.testType}`]} style={{ flex: 1, margin: 6 }} contentFit="contain" accessibilityIgnoresInvertColors />
                   </View>
-                ) : null}
+                  <View style={{ flex: 1 }}>
+                    {complete ? (
+                      <View style={{ alignSelf: "flex-start", marginBottom: 4, borderRadius: 999, backgroundColor: v2.lilac, paddingHorizontal: 10, paddingVertical: 2 }}>
+                        <T weight="bold" size={12.5}>{`Save ${dollars(COMPLETE_KIT_SAVE_CENTS)}`}</T>
+                      </View>
+                    ) : null}
+                    <T weight="bold" size={complete ? 17 : 15.5} style={{ lineHeight: complete ? 22 : 20 }}>
+                      {name}
+                    </T>
+                    <T size={13} color={v2.body} style={{ marginTop: 2, lineHeight: 18 }}>
+                      {productStat(species, it.testType)}
+                    </T>
+                  </View>
+                  {complete ? null : buyButton}
+                </View>
+                {complete ? buyButton : null}
               </View>
-              <View style={{ padding: 20 }}>
-                <Eyebrow>{productStat(species, it.testType)}</Eyebrow>
-                <T weight="bold" size={19} style={{ marginTop: 4 }}>
-                  {productName(species, it.testType)}
-                </T>
-                <T size={14} color={v2.body} style={{ marginTop: 4, lineHeight: 20 }}>
-                  {productBlurb(species, it.testType)}
-                </T>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityState={{ busy: opening === it.testType }}
-                  disabled={opening !== null}
-                  onPress={() => void buy(it)}
-                  style={({ pressed }) => ({ marginTop: 16, minHeight: 56, alignItems: "center", justifyContent: "center", borderRadius: 999, backgroundColor: v2.teal, opacity: pressed || opening === it.testType ? 0.85 : 1 })}
-                >
-                  <T weight="semibold" size={16} color="#FFFFFF">{`Buy for ${dollars(it.priceCents)}`}</T>
-                </Pressable>
-              </View>
-            </View>
-          ))}
+            );
+          })}
         </View>
       )}
       <T size={12.5} color={v2.body} style={{ marginTop: 12, textAlign: "center" }}>
