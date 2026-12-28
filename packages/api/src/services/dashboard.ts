@@ -3,14 +3,17 @@ import { and, count, getDb, gte, inArray, lt, ne, schema as s, sql } from "@petw
 import { z } from "zod";
 import { requirePermission, type StaffContext } from "../context";
 import { kitsOrderedByPanel } from "./kits-ordered";
-import { REPORT_TIME_ZONE, easternMidnight, easternWallClock, monthKey, resolvePeriod } from "./report-periods";
+import { REPORT_TIME_ZONE, dayRangeLabel, easternMidnight, easternWallClock, monthKey, resolvePeriod } from "./report-periods";
 
-export const DASHBOARD_RANGES = ["this_month", "last_month", "7", "30", "90", "365"] as const;
+export const DASHBOARD_RANGES = ["this_month", "last_month", "yesterday", "7", "30", "90", "365", "custom"] as const;
 export type DashboardRange = (typeof DASHBOARD_RANGES)[number];
 
 export const dashboardRangeSchema = z.object({
-  /** Calendar months (US Eastern) or a rolling window in days. Default: this month. */
+  /** Yesterday or a calendar month (US Eastern), a rolling window in days, or "custom" with `from` and `to`. Default: this month. */
   range: z.enum(DASHBOARD_RANGES).optional().catch(undefined),
+  /** First and last day (YYYY-MM-DD, US Eastern, both included) when range is "custom". */
+  from: z.iso.date().optional().catch(undefined),
+  to: z.iso.date().optional().catch(undefined),
   /** Older form, still accepted by the API and assistant: a rolling window. */
   days: z.coerce
     .number()
@@ -25,8 +28,77 @@ const aov = (r: { consumerRevenue: number; paid: number } | undefined) =>
   r && Number(r.paid) > 0 ? Math.round(Number(r.consumerRevenue) / Number(r.paid)) : 0;
 const pctChange = (cur: number, prev: number) => (prev === 0 ? null : Math.round(((cur - prev) / prev) * 100));
 
-/** The period a range covers, and the one it is compared with. `to` is exclusive. */
-export function dashboardPeriod(range: DashboardRange, now: Date) {
+export interface DashboardPeriod {
+  range: DashboardRange;
+  label: string;
+  dates: string;
+  compareLabel: string;
+  from: Date;
+  to: Date;
+  prevFrom: Date;
+  prevTo: Date;
+  bucket: "hour" | "day" | "week" | "month";
+}
+
+/** "2026-12-05": the Eastern calendar day `d` falls on. */
+const dayKey = (d: Date) => easternWallClock(d).toISOString().slice(0, 10);
+/** Midnight Eastern at the start of a YYYY-MM-DD day, `plus` days later. */
+const dayStart = (day: string, plus = 0) => {
+  const [y, m, d] = day.split("-").map(Number) as [number, number, number];
+  return easternMidnight(y, m - 1, d + plus);
+};
+
+/** "Dec 3", "Dec 3-9" or "Nov 28 to Dec 4", with years when the days aren't all in this year. */
+function daysLabel(from: Date, to: Date, now: Date) {
+  const [a, b] = [dayKey(from), dayKey(new Date(to.getTime() - 1))];
+  const year = dayKey(now).slice(0, 4);
+  const showYear = a.slice(0, 4) !== year || b.slice(0, 4) !== year;
+  if (a.slice(0, 7) === b.slice(0, 7)) return `${dayRangeLabel(from, to)}${showYear ? `, ${a.slice(0, 4)}` : ""}`;
+  const one = (d: Date, key: string) => `${dayLabel(d)}${showYear ? `, ${key.slice(0, 4)}` : ""}`;
+  return `${one(from, a)} to ${one(new Date(to.getTime() - 1), b)}`;
+}
+
+/**
+ * Whole Eastern calendar days, both ends included, compared with the same
+ * number of days just before. A range that includes today stops at now, and its
+ * comparison stops at the same time of day.
+ */
+function calendarDays(first: string, last: string, now: Date) {
+  const days = Math.round((Date.parse(last) - Date.parse(first)) / DAY) + 1;
+  const from = dayStart(first);
+  const end = dayStart(last, 1);
+  const isPartial = now < end;
+  const to = isPartial ? now : end;
+  const prevFrom = dayStart(first, -days);
+  const prevTo = isPartial ? new Date(Math.min(from.getTime(), prevFrom.getTime() + (to.getTime() - from.getTime()))) : from;
+  return {
+    dates: daysLabel(from, to, now),
+    compareLabel: daysLabel(prevFrom, prevTo, now),
+    from,
+    to,
+    prevFrom,
+    prevTo,
+    // A single day has one daily point, which draws no line, so it goes by hour.
+    bucket: days === 1 ? ("hour" as const) : days <= 31 ? ("day" as const) : days <= 90 ? ("week" as const) : ("month" as const),
+  };
+}
+
+/**
+ * The period a range covers, and the one it is compared with. `to` is exclusive.
+ * A custom range with a missing date, or one entirely in the future, falls back to this month.
+ */
+export function dashboardPeriod(range: DashboardRange, now: Date, custom: { from?: string; to?: string } = {}): DashboardPeriod {
+  if (range === "yesterday") {
+    const day = dayKey(todayWindow(now).prevFrom);
+    return { range, label: "Yesterday", ...calendarDays(day, day, now) };
+  }
+  if (range === "custom") {
+    const today = dayKey(now);
+    const [first, last] = [custom.from, custom.to].sort(); // either order; YYYY-MM-DD sorts by date
+    if (!first || !last || first > today) return dashboardPeriod("this_month", now);
+    const p = calendarDays(first, last > today ? today : last, now);
+    return { range, label: p.dates, ...p };
+  }
   if (range === "this_month" || range === "last_month") {
     const thisMonth = resolvePeriod(undefined, now);
     const p = range === "this_month" ? thisMonth : resolvePeriod(monthKey(thisMonth.prevFrom), now);
@@ -79,7 +151,7 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
   requirePermission(ctx, "dashboard.view");
   const q = dashboardRangeSchema.parse(input ?? {});
   const now = new Date();
-  const period = dashboardPeriod(q.range ?? (q.days ? (String(q.days) as DashboardRange) : "this_month"), now);
+  const period = dashboardPeriod(q.range ?? (q.days ? (String(q.days) as DashboardRange) : "this_month"), now, q);
   const { from, to, prevFrom, prevTo, bucket } = period;
   const db = getDb();
 
@@ -113,9 +185,9 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
       db.select({ n: count() }).from(s.customers),
       db.select({ n: count() }).from(s.kits).where(inArray(s.kits.status, [...IN_PROGRESS_STATUSES])),
       db.select({ status: s.kits.status, n: count() }).from(s.kits).groupBy(s.kits.status),
-      // Buckets on Eastern calendar days, weeks and months, like the Reports page.
+      // Buckets on Eastern hours, calendar days, weeks and months, like the Reports page.
       db.execute<{ bucket: string; orders: number; revenue: number }>(sql`
-        select to_char(b.bucket, 'YYYY-MM-DD') as bucket,
+        select to_char(b.bucket, ${bucket === "hour" ? 'YYYY-MM-DD"T"HH24:MI' : "YYYY-MM-DD"}) as bucket,
                count(o.id)::int as orders,
                coalesce(sum(o.total_cents), 0)::int as revenue
         from generate_series(date_trunc(${bucket}, ${from.toISOString()}::timestamptz at time zone ${REPORT_TIME_ZONE}),
@@ -143,6 +215,10 @@ export async function getDashboard(ctx: StaffContext, input: unknown) {
       compareLabel: period.compareLabel,
       from: from.toISOString(),
       to: to.toISOString(),
+      /** First and last Eastern day covered, and today, as YYYY-MM-DD: what the date picker shows. */
+      firstDay: dayKey(from),
+      lastDay: dayKey(new Date(to.getTime() - 1)),
+      today: dayKey(now),
       bucket,
     },
     kpis: {

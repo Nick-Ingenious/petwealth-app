@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { Search } from "lucide-react";
-import { Input, Select, cn } from "@petwealth/ui";
+import { Button, Input, Select, cn } from "@petwealth/ui";
 
 /** Update one or more query params, resetting pagination. */
 function useSetParams() {
@@ -60,6 +60,83 @@ export function FilterSelect({ name, label, options }: { name: string; label: st
         </option>
       ))}
     </Select>
+  );
+}
+
+/**
+ * Period picker bound to `?range=`, with a "Custom range" option that takes a
+ * first and last day (`?from=&to=`). It opens on the days already showing, so
+ * nothing jumps until new dates are applied.
+ */
+export function DateRangeSelect({
+  range,
+  defaultRange,
+  options,
+  firstDay,
+  lastDay,
+  today,
+}: {
+  range: string;
+  defaultRange: string;
+  options: { value: string; label: string }[];
+  firstDay: string;
+  lastDay: string;
+  today: string;
+}) {
+  const { set, pending } = useSetParams();
+  const choose = (value: string) =>
+    set(
+      value === "custom"
+        ? { range: value, from: firstDay, to: lastDay, days: null }
+        : { range: value === defaultRange ? null : value, from: null, to: null, days: null },
+    );
+  return (
+    <div className={cn("flex flex-wrap items-center gap-2", pending && "opacity-70")}>
+      <Select aria-label="Date range" value={range} onChange={(e) => choose(e.target.value)} className="w-auto min-w-44">
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+        <option value="custom">Custom range</option>
+      </Select>
+      {range === "custom" ? (
+        <CustomDates key={`${firstDay}:${lastDay}`} firstDay={firstDay} lastDay={lastDay} today={today} pending={pending} onApply={(from, to) => set({ from, to })} />
+      ) : null}
+    </div>
+  );
+}
+
+function CustomDates({
+  firstDay,
+  lastDay,
+  today,
+  pending,
+  onApply,
+}: {
+  firstDay: string;
+  lastDay: string;
+  today: string;
+  pending: boolean;
+  onApply: (from: string, to: string) => void;
+}) {
+  const [from, setFrom] = useState(firstDay);
+  const [to, setTo] = useState(lastDay);
+  return (
+    <form
+      className="flex flex-wrap items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        onApply(from, to);
+      }}
+    >
+      <Input type="date" aria-label="From" value={from} max={to || today} onChange={(e) => setFrom(e.target.value)} className="w-40" required />
+      <span className="text-sm text-ink-muted">to</span>
+      <Input type="date" aria-label="Through" value={to} min={from} max={today} onChange={(e) => setTo(e.target.value)} className="w-40" required />
+      <Button type="submit" disabled={pending || (from === firstDay && to === lastDay)}>
+        Apply
+      </Button>
+    </form>
   );
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dashboardPeriod, todayWindow } from "./services/dashboard";
+import { dashboardPeriod, dashboardRangeSchema, todayWindow } from "./services/dashboard";
 import { binTurnarounds, median, recentMonths, resolvePeriod, weekBuckets, weekIndex } from "./services/report-periods";
 
 const at = (iso: string) => new Date(iso);
@@ -102,6 +102,52 @@ describe("dashboard ranges", () => {
     expect(p).toMatchObject({ label: "Last 30 days", compareLabel: "previous 30 days", bucket: "week" });
     expect(p.to).toEqual(now);
     expect(p.prevTo).toEqual(p.from);
+  });
+
+  it("yesterday is the whole Eastern day, compared with the day before, by hour", () => {
+    const p = dashboardPeriod("yesterday", now);
+    expect(p).toMatchObject({ range: "yesterday", label: "Yesterday", dates: "Dec 4", compareLabel: "Dec 3", bucket: "hour" });
+    expect(p.from).toEqual(at("2026-12-04T05:00:00Z"));
+    expect(p.to).toEqual(at("2026-12-05T05:00:00Z"));
+    expect(p.prevFrom).toEqual(at("2026-12-03T05:00:00Z"));
+    expect(p.prevTo).toEqual(p.from);
+    // 8pm Eastern on Dec 4 is already Dec 5 in UTC; yesterday is still Dec 3.
+    expect(dashboardPeriod("yesterday", at("2026-12-05T01:00:00Z")).dates).toBe("Dec 3");
+  });
+
+  it("custom dates include both ends and compare with the same number of days before", () => {
+    const p = dashboardPeriod("custom", now, { from: "2026-11-28", to: "2026-12-04" });
+    expect(p).toMatchObject({ range: "custom", label: "Nov 28 to Dec 4", compareLabel: "Nov 21-27", bucket: "day" });
+    expect(p.from).toEqual(at("2026-11-28T05:00:00Z"));
+    expect(p.to).toEqual(at("2026-12-05T05:00:00Z"));
+    expect(p.prevFrom).toEqual(at("2026-11-21T05:00:00Z"));
+    expect(p.prevTo).toEqual(p.from);
+    // Either order.
+    expect(dashboardPeriod("custom", now, { from: "2026-12-04", to: "2026-11-28" })).toEqual(p);
+  });
+
+  it("custom dates that reach today stop at now, and so does the comparison", () => {
+    const p = dashboardPeriod("custom", now, { from: "2026-12-04", to: "2026-12-31" });
+    expect(p).toMatchObject({ label: "Dec 4-5", compareLabel: "Dec 2-3" });
+    expect(p.to).toEqual(now);
+    expect(p.prevTo).toEqual(at("2026-12-03T15:00:00Z"));
+  });
+
+  it("custom dates handle daylight saving, other years and longer spans", () => {
+    // Nov 1, 2026 is 25 hours long.
+    const dst = dashboardPeriod("custom", now, { from: "2026-11-01", to: "2026-11-01" });
+    expect(dst).toMatchObject({ label: "Nov 1", bucket: "hour", from: at("2026-11-01T04:00:00Z"), to: at("2026-11-02T05:00:00Z") });
+    expect(dashboardPeriod("custom", now, { from: "2025-12-30", to: "2026-01-02" }).label).toBe("Dec 30, 2025 to Jan 2, 2026");
+    expect(dashboardPeriod("custom", now, { from: "2026-09-10", to: "2026-11-10" }).bucket).toBe("week");
+    expect(dashboardPeriod("custom", now, { from: "2026-01-01", to: "2026-11-10" }).bucket).toBe("month");
+  });
+
+  it("falls back to this month when custom dates are missing or in the future", () => {
+    expect(dashboardPeriod("custom", now).range).toBe("this_month");
+    expect(dashboardPeriod("custom", now, { from: "2026-12-01" }).range).toBe("this_month");
+    expect(dashboardPeriod("custom", now, { from: "2026-12-10", to: "2026-12-12" }).range).toBe("this_month");
+    // Malformed dates never reach the query.
+    expect(dashboardRangeSchema.parse({ range: "custom", from: "nope", to: "2026-02-31" })).toEqual({ range: "custom" });
   });
 });
 

@@ -3,13 +3,14 @@ import { CalendarDays, DollarSign, FlaskConical, LayoutGrid, Package, Receipt, U
 import { getDashboard, pendingShopifyCancels } from "@petwealth/api";
 import { KIT_STATUS_META, MEMBERSHIP_PLAN_INFO, PANEL_LABEL, PANELS, PIPELINE_STATUSES, SPECIES_LABEL, formatCents } from "@petwealth/domain";
 import { Card, CardBody, CardHeader, PageHeader, StatCard } from "@petwealth/ui";
-import { FilterSelect } from "@/components/list-controls";
+import { DateRangeSelect } from "@/components/list-controls";
 import { OrdersChart } from "@/components/orders-chart";
 import { requireStaff } from "@/lib/auth";
 
 export const metadata = { title: "Dashboard" };
 
 const RANGES = [
+  { value: "yesterday", label: "Yesterday" },
   { value: "this_month", label: "This month" },
   { value: "last_month", label: "Last month" },
   { value: "7", label: "Last 7 days" },
@@ -23,8 +24,8 @@ const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n ==
 export default async function DashboardPage({ searchParams }: PageProps<"/">) {
   const staff = await requireStaff("dashboard.view");
   const sp = await searchParams;
-  const [d, toCancel] = await Promise.all([getDashboard(staff, { range: sp.range, days: sp.days }), pendingShopifyCancels()]);
-  // "Nov 1-30, 2026" for months; "Last 30 days" for rolling windows.
+  const [d, toCancel] = await Promise.all([getDashboard(staff, { range: sp.range, days: sp.days, from: sp.from, to: sp.to }), pendingShopifyCancels()]);
+  // "Nov 1-30, 2026" for months; "Dec 3-9" for custom dates; "Yesterday" or "Last 30 days" otherwise.
   const label = d.range.range.endsWith("month") ? d.range.dates.replace(/, \d{4}$/, "") : d.range.label;
   const vs = `vs ${d.range.compareLabel}`;
   // Wholesale orders count in orders, revenue and kits; average order value is consumer orders only.
@@ -39,7 +40,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         icon={<LayoutGrid className="size-6" />}
         title="Dashboard"
         description={`Welcome back${staff.name ? `, ${staff.name.split(" ")[0]}` : ""}. Here's your Petwealth overview.`}
-        actions={<FilterSelect name="range" label="This month" options={RANGES.filter((r) => r.value !== "this_month")} />}
+        actions={<DateRangeSelect range={d.range.range} defaultRange="this_month" options={RANGES} firstDay={d.range.firstDay} lastDay={d.range.lastDay} today={d.range.today} />}
       />
 
       {toCancel.length ? (
@@ -84,7 +85,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/">) {
         <StatCard icon={<Package className="size-5" />} label={`Orders · ${label}`} value={d.kpis.orders.value.toLocaleString()} change={d.kpis.orders.changePct} hint={`${plural(d.kpis.orders.kits, "kit")} total${wholesaleOrders} · change ${vs}`} />
         <StatCard icon={<DollarSign className="size-5" />} label={`Revenue · ${label}`} value={formatCents(d.kpis.revenueCents.value)} change={d.kpis.revenueCents.changePct} hint={`${revenueHint} · change ${vs}`} />
         <StatCard icon={<Receipt className="size-5" />} label={`Avg order value · ${label}`} value={formatCents(d.kpis.aovCents.value)} change={d.kpis.aovCents.changePct} hint={`${plural(d.kpis.aovCents.paidOrders, "paid order")}, not counting wholesale · change ${vs}`} />
-        <StatCard icon={<Users className="size-5" />} label="Customers (all time)" value={d.kpis.customers.value.toLocaleString()} change={d.kpis.customers.changePct} hint={`${d.kpis.customers.newInRange} new · ${label.toLowerCase()}`} />
+        <StatCard icon={<Users className="size-5" />} label="Customers (all time)" value={d.kpis.customers.value.toLocaleString()} change={d.kpis.customers.changePct} hint={`${d.kpis.customers.newInRange} new · ${label === d.range.label && d.range.range !== "custom" ? label.toLowerCase() : label}`} />
         <StatCard icon={<FlaskConical className="size-5" />} label="Kits at or headed to the lab" value={d.kpis.inProgressKits.value.toLocaleString()} hint="In transit, received, processing, rerun" />
       </div>
 

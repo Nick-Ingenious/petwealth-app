@@ -10,7 +10,11 @@ interface Point {
 
 const usd = (cents: number) =>
   new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(cents / 100);
-const day = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+/** "Dec 5" for a day, week or month bucket; "3 PM" for an hour bucket ("2026-12-05T15:00"). */
+const day = (iso: string) =>
+  iso.includes("T")
+    ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric" })
+    : new Date(`${iso}T00:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 /** Revenue (area) with order count in the tooltip. */
 export function OrdersChart({ data }: { data: Point[] }) {
