@@ -672,7 +672,8 @@ async function importAll(tx: Tx, d: LegacyData, report: Report, files: FileToCop
     let id = ids.kits.get(legacyId);
     if (id) {
       // Don't clear an order link or ship date found earlier (a matched Shopify kit, below).
-      const { orderId, orderItemId, shippedAt, ...rest } = values;
+      // Or put back a wrong ID staff have replaced (replaceKitCode): the legacy ID already matched it.
+      const { code: _code, orderId, orderItemId, shippedAt, ...rest } = values;
       w.update(s.kits, id, { ...rest, ...(orderId ? { orderId, orderItemId } : {}), ...(shippedAt ? { shippedAt } : {}) });
       report.add("kits", "updated");
     } else if ((id = native.kitByCode.get(code))) {
