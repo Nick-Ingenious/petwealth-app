@@ -8,9 +8,11 @@ import {
   KIT_CLOSE_REASON_META,
   KIT_STATUS_META,
   KitTransitionError,
+  SPECIES_LABEL,
   assertKitTransition,
   canCompleteKit,
   kitCloseOutSchema,
+  kitCodeReplaceSchema,
   kitListQuerySchema,
   kitTransitionSchema,
   milestoneFieldFor,
@@ -23,7 +25,7 @@ import { and, count, desc, eq, getDb, ilike, inArray, or, schema as s, sql, type
 import type { z } from "zod";
 import { recordEvent, type AuditActor } from "../audit";
 import { actorFields, requirePermission, type StaffContext } from "../context";
-import { AppError, conflict, notFound } from "../errors";
+import { AppError, conflict, invalid, notFound } from "../errors";
 import { likePattern, offsetOf, toPage } from "../pagination";
 import { queuePush } from "./push";
 import { queueText } from "./texts";
@@ -363,6 +365,62 @@ export async function deleteKit(ctx: StaffContext, code: string): Promise<Delete
     await recordEvent(tx, { entityType: "kit", entityId: kit.id, type: "kit.deleted", ...actorFields(ctx), payload: { ...payload, status: kit.status } });
     return { code: kitCode, outcome: "deleted", mailersDeleted };
   });
+}
+
+const describeKit = (k: { species: KitRow["species"]; panel: KitRow["panel"] }) => `${SPECIES_LABEL[k.species].noun.toLowerCase()} ${k.panel} kit`;
+
+/** Postgres unique violation; Drizzle puts the driver's error in `cause`. */
+const isDuplicate = (e: unknown) => [e, (e as { cause?: unknown } | null)?.cause].some((x) => (x as { code?: unknown } | null | undefined)?.code === "23505");
+
+/**
+ * Staff "Replace kit ID": the kit was registered with the wrong printed ID, so
+ * correct the ID and keep everything else (pet, order, status, return mailer
+ * and its FedEx code). The customer isn't emailed, and the wrong ID is free for
+ * whoever has that tube.
+ *
+ * Only for the same species and test, because the order sold that kit. Refused
+ * once the lab has reported, because those results belong to the tube with the
+ * old ID, and when the new ID is already on a kit.
+ */
+export async function replaceKitCode(ctx: StaffContext, input: z.input<typeof kitCodeReplaceSchema>): Promise<{ code: string }> {
+  requirePermission(ctx, "kits.manage");
+  const { kitCode, newKitCode, note } = kitCodeReplaceSchema.parse(input);
+  if (newKitCode === kitCode) throw invalid(`This kit's ID is already ${kitCode}.`);
+  try {
+    return await getDb().transaction(async (tx) => {
+      const kit = await lockKitByCode(tx, kitCode);
+      if (!CLOSABLE_STATUSES.includes(kit.status)) throw conflict(`${kitCode} is ${KIT_STATUS_META[kit.status].label}, so its ID can't be replaced.`);
+      if (!kit.petId) throw conflict(`${kitCode} isn't registered to a pet yet.`);
+      const parsed = parseKitCode(newKitCode)!; // the schema already checked the format
+      if (parsed.species !== kit.species || parsed.panel !== kit.panel) {
+        throw invalid(`${newKitCode} is a ${describeKit(parsed)}, but this is a ${describeKit(kit)}. Delete this kit and register ${newKitCode} instead.`);
+      }
+      const [results] = await tx.select({ n: count() }).from(s.labResults).where(eq(s.labResults.kitId, kit.id));
+      if (results!.n > 0) throw conflict(`${kitCode} has lab results, so its ID can't be replaced.`);
+      const [taken] = await tx.select({ petId: s.kits.petId, customerId: s.kits.customerId }).from(s.kits).where(eq(s.kits.code, newKitCode));
+      if (taken) {
+        const own = taken.customerId === kit.customerId;
+        throw conflict(
+          own && !taken.petId
+            ? `${newKitCode} is already on this customer's account, waiting to be registered. Delete this kit and register ${newKitCode} instead.`
+            : `${newKitCode} is already registered${own ? " for this customer" : " to another account"}. Check the ID on the tube.`,
+        );
+      }
+      await tx.update(s.kits).set({ code: newKitCode }).where(eq(s.kits.id, kit.id));
+      await recordEvent(tx, {
+        entityType: "kit",
+        entityId: kit.id,
+        type: "kit.code_corrected",
+        ...actorFields(ctx),
+        payload: { from: kitCode, to: newKitCode, status: kit.status, via: ctx.via, ...(note ? { note } : {}) },
+      });
+      return { code: newKitCode };
+    });
+  } catch (e) {
+    // Someone registered the new ID between the check and the update.
+    if (isDuplicate(e)) throw conflict(`${newKitCode} was just registered. Check the ID on the tube.`);
+    throw e;
+  }
 }
 
 /** Most recent lab check-ins, for the Receive Kits page. */

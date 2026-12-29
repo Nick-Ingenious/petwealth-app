@@ -14,6 +14,7 @@ import { formatDateTime, fullName, kitName, orderRef } from "@/lib/format";
 import { ChangePetForm } from "./change-pet-form";
 import { CloseOutForm } from "./close-out-form";
 import { DeleteKitButton } from "./delete-kit-button";
+import { ReplaceKitIdForm } from "./replace-kit-id-form";
 import { StatusForm } from "./status-form";
 
 const CARRIER_LABEL: Record<string, string> = { fedex: "FedEx", usps: "USPS", ups: "UPS", dhl: "DHL" };
@@ -51,6 +52,8 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
   // A closed-out kit is kept for the record (reason, replacement link).
   const canDelete = can(staff, "kits.manage") && kit.labResults.length === 0 && kit.status !== "closed";
   const canChangePet = can(staff, "kits.manage") && Boolean(kit.petId) && kit.status !== "cancelled";
+  // Results belong to the tube with this ID, so it's fixed once the lab has reported (see replaceKitCode).
+  const canReplaceId = canCloseOut && Boolean(kit.petId) && kit.labResults.length === 0;
   const [messages, pets] = await Promise.all([listKitMessages(staff, kit.id), canChangePet ? petChoicesFor(kit) : []]);
   const otherPets = pets.filter((p) => p.id !== kit.petId);
 
@@ -215,6 +218,12 @@ export default async function KitDetail({ params }: PageProps<"/kits/[code]">) {
                   <p className="text-sm text-ink-muted">This customer has no other {kit.species}. Add the pet first.</p>
                 )}
               </CardBody>
+            </Card>
+          ) : null}
+          {canReplaceId ? (
+            <Card>
+              <CardHeader title="Replace kit ID" description="For a kit registered with the wrong ID. If we sent the customer a new kit, use Close out kit instead." />
+              <CardBody><ReplaceKitIdForm kitCode={kit.code!} atLab={Boolean(kit.receivedAt)} /></CardBody>
             </Card>
           ) : null}
           {canCloseOut ? (

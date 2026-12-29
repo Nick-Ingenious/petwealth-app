@@ -199,6 +199,17 @@ describe.skipIf(!ADMIN_URL)("legacy import (end to end)", () => {
     expect((await db.select().from(s.kits).where(isNotNull(s.kits.code))).length).toBe(4);
   });
 
+  it("keeps a kit ID staff have replaced", async () => {
+    const db = getDb();
+    const [kit] = await db.select().from(s.kits).where(isNotNull(s.kits.legacyId)).limit(1);
+    const kits = await db.$count(s.kits);
+    await db.update(s.kits).set({ code: "FRES-499-999" }).where(eq(s.kits.id, kit!.id));
+    await runImport(data, { apply: true });
+    expect((await db.select().from(s.kits).where(eq(s.kits.id, kit!.id)))[0]!.code).toBe("FRES-499-999");
+    expect(await db.$count(s.kits)).toBe(kits);
+    await db.update(s.kits).set({ code: kit!.code }).where(eq(s.kits.id, kit!.id));
+  });
+
   it("copies pet photos and return labels from S3", async () => {
     const db = getDb();
     const bigPhoto = await sharp({ create: { width: 1600, height: 1200, channels: 3, background: "#c8a27a" } }).jpeg().toBuffer();

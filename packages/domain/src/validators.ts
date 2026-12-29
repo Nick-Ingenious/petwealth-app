@@ -101,6 +101,13 @@ export const kitPetChangeSchema = z.object({
   note: trimmed(500).optional(),
 });
 
+/** Staff "Replace kit ID": the kit was registered with the wrong printed ID. */
+export const kitCodeReplaceSchema = z.object({
+  kitCode: kitCodeSchema,
+  newKitCode: kitCodeSchema,
+  note: trimmed(500).optional(),
+});
+
 /** Staff "Close out kit": a final state for a kit that can't be completed normally. */
 export const kitCloseOutSchema = z.object({
   kitCode: kitCodeSchema,

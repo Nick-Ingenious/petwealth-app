@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { changeKitPet, closeOutKit, deleteKit, transitionKit, type DeleteKitResult } from "@petwealth/api";
+import { changeKitPet, closeOutKit, deleteKit, replaceKitCode, transitionKit, type DeleteKitResult } from "@petwealth/api";
 import { runAction, type ActionResult } from "@/lib/action";
 
 /** Staff-initiated status change from the kit detail page. */
@@ -31,6 +31,13 @@ export async function changeKitPetAction(_prev: ActionResult | null, form: FormD
   revalidatePath("/", "layout");
   const review = result.data.summariesToReview ? " Its result summary needs review again before the customer sees it." : "";
   return { ok: true, data: undefined, message: `This kit is now for ${result.data.petName}.${review}` };
+}
+
+/** Staff "Replace kit ID": the kit was registered with the wrong ID (see replaceKitCode). Returns the new ID, as the page moves there. */
+export async function replaceKitCodeAction(input: { kitCode: string; newKitCode: string; note?: string }): Promise<ActionResult<{ code: string }>> {
+  const result = await runAction((staff) => replaceKitCode(staff, input));
+  if (result.ok) revalidatePath("/", "layout");
+  return result;
 }
 
 /** Staff "Close out kit": damaged or lost in transit, or no valid result (see closeOutKit). */
