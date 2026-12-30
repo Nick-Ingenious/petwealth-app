@@ -230,6 +230,30 @@ describe.skipIf(!run)("lab results (db)", () => {
 
     await expect(uploadLabFile(staff, { filename: "x.csv", csv: "name,email\na,b" })).rejects.toThrow(/lab results export/);
   });
+  it("won't release results from a different panel than the kit's", async () => {
+    const { staff, customerCtx, kits, customerId } = await setup();
+    const [oral, mixed, good] = kits as [(typeof kits)[0], (typeof kits)[0], (typeof kits)[0]];
+    const oralRow = (sample: string) => row("Tannerella forsythia_VDP", sample, "28", "Amp");
+    const csv = [HEADER, oralRow(oral.code!), ...fecal(mixed.code!, "Undetermined"), oralRow(mixed.code!), ...fecal(good.code!, "Undetermined")].join("\n");
+    const up = await uploadLabFile(staff, { filename: "wrong-panel.csv", csv });
+    const byCode = new Map((await getLabBatch(staff, up.id)).results.map((r) => [r.kitCode, r.id]));
+    const id = (k: { code: string | null }) => byCode.get(k.code)!;
+
+    await expect(releaseLabResults(staff, { resultIds: [id(oral)] })).rejects.toThrow(/needs the FGI panel, but its results include VDP/);
+    await expect(releaseLabResults(staff, { resultIds: [id(mixed)] })).rejects.toThrow(/include VDP/);
+    // One bad result stops the whole selection, so nothing goes out half done.
+    await expect(releaseLabResults(staff, { resultIds: [id(good), id(oral)] })).rejects.toMatchObject({ status: 409 });
+    for (const k of [oral, mixed, good]) expect(await getMyLabReport(customerCtx, k.code!)).toBeNull();
+    const sent = await getDb().select().from(s.notifications).where(and(eq(s.notifications.customerId, customerId), eq(s.notifications.template, "results_ready")));
+    expect(sent).toHaveLength(0);
+
+    // The way out: hold for a rerun, then a corrected file releases normally.
+    await holdLabResultForRerun(staff, { resultId: id(oral), reason: "Run on the wrong panel" });
+    const fixed = await uploadLabFile(staff, { filename: "fixed.csv", csv: [HEADER, ...fecal(oral.code!, "Undetermined")].join("\n") });
+    await releaseLabResults(staff, { resultIds: [(await getLabBatch(staff, fixed.id)).results[0]!.id, id(good)] });
+    expect((await getMyLabReport(customerCtx, oral.code!))!.status).toBe("clean");
+  });
+
   it("can't be set to Completed by hand until the results are released", async () => {
     const { staff, customerCtx, kits, customerId } = await setup();
     const kit = kits[0]!;

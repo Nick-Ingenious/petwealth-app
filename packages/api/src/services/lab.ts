@@ -13,6 +13,7 @@ import {
   parseLabRun,
   pathogenInfoFor,
   readableTargetName,
+  wrongLabPanels,
   type KitStatus,
   type SampleGroup,
 } from "@petwealth/domain";
@@ -363,7 +364,10 @@ async function settleBatch(tx: DbOrTx, batchId: string | null) {
   }
 }
 
-/** Release results to customers: kit moves to Completed and the "results ready" email is queued. */
+/**
+ * Release results to customers: kit moves to Completed and the "results ready"
+ * email is queued. Refused when the lab ran a different panel than the kit's.
+ */
 export async function releaseLabResults(ctx: StaffContext, input: z.input<typeof resultIdsSchema>) {
   requirePermission(ctx, "lab_results.release");
   const { resultIds } = resultIdsSchema.parse(input);
@@ -376,6 +380,13 @@ export async function releaseLabResults(ctx: StaffContext, input: z.input<typeof
         throw conflict(`${kit.code} hasn't been received at the lab. Receive it on the Receive Kits page first.`);
       }
       if (kit.status === "cancelled") throw conflict(`${kit.code} is cancelled.`);
+      // Another panel's results may belong to another pet, so they never go out under this kit.
+      const wrongPanels = wrongLabPanels(kit, result);
+      if (wrongPanels.length) {
+        throw conflict(
+          `${kit.code} needs the ${labPanelCodeFor(kit.species, kit.panel)} panel, but its results include ${wrongPanels.join(", ")}. Check the sample with the lab, then hold it for a rerun or upload a corrected file.`,
+        );
+      }
       const actor = actorFields(ctx);
       const payload = { via: ctx.via, labResultId: result.id };
       if (kit.status === "received_at_lab" || kit.status === "rerun") kit = await changeKitStatus(tx, kit, "processing", actor, payload);
