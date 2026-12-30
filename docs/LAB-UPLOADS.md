@@ -14,6 +14,9 @@ The upload page shows what was done, e.g. "Cleaned before import: 12 kit IDs tid
 
 A sample ID that still isn't valid goes under **Unmatched samples** with a suggested kit where one is clear (missing dashes, spaces, the letter O for zero, one extra character). Staff enter or confirm the kit code.
 
+## Wrong panel (release is blocked)
+A result can't be released when any of its targets come from a different panel than the kit's, e.g. a FRES kit run on `_VDP` (oral). The lab may have run the wrong test, or put this kit's ID on another pet's sample. Check with the lab, then hold the kit for a rerun or upload a corrected file, which replaces the waiting result.
+
 ## AI review (suggests only)
 Right after upload, Claude (`claude-opus-5-5`, same setup as the result summaries) reads what the rules couldn't settle: unmatched samples, held rows, review notes, run controls. It writes a short summary and notes marked **Problem**, **Check** or **Note**.
 

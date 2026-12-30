@@ -48,6 +48,20 @@ export function labPanelCodeFor(species: Species, panel: Panel): LabPanelCode {
 }
 
 /**
+ * Lab panels in a result that aren't the kit's own panel, e.g. ["VDP"] for a
+ * respiratory kit run on the oral panel. Empty when everything fits. Reads the
+ * targets too, because a sample with rows from two panels has no single code.
+ */
+export function wrongLabPanels(
+  kit: { species: Species; panel: Panel },
+  result: { panelCode: string | null; targets: readonly { labCode: string }[] },
+): string[] {
+  const expected = labPanelCodeFor(kit.species, kit.panel);
+  const found = [result.panelCode, ...result.targets.map((t) => pathogenInfo(t.labCode)?.panelCode)];
+  return [...new Set(found.filter((c): c is string => !!c && c !== expected))].sort();
+}
+
+/**
  * The control each sample must amplify for its result to be trusted, per panel.
  * NADH is also reported on fecal panels but often fails to amplify in healthy
  * samples, so it's shown to staff but not checked.

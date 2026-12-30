@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Fragment, useEffect, useRef, useState, useTransition } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { getLabBatch } from "@petwealth/api";
-import { KIT_STATUS_META, RELEASABLE_STATUSES, kitDisplayName } from "@petwealth/domain";
+import { KIT_STATUS_META, RELEASABLE_STATUSES, kitDisplayName, wrongLabPanels } from "@petwealth/domain";
 import { Badge, Button, Input, KitStatusBadge, TBody, TD, TH, THead, TR, Table } from "@petwealth/ui";
 import { releaseResultsAction, rerunResultAction } from "../actions";
 import { AiSummaryPanel } from "./ai-summary";
@@ -17,6 +17,9 @@ const STATUS = {
   rerun: ["danger", "Rerun"],
   discarded: ["neutral", "Replaced"],
 } as const;
+
+/** Same checks the server makes on release: the kit is at the lab, and the lab ran the kit's own panel. */
+const isReleasable = (r: Result) => r.status === "pending" && RELEASABLE_STATUSES.includes(r.kitStatus) && !wrongLabPanels(r, r).length;
 
 const fmtCq = (cq: number | null) => (cq === null ? "Undetermined" : cq.toFixed(2));
 
@@ -47,7 +50,7 @@ export function ReviewTable({
 
   // First in the list, so its row and the Release button are on screen together.
   const rows = focusKit ? [...results].sort((a, b) => Number(b.kitCode === focusKit) - Number(a.kitCode === focusKit)) : results;
-  const releasable = results.filter((r) => r.status === "pending" && RELEASABLE_STATUSES.includes(r.kitStatus));
+  const releasable = results.filter(isReleasable);
   const unflagged = releasable.filter((r) => r.flags.length === 0);
   const toggle = (set: Set<string>, id: string) => {
     const next = new Set(set);
@@ -129,7 +132,7 @@ export function ReviewTable({
                 <Fragment key={r.id}>
                   <TR className="align-top">
                     <TD>
-                      {canAct && RELEASABLE_STATUSES.includes(r.kitStatus) ? (
+                      {canAct && isReleasable(r) ? (
                         <input
                           type="checkbox"
                           aria-label={`Select ${r.kitCode}`}
@@ -185,6 +188,9 @@ export function ReviewTable({
                     </TD>
                     <TD className="space-y-1">
                       <Badge tone={STATUS[r.status][0]}>{STATUS[r.status][1]}</Badge>
+                      {r.status === "pending" && wrongLabPanels(r, r).length ? (
+                        <p className="max-w-56 text-xs text-red-600">Wrong panel, can&apos;t be released. Check with the lab, then rerun or upload a corrected file.</p>
+                      ) : null}
                       {r.healthStatus ? (
                         <p className="text-xs text-ink-muted">{r.healthStatus === "clean" ? "Clean" : "Needs attention"}</p>
                       ) : null}

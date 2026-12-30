@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { callFor, LabFileError, parseCsv, parseLabRun, suggestKitCode } from "./lab-results";
+import { callFor, LabFileError, parseCsv, parseLabRun, suggestKitCode, wrongLabPanels } from "./lab-results";
 
 const HEADER = "Well,Omit,Target,Sample,Cq,Dyes,Cq Conf,Amp Score,Task,Amp Status,Annotated,Threshold,Baseline Start,Baseline End,Curve Quality,Result Quality Issues";
 const row = (well: string, target: string, sample: string, cq: string, amp: string, omit = "FALSE") =>
@@ -161,5 +161,22 @@ describe("suggestKitCode", () => {
     expect(suggestKitCode("FFFEC-002-586")).toBe("FFEC-002-586");
     expect(suggestKitCode("Sample 12")).toBeNull();
     expect(suggestKitCode("ZZZZ-000-000")).toBeNull();
+  });
+});
+
+describe("wrongLabPanels", () => {
+  const result = (panelCode: string | null, ...labCodes: string[]) => ({ panelCode, targets: labCodes.map((labCode) => ({ labCode })) });
+  const catResp = { species: "cat", panel: "respiratory" } as const;
+
+  it("passes a kit run on its own panel, including the shared oral panel", () => {
+    expect(wrongLabPanels(catResp, result("FRP", "Mycoplasma felis_FRP"))).toEqual([]);
+    for (const species of ["cat", "dog"] as const) {
+      expect(wrongLabPanels({ species, panel: "oral" }, result("VDP", "Tannerella forsythia_VDP"))).toEqual([]);
+    }
+  });
+  it("catches another test, another species, and rows from two panels", () => {
+    expect(wrongLabPanels(catResp, result("VDP", "Tannerella forsythia_VDP"))).toEqual(["VDP"]);
+    expect(wrongLabPanels({ species: "cat", panel: "fecal" }, result("CGI", "Giardia spp._CGI"))).toEqual(["CGI"]);
+    expect(wrongLabPanels(catResp, result(null, "Giardia spp._FGI", "Tannerella forsythia_VDP"))).toEqual(["FGI", "VDP"]);
   });
 });
